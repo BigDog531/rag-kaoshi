@@ -1,0 +1,101 @@
+# 考研知识库问答（RAG）— 敏捷 Backlog 与 Sprint 计划
+
+> 项目决策见同目录 `DECISIONS.md`；全局索引见 `decisions/INDEX.md`。
+> 用法：完成一项把 `[ ]` 改成 `[x]`；每 Sprint 末打一个 git tag。
+> 总预算 ≤30h（含 2h 缓冲），死线 2026-12-31，独立课程作业（与养老课设无关）。
+
+## 技术栈
+- 后端：Java 17 + Spring Boot 3 + PostgreSQL + pgvector
+- 前端：Vue 3 + Vite
+- AI：LLM 多 Provider 适配（默认 DeepSeek，走 OpenAI 兼容协议）+ 本地 Embedding 小模型（卡壳时回退 API）
+- 工程：Docker Compose / GitHub Actions(CI) / k6(压测) / JUnit(单测)
+
+## 术语卡（小白速查）
+| 术语 | 大白话 |
+|------|--------|
+| HTTP / REST | 前端用 URL + 请求方法（GET/POST…）向后端要数据 |
+| JSON | 前后端通用的数据格式，像"带标签的文本" |
+| Spring Boot 分层 | Controller 收请求 / Service 办业务 / Repository 读写数据库 |
+| Docker | 把程序连运行环境一起打包成"集装箱"，一条命令到处跑 |
+| Embedding | 把文字变成一串数字（向量），意思相近的数字也相近 |
+| 向量库 | 存这些数字、并按"像不像"来检索的数据库（本项目用 pgvector） |
+| RAG | 先查资料再答题，让大模型"开卷考试" |
+| Prompt | 你给大模型的指令 |
+| SSE | 服务端把回答一段段"流"给前端（打字机效果） |
+
+## Sprint 0 — 学前预热（~2h）｜目标：环境就绪 + 术语扫盲
+- [ ] 过一遍术语卡，不懂的当场追问
+- [ ] 安装：JDK 17、Maven、Docker Desktop、Node、VS Code
+- [ ] 注册 DeepSeek 拿 API Key，确认其 OpenAI 兼容端点
+- [ ] 用空白模板各跑通一个 Spring Boot 与 Vue 的 Hello
+- **DoD**：两套 HelloWorld 能本地起来
+
+## Sprint 1（~5h）｜Goal：打通"上传 → 入库 → 提问"最小闭环
+Demo：上传一个 PDF，网页问一句，得到**基于该 PDF** 的回答
+- [ ] 初始化仓库（Gitee 主 + GitHub 镜像、.gitignore、README、分支规范）
+- [ ] Gitee 看板建立 Product Backlog 卡片
+- [ ] 读参考项目 MaxKB4j / langchat 的工程分层，产出"可借鉴点清单"（见 docs/开源RAG方案调研.md）
+- [ ] 工程骨架：Spring Boot + Vue + Docker Compose（应用 + pgvector）
+- [ ] 文档上传接口（PDF / MD / TXT）
+- [ ] 文本解析 + 分块
+- [ ] Embedding 接入（**先 API 兜底**，快速打通闭环）
+- [ ] 向量入库（pgvector）
+- [ ] 数据模型含 `knowledge_base_id`（多知识库预留）
+- [ ] 最简问答接口：Top-K 检索 → 拼 Prompt → 调 DeepSeek → 返回
+- [ ] 前端：上传页 + 最简聊天页
+- **DoD**：Demo 可复现；README 更新；commit + tag v0.1
+- 兜底：Embedding 本地模型卡住超 40min → 回退 API，不阻塞闭环
+
+## Sprint 2（~6h）｜Goal：问答质量与体验
+Demo：多文档库、回答带出处、流式输出
+- [ ] 分块策略优化（长度 / 重叠）
+- [ ] 检索优化（Top-K 调参、相似度阈值）
+- [ ] 本地 Embedding 小模型上线（替代 API 兜底）
+- [ ] Prompt 模板：要求"只依据资料回答、并给出处"
+- [ ] 回答带引用来源（可点开原文片段）
+- [ ] SSE 流式输出 + 打字机渲染
+- [ ] 多轮会话（会话表 + 历史拼接）
+- **DoD**：Demo 可复现；单测覆盖分块/检索；commit + tag v0.2
+
+## Sprint 3（~6h）｜Goal：工程化
+Demo：一条 `docker compose up` 起全套；CI 绿灯；单测通过
+- [ ] 分层重构（Controller / Service / Repository）
+- [ ] 全局异常处理 + 结构化日志
+- [ ] 核心单元测试（分块 / 检索 / 接口）
+- [ ] CI：GitHub Actions（编译 + 跑测试）
+- [ ] 接口限流（防刷）
+- [ ] LLM 多 Provider 适配层（配置化 base_url / model / api_key）
+- [ ] 多知识库隔离与切换（新建库 / 按库提问）
+- **DoD**：CI 绿；`docker compose up` 一键起；commit + tag v0.3
+
+## Sprint 4（~5h）｜Goal：压测与稳定性
+Demo：压测报告（达到基线）+ 稳定性数据
+- [ ] 压测脚本（k6）：非 AI 接口 + AI 接口（mock / 本地模型）
+- [ ] 缓存（检索结果 / 高频问答）
+- [ ] 按基线压测并记录：非 AI 接口 100 并发 P95<500ms；AI 接口 30 并发 P95<5s；错误率<1%
+- [ ] 修复性能问题（慢 SQL、连接池等）
+- [ ] 输出 `docs/压测报告.md`
+- **DoD**：达到基线；报告成文；commit + tag v0.4
+
+## Sprint 5（~4h）｜Goal：交付与答辩
+- [ ] 工程文档（架构图 / 接口文档 / 部署说明）
+- [ ] 汇报 PPT
+- [ ] 系统操作视频（录制 + 备份）
+- [ ] 项目总结
+- [ ] 开源发布（Gitee / GitHub release，README 写清复现步骤）
+- [ ] 部署到可公网访问的环境（前端响应式，手机浏览器可用）
+- [ ] 答辩演练（话术：为什么用 RAG、敏捷怎么落地、压测结果）
+- **DoD**：7 项交付物齐；commit + tag v1.0
+
+## 风险与兜底
+- 本地 Embedding 是新手风险 → S1 先用 API 兜底，S2 再换本地
+- pgvector 环境 → 一律用 Docker 镜像起，不裸装
+- 数据来源 → 用自己整理的考研资料，规避版权
+- 时间落后时砍功能顺序：多轮会话 → 本地 Embedding → 缓存；**最小闭环与 7 项交付物永不砍**
+
+## 能力清单（这个项目练到什么）
+- **AI 应用工程**：RAG 全流程、Prompt 工程、多模型接入、流式输出、溯源
+- **后端工程**：分层架构、REST、异常/日志、并发与缓存、Docker、CI/CD、单测
+- **前端**：Vue 聊天界面、上传、SSE 渲染
+- **软件工程过程**：敏捷（看板/迭代/Demo/Retro）、Git 分支与 tag、文档
+- **学不到**：训练/微调大模型、深度学习数学（那是算法岗方向）

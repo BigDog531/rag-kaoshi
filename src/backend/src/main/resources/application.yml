@@ -1,0 +1,16 @@
+spring:
+  config:
+    import: optional:file:../../.env[.properties]
+  application:
+    name: ragqa
+  datasource:
+    url: jdbc:postgresql://localhost:${POSTGRES_PORT:5432}/${POSTGRES_DB:kaoyan_rag}
+    username: ${POSTGRES_USER:kaoyan}
+    password: ${POSTGRES_PASSWORD:change_me}
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+
+server:
+  port: 8080
