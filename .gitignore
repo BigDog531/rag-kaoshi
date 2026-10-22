@@ -24,8 +24,9 @@ yarn-error.log*
 pnpm-debug.log*
 
 # ===== 运行时数据 =====
-data/uploads/
-data/pg/
+# 资料/上传文件属于个人内容，不进入公开仓库；仅保留目录占位
+data/*
+!data/.gitkeep
 logs/
 
 # ===== IDE / 系统 =====
