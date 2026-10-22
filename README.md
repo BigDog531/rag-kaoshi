@@ -76,3 +76,7 @@ npm run dev
 - [Sprint Backlog](BACKLOG.md)
 - [决策记录](DECISIONS.md)
 - [开源 RAG 方案调研](docs/开源RAG方案调研.md)
+
+## License
+
+MIT © 2026 lea
