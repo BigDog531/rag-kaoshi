@@ -15,6 +15,16 @@ spring:
     enabled: true
     locations: classpath:db/migration
     baseline-on-migrate: false
+  servlet:
+    multipart:
+      # 容器级硬兜底：服务层按 20MB 友好拒绝，这里是防止超大请求打爆内存
+      max-file-size: 21MB
+      max-request-size: 22MB
 
 server:
   port: 8080
+
+app:
+  upload:
+    # 相对 src/backend 工作目录，指向项目根的 data/uploads
+    dir: ${UPLOAD_DIR:../../data/uploads}

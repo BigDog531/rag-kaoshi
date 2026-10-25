@@ -58,6 +58,7 @@ npm run dev
 | `POSTGRES_USER` | 数据库用户 | `kaoyan` |
 | `POSTGRES_PASSWORD` | 数据库密码 | 无，必须设置 |
 | `POSTGRES_PORT` | 宿主机端口 | `5432` |
+| `UPLOAD_DIR` | 上传文件存储目录（相对 `src/backend` 工作目录） | `../../data/uploads` |
 | `LLM_BASE_URL` | 大模型接口地址 | `https://api.deepseek.com` |
 | `LLM_API_KEY` | 大模型密钥 | 无 |
 | `LLM_MODEL` | 模型名 | `deepseek-chat` |
@@ -68,7 +69,8 @@ npm run dev
 
 - [x] F0 环境与工程骨架（本地已完成，待推送远程）
 - [x] F1 数据模型（含 knowledge_base_id，Flyway 已建 5 张表 + 种子数据）
-- [ ] F2–F12 见 `docs/实施计划.md`
+- [x] F2 文档上传（PDF / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
+- [ ] F3–F12 见 `docs/实施计划.md`
 
 ## 文档
 

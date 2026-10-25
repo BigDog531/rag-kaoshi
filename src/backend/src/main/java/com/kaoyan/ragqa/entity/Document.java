@@ -39,16 +39,22 @@ public class Document {
     @Enumerated(EnumType.STRING)
     private DocumentStatus status;
 
+    /** 文件内容 SHA-256（小写十六进制），同一知识库内唯一；历史/测试数据可为 null。 */
+    @Column(name = "content_hash", length = 64)
+    private String contentHash;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
     public Document() {
     }
 
-    public Document(Long knowledgeBaseId, String fileName, String storagePath, DocumentStatus status) {
+    public Document(Long knowledgeBaseId, String fileName, String storagePath,
+                    String contentHash, DocumentStatus status) {
         this.knowledgeBaseId = knowledgeBaseId;
         this.fileName = fileName;
         this.storagePath = storagePath;
+        this.contentHash = contentHash;
         this.status = status;
     }
 
@@ -90,6 +96,14 @@ public class Document {
 
     public void setStoragePath(String storagePath) {
         this.storagePath = storagePath;
+    }
+
+    public String getContentHash() {
+        return contentHash;
+    }
+
+    public void setContentHash(String contentHash) {
+        this.contentHash = contentHash;
     }
 
     public DocumentStatus getStatus() {

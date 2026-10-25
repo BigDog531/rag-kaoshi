@@ -38,7 +38,7 @@ class ChunkRepositoryTest {
         KnowledgeBase kb = kbRepo.findByName("考研408").orElseThrow();
 
         Document doc = docRepo.save(new Document(
-                kb.getId(), "test.pdf", "/tmp/test.pdf", DocumentStatus.PENDING));
+                kb.getId(), "test.pdf", "/tmp/test.pdf", "0".repeat(64), DocumentStatus.PENDING));
 
         Chunk chunk = new Chunk(
                 doc.getId(), kb.getId(), 0, "测试文本：哈希表冲突的链地址法。");
