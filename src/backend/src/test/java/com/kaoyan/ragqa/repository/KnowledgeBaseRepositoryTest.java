@@ -1,0 +1,44 @@
+package com.kaoyan.ragqa.repository;
+
+import com.kaoyan.ragqa.entity.KnowledgeBase;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 集成测试：验证 Flyway 真的跑了、knowledge_base 表建了、种子数据进了。
+ * 需要数据库就绪（docker compose up -d db）。
+ */
+@SpringBootTest
+class KnowledgeBaseRepositoryTest {
+
+    @Autowired
+    private KnowledgeBaseRepository repo;
+
+    @Test
+    void seedDataExists() {
+        List<KnowledgeBase> all = repo.findAll();
+        assertThat(all).hasSize(2);
+        assertThat(all).anyMatch(kb -> "考研408".equals(kb.getName()));
+        assertThat(all).anyMatch(kb -> "考研金融".equals(kb.getName()));
+    }
+
+    @Test
+    void findByNameReturnsKaoyan408() {
+        assertThat(repo.findByName("考研408")).isPresent();
+    }
+
+    @Test
+    void findByNameReturnsKaoyanFinance() {
+        assertThat(repo.findByName("考研金融")).isPresent();
+    }
+
+    @Test
+    void findByNameReturnsEmptyForUnknown() {
+        assertThat(repo.findByName("不存在的库")).isEmpty();
+    }
+}
