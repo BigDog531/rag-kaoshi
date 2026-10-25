@@ -5,8 +5,8 @@
 
 ## 元信息
 - 项目：软件开发课《课后作业》——"采用一种软件过程，利用 AI 技术，开发出一款 AI 软件，上线开源社区"（独立于开源鸿蒙"养老安全监测套件"课设）
-- 状态：进行中（F0 骨架与 Gitee 远程仓库已完成，F1 待启动）
-- 最近更新：2026-10-23
+- 状态：进行中（F0 骨架与 Gitee 远程仓库已完成，F1 数据模型已完成）
+- 最近更新：2026-10-25
 
 ## 一、已确定（定了什么 + 为什么）
 
@@ -41,6 +41,19 @@
 | 2026-10-22 | 父仓库隔离 | 父仓库 `.gitignore` 忽略 `/projects/*/`，本项目只由独立仓库管理 | 避免同一份代码被两个仓库重复跟踪 | — |
 | 2026-10-23 | Embedding 模型与维度 | **`bge-small-zh-v1.5`，512 维，本地推理** | 中文效果够用、模型约 100MB、纯 CPU 可跑、MIT 协议免费可商用；自己的笔记库规模用不上更大模型；符合"本地轻量模型作第二 AI 能力"的既定方向。DeepSeek 不提供 embedding 接口，故不走 API | F1 / F4 |
 | 2026-10-23 | 参照项目 MaxKB4j 的借鉴边界 | 只借鉴**知识库三层模型、检索链路分层、可溯源、模块边界、一键部署**；不复制代码 | GPL-3.0 有传染性，抄码会污染本项目 MIT；其工作流/多 Agent/MCP/插件市场属平台化功能，与 30h 预算和课程选题无关 | Gitee `taisan/MaxKB4j` |
+| 2026-10-25 | F1 数据库迁移工具 | **Flyway**（用 `spring-boot-starter-flyway` + `flyway-database-postgresql`） | 解决 Docker init 脚本"改了必须删卷重建"的痛点；版本化可追溯；课程作业"工程化"加分项；为 F4 改向量维度时留迁移路径。**踩坑**：Spring Boot 4.x 改了 Flyway 集成——3.x 时代 classpath 有 `flyway-core` 就够，4.x 必须用 `spring-boot-starter-flyway` starter（auto-config 移到独立模块） | F1 / 全局 |
+| 2026-10-25 | F1 主键策略 | `BIGSERIAL` 自增大整数，不用 UUID | 项目小、ID 简短好查；UUID 适合分布式/隐私场景，本项目根本不会到那一步 | F1 |
+| 2026-10-25 | F1 外键删除策略 | document→kb / chunk→document / chunk→kb / chat_message→session 用 CASCADE；chat_session→kb 用 SET NULL | 删知识库时连带清干净脏数据；但删库时保留会话历史断关联（用户聊天记录不丢） | F1 |
+| 2026-10-25 | F1 时间字段 | `TIMESTAMPTZ DEFAULT NOW()`，应用层映射 `java.time.Instant` | 实施计划要求 UTC；TIMESTAMPTZ 自动带时区；Instant 自带 UTC，与 PG 完美对应；不用 Date（老旧）或 LocalDateTime（不带时区） | F1 |
+| 2026-10-25 | F1 状态字段 | `VARCHAR(20)` + 应用层 Java enum `@Enumerated(EnumType.STRING)`，不用 PG 原生 enum | PG enum 改值要 `ALTER TYPE ... ADD VALUE` 且不能在事务里跑、删值几乎做不到；VARCHAR 灵活，存名字可读性好，未来加状态值不用改库 | F1 |
+| 2026-10-25 | F1 引用字段 | `chat_message.cited_chunks` 用 `JSONB` | 一条 AI 回答可能引用多段 chunk（结构 `[{documentId, chunkId, score, text}, ...]`），结构灵活；比单独建关联表简单；JSONB 支持 PG 索引和查询 | F1 / F7 |
+| 2026-10-25 | F1 chunk 表冗余 `knowledge_base_id` 外键 | 既指向 document 又直接指向 knowledge_base | F5 检索时**强制按 kbId 过滤**（多知识库场景防串库的关键）；冗余存储换查询安全和性能（不用 JOIN document→knowledge_base） | F1 / F5 |
+| 2026-10-25 | F1 chunk entity 的 embedding 字段暂不映射 | F1 阶段 Chunk 类不声明 embedding 字段 | Hibernate 不原生支持 pgvector 的 `vector(N)` 类型；F1 不读写向量（F4 才需要），暂不绑定具体方案；F4 时再决策走 pgvector-java / native query / Hibernate UserType 哪条路 | F1 / F4 |
+| 2026-10-25 | F1 不引入 Lombok | 手写 getter/setter | 项目未引入；手写对学习更直观（能看到 JPA 实际依赖什么）；少一个依赖、少一个 IDE 插件要求；课程作业"自己写"比"Lombok 黑箱"更站得住 | F1 |
+| 2026-10-25 | F1 种子数据：两个独立考研方向知识库 | "考研408"（计算机统考 408）+ "考研金融"（431 学硕 / 396 专硕） | 用户澄清：本项目本质是"给考研用的多知识库问答"，考研分两个独立方向，不能揉在一起，否则问答会串味（如问"哈希表"不应检索出"利率市场化"）。早期 DECISIONS 笼统说法"'考研库''金融库'"应理解为这两个方向的简称 | F1 |
+| 2026-10-25 | 防串库责任分层 | **双保险**：chunk 表冗余 kbId（结构层）+ F5 检索 SQL 强制带 `WHERE knowledge_base_id = ?`（应用层），kbId 由当前会话选中的知识库决定 | 用户明确"两边都要"。结构层让过滤不走 JOIN、不易写漏，索引让过滤跑得快；但真正防住的是应用层 SQL——表结构再完善，SQL 漏写 WHERE 也白搭。F5 还应有"多库隔离"测试 | F1 / F5 |
+| 2026-10-25 | `chat_session → kb` 保持 SET NULL | 保留 ON DELETE SET NULL，不改 CASCADE | 用户确认删库场景极少。关键澄清：**换教材是"删文档"不是"删库"**——`DELETE FROM document` 会 CASCADE 清掉其 chunk，`knowledge_base` 那行不动、id 不变、会话关联完好。只有主动删整个知识库才触发 SET NULL，而"考研408/考研金融"是种子数据几乎不会删。故这是零成本兜底 | F1 / F7 |
+| 2026-10-25 | F1 补 `ChunkRepositoryTest` 提前验证写入路径 | 用 `@Transactional`（自动回滚）+ `saveAndFlush` 插入一个 chunk，验证 Hibernate 不带 embedding 列时数据库能接受 | 用户同意提前验证。**实测直接抓到真实 bug**：`created_at` 在 DB 有 `DEFAULT NOW()`，但 Hibernate 会把映射字段显式写入 INSERT 并传 null，触发 not-null 约束。修复：5 个 Entity 统一加 `@PrePersist` 兜底赋值 | F1 / F2 / F3 |
 
 ## 二、被否掉的选项（考虑过什么、为什么不用）
 
@@ -52,13 +65,15 @@
 | 2026-10-19 | 路线 A（全甩给 vibe coding、不做审查测试） | 生成代码在边界/并发/异常处理上经不起压测，答辩易穿，学习收获≈0 |
 | 2026-10-19 | 本地训练大模型 / 微调 | 与 30h 预算、工程化目标不匹配；RAG 无需训练即可给大模型补知识 |
 | 2026-10-23 | 把项目做成 MaxKB4j 那样的平台 | 2336 次提交、5 模块 + MongoDB + 30 种工作流节点 + 多 Agent + MCP，远超 30h 单人预算；课程评分看"AI + 可运行 + 可压测"，不看产品完整度；且 GPL-3.0 会污染 MIT |
+| 2026-10-25 | chunk 表不冗余 kbId，只靠 F5 SQL 过滤 | 用户要求双保险：冗余让过滤不走 JOIN、不易写漏；但应用层 SQL 才是真正防线，两者不互斥 |
+| 2026-10-25 | `chat_session → kb` 改 CASCADE（删库连会话一起清） | 换教材只需删 document，不必删 knowledge_base；删库触发条件几乎不存在，SET NULL 作为零成本兜底更稳 |
 
 ## 三、未确定 / 高风险（还没拍板）
 
 | 待定项 | 现状 | 卡在哪 | 需要谁拍板 |
 |--------|------|--------|------------|
 | 图片 / 扫描件资料是否支持 | 当前不支持 | F3 只做文字型 PDF / MD / TXT；扫描件需 OCR，计划明确不做 | 用户决定是否留作 Sprint 2 之后的加分项 |
-| F1 启动时间 | 未定 | 用户已看过 F0 代码并能本地跑通；是否现在进 F1 尚未拍板 | 用户 |
+| F1 启动时间 | 已完成 | F1 已于 2026-10-25 实施完毕（Flyway 5 张表 + 种子数据 + 5 Entity + 5 Repository + 3 个集成测试类共 6 个用例 + Ping 单测，8 个测试全绿） | ✅ |
 | GitHub 镜像仓库 | 未建 | 本机访问 github.com 超时；Gitee 已公开并推送 | 网络恢复后补 |
 | 大模型 API 选型与费用 | 暂缓 | 用户表示等做到 F6 再定；Key 暂不提供 | 用户（F6 前） |
 | Embedding 本地模型部署可行性 | 模型已定，加载方式未验证 | bge-small-zh-v1.5 的 ONNX 导出与 DJL/onnxruntime 加载尚未在用户机器跑通 | F4 首日验证；卡壳超过两个晚上则回退 API embedding（维度改为 API 模型值，数据重导）——**用户 2026-10-23 已确认接受此兜底** |
@@ -84,5 +99,6 @@
 - [x] 添加 MIT LICENSE
 - [x] 父仓库已忽略 `/projects/*/`，不再重复跟踪
 - [x] 定 Embedding 模型与向量维度（bge-small-zh-v1.5 / 512 维 / 本地推理）
+- [x] F1 数据模型实施（Flyway 5 张表 + 种子数据 + Entity/Repository + 集成测试全绿）
 - [ ] 确认大模型 API 供应商与预算（F6 前）
 - [x] 本轮 Skill 与 DECISIONS 经用户审查后 git commit

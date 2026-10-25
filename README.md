@@ -7,7 +7,7 @@
 - 后端：Java 17 + Spring Boot 4.1.1 + Spring Data JPA + PostgreSQL / pgvector
 - 前端：Vue 3 + Vite
 - AI：OpenAI 兼容协议的大模型 API（默认 DeepSeek）+ Embedding（先用 API，后续换本地小模型）
-- 工程：Docker Compose、Maven Wrapper、JUnit
+- 工程：Docker Compose、Maven Wrapper、Flyway（数据库迁移）、JUnit
 
 ## 目录结构
 
@@ -67,7 +67,7 @@ npm run dev
 ## 当前进度
 
 - [x] F0 环境与工程骨架（本地已完成，待推送远程）
-- [ ] F1 数据模型
+- [x] F1 数据模型（含 knowledge_base_id，Flyway 已建 5 张表 + 种子数据）
 - [ ] F2–F12 见 `docs/实施计划.md`
 
 ## 文档
