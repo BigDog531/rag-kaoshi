@@ -4,9 +4,11 @@ import com.kaoyan.ragqa.entity.Document;
 import com.kaoyan.ragqa.entity.enums.DocumentStatus;
 import com.kaoyan.ragqa.repository.DocumentRepository;
 import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
+import com.kaoyan.ragqa.service.event.DocumentUploadedEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -48,13 +50,16 @@ public class DocumentStorageService {
 
     private final DocumentRepository documentRepository;
     private final KnowledgeBaseRepository knowledgeBaseRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Path uploadRoot;
 
     public DocumentStorageService(DocumentRepository documentRepository,
                                   KnowledgeBaseRepository knowledgeBaseRepository,
+                                  ApplicationEventPublisher eventPublisher,
                                   @Value("${app.upload.dir}") String uploadDir) {
         this.documentRepository = documentRepository;
         this.knowledgeBaseRepository = knowledgeBaseRepository;
+        this.eventPublisher = eventPublisher;
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
@@ -92,9 +97,14 @@ public class DocumentStorageService {
         Optional<Document> existing =
                 documentRepository.findByKnowledgeBaseIdAndContentHash(kbId, contentHash);
         if (existing.isPresent()) {
+            Document document = existing.get();
             log.info("上传命中重复：kbId={}, file={}, hash={}, 已有 documentId={}",
-                    kbId, originalName, contentHash, existing.get().getId());
-            return new StoreResult(existing.get(), true);
+                    kbId, originalName, contentHash, document.getId());
+            // 上次处理失败的重复文档：借这次上传自动重试，省得用户删了重传
+            if (document.getStatus() == DocumentStatus.FAILED) {
+                eventPublisher.publishEvent(new DocumentUploadedEvent(document.getId()));
+            }
+            return new StoreResult(document, true);
         }
 
         Path kbDir = uploadRoot.resolve(String.valueOf(kbId));
@@ -114,6 +124,8 @@ public class DocumentStorageService {
             Document saved = documentRepository.saveAndFlush(document);
             log.info("新建文档：kbId={}, file={}, hash={}, documentId={}",
                     kbId, originalName, contentHash, saved.getId());
+            // 事务提交后由 DocumentProcessingTrigger 异步解析
+            eventPublisher.publishEvent(new DocumentUploadedEvent(saved.getId()));
             return new StoreResult(saved, false);
         } catch (DataIntegrityViolationException e) {
             // 并发上传同一文件：唯一索引兜底，先删本次落盘的文件再返回冲突

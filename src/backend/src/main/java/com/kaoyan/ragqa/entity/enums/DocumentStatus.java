@@ -15,5 +15,10 @@ public enum DocumentStatus {
     PARSING,
     CHUNKED,
     INDEXED,
-    FAILED
+    FAILED;
+
+    /** 允许进入解析的状态：PARSING 正在处理，INDEXED 的向量已存在，F3 不支持重解析。 */
+    public boolean isParsable() {
+        return this == PENDING || this == FAILED || this == CHUNKED;
+    }
 }

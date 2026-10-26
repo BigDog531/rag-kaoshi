@@ -1,0 +1,95 @@
+package com.kaoyan.ragqa.service;
+
+import com.kaoyan.ragqa.entity.Chunk;
+import com.kaoyan.ragqa.entity.Document;
+import com.kaoyan.ragqa.entity.enums.DocumentStatus;
+import com.kaoyan.ragqa.repository.ChunkRepository;
+import com.kaoyan.ragqa.repository.DocumentRepository;
+import com.kaoyan.ragqa.service.chunk.TextChunk;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 文档状态流转：每个方法独立事务。
+ * PARSING 必须单独提交，否则前端轮询看不到“解析中”；写块与状态更新放在同一事务，避免半成品。
+ */
+@Service
+public class DocumentStatusService {
+
+    private static final int MAX_ERROR_LENGTH = 1000;
+
+    private final DocumentRepository documentRepository;
+    private final ChunkRepository chunkRepository;
+
+    public DocumentStatusService(DocumentRepository documentRepository,
+                                 ChunkRepository chunkRepository) {
+        this.documentRepository = documentRepository;
+        this.chunkRepository = chunkRepository;
+    }
+
+    /** 行锁 + 状态守卫：同一文档只允许一个线程进入解析；返回 false 表示应直接退出。 */
+    @Transactional
+    public boolean claimForParsing(Long documentId) {
+        Optional<Document> found = documentRepository.findByIdForUpdate(documentId);
+        if (found.isEmpty() || !found.get().getStatus().isParsable()) {
+            return false;
+        }
+        Document document = found.get();
+        document.setStatus(DocumentStatus.PARSING);
+        document.setErrorMessage(null);
+        documentRepository.saveAndFlush(document);
+        return true;
+    }
+
+    @Transactional
+    public void markFailed(Long documentId, String reason) {
+        documentRepository.findByIdForUpdate(documentId).ifPresent(document -> {
+            DocumentStatus status = document.getStatus();
+            // 只允许处理链路改动仍在处理中的文档，避免覆盖已成功状态
+            if (status != DocumentStatus.PARSING && !status.isParsable()) {
+                return;
+            }
+            document.setStatus(DocumentStatus.FAILED);
+            document.setErrorMessage(truncate(reason));
+            documentRepository.saveAndFlush(document);
+        });
+    }
+
+    /** 删旧块 → 插新块 → 置 CHUNKED，一个事务完成；文档已被删除时直接跳过。 */
+    @Transactional
+    public void replaceWithChunks(Long documentId, Long knowledgeBaseId, List<TextChunk> chunks) {
+        Optional<Document> found = documentRepository.findByIdForUpdate(documentId);
+        if (found.isEmpty()) {
+            return;
+        }
+        chunkRepository.deleteByDocumentId(documentId);
+        List<Chunk> entities = new ArrayList<>(chunks.size());
+        for (int index = 0; index < chunks.size(); index++) {
+            entities.add(new Chunk(documentId, knowledgeBaseId, index, chunks.get(index).toRawText()));
+        }
+        chunkRepository.saveAllAndFlush(entities);
+
+        Document document = found.get();
+        document.setStatus(DocumentStatus.CHUNKED);
+        document.setErrorMessage(null);
+        documentRepository.saveAndFlush(document);
+    }
+
+    private static String truncate(String reason) {
+        if (reason == null || reason.isBlank()) {
+            return "解析失败，请稍后重试";
+        }
+        return reason.length() <= MAX_ERROR_LENGTH ? reason : reason.substring(0, MAX_ERROR_LENGTH);
+    }
+
+    /** 启动恢复：把上次进程退出时残留的 PARSING 统一改成 FAILED，并写明原因。 */
+    @Transactional
+    public int failInterruptedParsing(String reason) {
+        return documentRepository.markParsingAsFailed(
+                DocumentStatus.PARSING, DocumentStatus.FAILED, truncate(reason));
+    }
+}

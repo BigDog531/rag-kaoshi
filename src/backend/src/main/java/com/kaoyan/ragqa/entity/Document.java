@@ -43,6 +43,10 @@ public class Document {
     @Column(name = "content_hash", length = 64)
     private String contentHash;
 
+    /** 最近一次解析失败的中文原因；解析成功或重新进入解析时清空。 */
+    @Column(name = "error_message", length = 1000)
+    private String errorMessage;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -112,6 +116,14 @@ public class Document {
 
     public void setStatus(DocumentStatus status) {
         this.status = status;
+    }
+
+    public String getErrorMessage() {
+        return errorMessage;
+    }
+
+    public void setErrorMessage(String errorMessage) {
+        this.errorMessage = errorMessage;
     }
 
     public Instant getCreatedAt() {

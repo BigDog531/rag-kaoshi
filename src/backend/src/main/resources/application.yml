@@ -28,3 +28,17 @@ app:
   upload:
     # 相对 src/backend 工作目录，指向项目根的 data/uploads
     dir: ${UPLOAD_DIR:../../data/uploads}
+  parse:
+    executor:
+      # 个人笔记库并发很低：有界线程池，队列满时快速失败而不是无限堆积
+      core-size: 1
+      max-size: 2
+      queue-capacity: 50
+    chunk:
+      # 单块上限为 bge-small-zh-v1.5（max_tokens=512）留余量，F4 用真实 tokenizer 复测
+      max-chars: 400
+      overlap-chars: 60
+      min-chars: 80
+    # 防 20MB 文件抽取出上千万字符打爆内存与数据库
+    max-text-chars: 2000000
+    max-chunks: 5000
