@@ -40,3 +40,10 @@ Thumbs.db
 # ===== 测试与压测产物 =====
 coverage/
 tests/k6/results/
+
+# ===== 过程性文档（只在本地留档，不进公开仓库）=====
+.trae/
+DECISIONS.md
+docs/proof/
+docs/实施计划.md
+docs/开源RAG方案调研.md
