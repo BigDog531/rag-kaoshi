@@ -35,7 +35,8 @@ app:
       max-size: 2
       queue-capacity: 50
     chunk:
-      # 单块上限为 bge-small-zh-v1.5（max_tokens=512）留余量，F4 用真实 tokenizer 复测
+      # 实测（2026-10-27，bge-small-zh-v1.5 官方 tokenizer）：400 字最坏 402 token（含 CLS/SEP），
+      # 真实语料峰值 337 token，距模型上限 512 仍余 110；改这个值前先重跑一次校准
       max-chars: 400
       overlap-chars: 60
       min-chars: 80

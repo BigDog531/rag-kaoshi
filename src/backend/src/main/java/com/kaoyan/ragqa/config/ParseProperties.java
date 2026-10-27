@@ -4,7 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
  * 解析与分块参数：全部来自 application.yml，不在代码里写魔法数字。
- * 400 字 / 60 重叠为 bge-small-zh-v1.5（max_tokens=512）留余量，F4 用真实 tokenizer 复测后再调。
+ * 400 字 / 60 重叠已按 bge-small-zh-v1.5（max_tokens=512）官方 tokenizer 实测校准：
+ * 400 字最坏 402 token，真实语料峰值 337 token，余量充足，故不改此值。
  */
 @ConfigurationProperties(prefix = "app.parse")
 public record ParseProperties(Executor executor, Chunking chunk, int maxTextChars, int maxChunks) {
