@@ -43,3 +43,25 @@ app:
     # 防 20MB 文件抽取出上千万字符打爆内存与数据库
     max-text-chars: 2000000
     max-chunks: 5000
+  embedding:
+    # 本地优先；卡壳时只改这个值（或 .env 的 EMBEDDING_PROVIDER）切到 API 兜底
+    provider: ${EMBEDDING_PROVIDER:local}
+    # 必须与 F1 的 chunk.embedding vector(512) 一致；改这里之前先做数据库迁移并重灌数据
+    dimension: 512
+    # 一次推理 / 一次 API 请求的条数
+    batch-size: ${EMBEDDING_BATCH_SIZE:16}
+    # 仅 API 路线使用：失败重试次数与退避基数
+    max-attempts: ${EMBEDDING_MAX_ATTEMPTS:3}
+    backoff-ms: ${EMBEDDING_BACKOFF_MS:500}
+    local:
+      # 相对 src/backend 工作目录，指向项目根的 data/models
+      model-path: ${EMBEDDING_LOCAL_MODEL:../../data/models/bge-small-zh-v1.5/model.onnx}
+      tokenizer-path: ${EMBEDDING_LOCAL_TOKENIZER:../../data/models/bge-small-zh-v1.5/tokenizer.json}
+      # 与 Docker、其他任务抢 CPU 时留余量
+      intra-op-threads: ${EMBEDDING_LOCAL_THREADS:2}
+    api:
+      # 只做兜底，默认留空；启用时三项都必须配
+      base-url: ${EMBEDDING_API_BASE_URL:}
+      api-key: ${EMBEDDING_API_KEY:}
+      model: ${EMBEDDING_API_MODEL:}
+      timeout-ms: ${EMBEDDING_API_TIMEOUT_MS:15000}

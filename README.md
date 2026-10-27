@@ -6,7 +6,7 @@
 
 - 后端：Java 17 + Spring Boot 4.1.1 + Spring Data JPA + PostgreSQL / pgvector
 - 前端：Vue 3 + Vite
-- AI：OpenAI 兼容协议的大模型 API（默认 DeepSeek）+ Embedding（先用 API，后续换本地小模型）
+- AI：OpenAI 兼容协议的大模型 API（默认 DeepSeek）+ 本地 Embedding `bge-small-zh-v1.5`（512 维，ONNX Runtime，纯 CPU）
 - 工程：Docker Compose、Maven Wrapper、Flyway（数据库迁移）、JUnit
 
 ## 目录结构
@@ -35,13 +35,16 @@ Copy-Item .env.example .env
 # 2. 起数据库（pgvector）
 docker compose up -d db
 
-# 3. 起后端（项目自带 Maven Wrapper，无需全局装 Maven）
+# 3. 下载本地 Embedding 模型（约 95MB；已下载会自动跳过）
+.\scripts\download-embedding-model.ps1
+
+# 4. 起后端（项目自带 Maven Wrapper，无需全局装 Maven）
 #    注意 JAVA_HOME 必须指向 JDK 17，而不是机器上其他版本的 JDK
 $env:JAVA_HOME = "C:\path\to\jdk-17"
 cd src/backend
 .\mvnw.cmd spring-boot:run
 
-# 4. 起前端（另开终端）
+# 5. 起前端（另开终端）
 cd src/frontend
 npm install
 npm run dev
@@ -62,6 +65,16 @@ npm run dev
 | `LLM_BASE_URL` | 大模型接口地址 | `https://api.deepseek.com` |
 | `LLM_API_KEY` | 大模型密钥 | 无 |
 | `LLM_MODEL` | 模型名 | `deepseek-chat` |
+| `EMBEDDING_PROVIDER` | Embedding 路线：`local`（默认）/ `api`（兜底） | `local` |
+| `EMBEDDING_LOCAL_MODEL` | 本地 ONNX 模型路径 | `../../data/models/bge-small-zh-v1.5/model.onnx` |
+| `EMBEDDING_LOCAL_TOKENIZER` | 本地 tokenizer 路径 | `../../data/models/bge-small-zh-v1.5/tokenizer.json` |
+| `EMBEDDING_LOCAL_THREADS` | 本地推理线程数 | `2` |
+| `EMBEDDING_BATCH_SIZE` | 一次推理/请求的条数 | `16` |
+| `EMBEDDING_API_BASE_URL` | API 兜底地址（仅 `provider=api`） | 空 |
+| `EMBEDDING_API_KEY` | API 兜底密钥（仅 `provider=api`） | 空 |
+| `EMBEDDING_API_MODEL` | API 兜底模型名（维度必须 512） | 空 |
+| `EMBEDDING_MAX_ATTEMPTS` | API 失败重试次数 | `3` |
+| `EMBEDDING_BACKOFF_MS` | API 重试退避基数 | `500` |
 
 `.env` 已被 `.gitignore` 忽略，**密钥不要写进代码或提交到仓库**。
 
@@ -70,7 +83,9 @@ npm run dev
 - [x] F0 环境与工程骨架（本地已完成，待推送远程）
 - [x] F1 数据模型（含 knowledge_base_id，Flyway 已建 5 张表 + 种子数据）
 - [x] F2 文档上传（PDF / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
-- [ ] F3–F12 见 `docs/实施计划.md`
+- [x] F3 文档解析与分块（PDF / MD / TXT → chunk + 异步状态 + 最小前端）
+- [x] F4 Embedding 接入（本地 `bge-small-zh-v1.5`，512 维；API 兜底可配置切换，默认不启用）
+- [ ] F5–F12 见 `docs/实施计划.md`
 
 ## 文档
 
