@@ -299,7 +299,7 @@ async function removeDocument(document) {
 
       <div v-if="result" class="message success">
         <p v-if="result.duplicate">
-          该文件已存在，复用已有文档（未重复占用存储）
+          该文件已存在，复用已有文档 documentId = <strong>{{ result.documentId }}</strong>（未重复占用存储）
         </p>
         <p v-else>上传成功，文档编号 documentId = <strong>{{ result.documentId }}</strong></p>
         <p class="detail">
