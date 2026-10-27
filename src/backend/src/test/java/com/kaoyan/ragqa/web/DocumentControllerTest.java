@@ -97,7 +97,8 @@ class DocumentControllerTest {
 
     @Test
     void uploadMarkdownPersistsPendingRecord() throws Exception {
-        KnowledgeBase kb = knowledgeBaseRepository.findByName("考研金融").orElseThrow();
+        // 用临时库：断言只针对本用例造的数据，避免被库里已有的真实文档撑大计数（同文件其他用例的做法）
+        KnowledgeBase kb = createTempKnowledgeBase("markdown");
         MockMultipartFile file = new MockMultipartFile(
                 "file", "复习计划.md", "text/markdown",
                 "# 第三天：货币银行学\n".getBytes(StandardCharsets.UTF_8));
