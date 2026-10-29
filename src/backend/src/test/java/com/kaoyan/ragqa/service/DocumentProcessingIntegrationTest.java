@@ -48,7 +48,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 测试事务里的数据对异步线程不可见；同时类级事务会让 PARSING 状态永远不提交。
  * 因此改为每个用例自建临时知识库，@AfterEach 手动删库、删文件。
  */
-@SpringBootTest(properties = "app.upload.dir=target/test-uploads")
+@SpringBootTest(properties = {
+        "app.upload.dir=target/test-uploads",
+        "app.indexing.auto=false"
+})
 @AutoConfigureMockMvc
 class DocumentProcessingIntegrationTest {
 

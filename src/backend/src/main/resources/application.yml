@@ -65,3 +65,11 @@ app:
       api-key: ${EMBEDDING_API_KEY:}
       model: ${EMBEDDING_API_MODEL:}
       timeout-ms: ${EMBEDDING_API_TIMEOUT_MS:15000}
+  indexing:
+    # 上传解析完成后自动算向量并入库；F3 集成测试里用 app.indexing.auto=false 保持旧语义
+    auto: ${INDEX_AUTO:true}
+  retrieval:
+    # 默认 Top-K；请求体可用 topK 覆盖（1..50）
+    top-k: ${RETRIEVAL_TOP_K:5}
+    # 余弦相似度下限；低于此值的片段丢弃（F7 据此走“知识库未覆盖”分支）
+    min-similarity: ${RETRIEVAL_MIN_SIMILARITY:0.4}

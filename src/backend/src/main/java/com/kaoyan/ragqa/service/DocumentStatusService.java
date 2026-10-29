@@ -49,8 +49,11 @@ public class DocumentStatusService {
     public void markFailed(Long documentId, String reason) {
         documentRepository.findByIdForUpdate(documentId).ifPresent(document -> {
             DocumentStatus status = document.getStatus();
-            // 只允许处理链路改动仍在处理中的文档，避免覆盖已成功状态
-            if (status != DocumentStatus.PARSING && !status.isParsable()) {
+            // 只允许未结束的文档转 FAILED：INDEXED 的成功结果与既有 FAILED 不被迟到异常覆盖。
+            // PENDING 必须保留：队列满时会在认领前直接把文档置失败。
+            if (status != DocumentStatus.PENDING
+                    && status != DocumentStatus.PARSING
+                    && status != DocumentStatus.CHUNKED) {
                 return;
             }
             document.setStatus(DocumentStatus.FAILED);
@@ -59,11 +62,12 @@ public class DocumentStatusService {
         });
     }
 
-    /** 删旧块 → 插新块 → 置 CHUNKED，一个事务完成；文档已被删除时直接跳过。 */
+    /** 删旧块 → 插新块 → 置 CHUNKED，一个事务完成；文档已删除或不在 PARSING 时直接跳过。 */
     @Transactional
     public void replaceWithChunks(Long documentId, Long knowledgeBaseId, List<TextChunk> chunks) {
         Optional<Document> found = documentRepository.findByIdForUpdate(documentId);
-        if (found.isEmpty()) {
+        // 只允许正在解析的文档重建块，避免迟到的线程覆盖另一轮处理结果
+        if (found.isEmpty() || found.get().getStatus() != DocumentStatus.PARSING) {
             return;
         }
         chunkRepository.deleteByDocumentId(documentId);
@@ -77,6 +81,19 @@ public class DocumentStatusService {
         document.setStatus(DocumentStatus.CHUNKED);
         document.setErrorMessage(null);
         documentRepository.saveAndFlush(document);
+    }
+
+    /** 向量全部写入后置 INDEXED；只接受 CHUNKED → INDEXED，避免迟到结果覆盖 FAILED/PARSING/INDEXED。 */
+    @Transactional
+    public void markIndexed(Long documentId) {
+        documentRepository.findByIdForUpdate(documentId).ifPresent(document -> {
+            if (document.getStatus() != DocumentStatus.CHUNKED) {
+                return;
+            }
+            document.setStatus(DocumentStatus.INDEXED);
+            document.setErrorMessage(null);
+            documentRepository.saveAndFlush(document);
+        });
     }
 
     private static String truncate(String reason) {

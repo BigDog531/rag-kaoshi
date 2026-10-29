@@ -39,7 +39,7 @@ Demo：上传一个 PDF，网页问一句，得到**基于该 PDF** 的回答
 - [ ] 文档上传接口（PDF / MD / TXT）
 - [ ] 文本解析 + 分块
 - [x] Embedding 接入（**本地 bge-small-zh-v1.5 / 512 维**；API 兜底实现保留但不启用）
-- [ ] 向量入库（pgvector）
+- [x] 向量入库（pgvector）——F5 已完成（自动入库 + HNSW 余弦索引）
 - [ ] 数据模型含 `knowledge_base_id`（多知识库预留）
 - [ ] 最简问答接口：Top-K 检索 → 拼 Prompt → 调 DeepSeek → 返回
 - [ ] 前端：上传页 + 最简聊天页

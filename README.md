@@ -75,6 +75,9 @@ npm run dev
 | `EMBEDDING_API_MODEL` | API 兜底模型名（维度必须 512） | 空 |
 | `EMBEDDING_MAX_ATTEMPTS` | API 失败重试次数 | `3` |
 | `EMBEDDING_BACKOFF_MS` | API 重试退避基数 | `500` |
+| `INDEX_AUTO` | 上传解析完成后是否自动向量入库 | `true` |
+| `RETRIEVAL_TOP_K` | 检索默认 Top-K（请求体可覆盖，1..50） | `5` |
+| `RETRIEVAL_MIN_SIMILARITY` | 余弦相似度下限，低于即丢弃 | `0.4` |
 
 `.env` 已被 `.gitignore` 忽略，**密钥不要写进代码或提交到仓库**。
 
@@ -85,7 +88,9 @@ npm run dev
 - [x] F2 文档上传（PDF / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
 - [x] F3 文档解析与分块（PDF / MD / TXT → chunk + 异步状态 + 最小前端）
 - [x] F4 Embedding 接入（本地 `bge-small-zh-v1.5`，512 维；API 兜底可配置切换，默认不启用）
-- [ ] F5–F12 见 `docs/实施计划.md`
+- [x] F5 向量入库与检索（自动入库 + HNSW 余弦索引 + 按知识库 Top-K 检索接口；93 项测试全绿）
+- [x] F5 后地基加固（检索仅认 INDEXED、重启补入库 CHUNKED、状态守卫、前端轮询宽限）
+- [ ] F6–F12 见 `docs/实施计划.md`
 
 ## 文档
 

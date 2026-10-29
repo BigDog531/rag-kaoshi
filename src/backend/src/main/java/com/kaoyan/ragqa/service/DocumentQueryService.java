@@ -80,17 +80,13 @@ public class DocumentQueryService {
                 .toList();
     }
 
-    /** 202 后由异步线程重新解析；PARSING 与 INDEXED 状态不允许重复触发。 */
+    /** 202 后由异步线程重新解析；仅 PARSING 状态不允许重复触发，INDEXED 会重建块与向量。 */
     @Transactional
     public void reparse(Long documentId) {
         Document document = documentRepository.findByIdForUpdate(documentId)
                 .orElseThrow(() -> documentNotFound(documentId));
-        DocumentStatus status = document.getStatus();
-        if (status == DocumentStatus.PARSING) {
+        if (document.getStatus() == DocumentStatus.PARSING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "文档正在解析中，请稍后再试");
-        }
-        if (!status.isParsable()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "已入库文档暂不支持重解析");
         }
         eventPublisher.publishEvent(new DocumentUploadedEvent(documentId));
     }

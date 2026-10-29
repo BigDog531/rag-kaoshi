@@ -1,5 +1,6 @@
 package com.kaoyan.ragqa.service;
 
+import com.kaoyan.ragqa.config.IndexingProperties;
 import com.kaoyan.ragqa.config.ParseProperties;
 import com.kaoyan.ragqa.entity.Document;
 import com.kaoyan.ragqa.repository.DocumentRepository;
@@ -10,6 +11,7 @@ import com.kaoyan.ragqa.service.parse.DocumentParseException;
 import com.kaoyan.ragqa.service.parse.DocumentParser;
 import com.kaoyan.ragqa.service.parse.DocumentType;
 import com.kaoyan.ragqa.service.parse.ParsedDocument;
+import com.kaoyan.ragqa.service.retrieval.VectorIndexingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -37,6 +39,8 @@ public class DocumentProcessingService {
     private final MarkdownTextSplitter markdownSplitter;
     private final PlainTextSplitter plainTextSplitter;
     private final ParseProperties properties;
+    private final VectorIndexingService vectorIndexingService;
+    private final IndexingProperties indexingProperties;
 
     public DocumentProcessingService(DocumentRepository documentRepository,
                                      DocumentStatusService statusService,
@@ -44,7 +48,9 @@ public class DocumentProcessingService {
                                      List<DocumentParser> parsers,
                                      MarkdownTextSplitter markdownSplitter,
                                      PlainTextSplitter plainTextSplitter,
-                                     ParseProperties properties) {
+                                     ParseProperties properties,
+                                     VectorIndexingService vectorIndexingService,
+                                     IndexingProperties indexingProperties) {
         this.documentRepository = documentRepository;
         this.statusService = statusService;
         this.fileStore = fileStore;
@@ -52,6 +58,8 @@ public class DocumentProcessingService {
         this.markdownSplitter = markdownSplitter;
         this.plainTextSplitter = plainTextSplitter;
         this.properties = properties;
+        this.vectorIndexingService = vectorIndexingService;
+        this.indexingProperties = indexingProperties;
     }
 
     public void process(Long documentId) {
@@ -71,6 +79,7 @@ public class DocumentProcessingService {
             statusService.replaceWithChunks(documentId, document.getKnowledgeBaseId(), chunks);
             log.info("解析完成: documentId={}, file={}, 块数={}",
                     documentId, document.getFileName(), chunks.size());
+            indexIfEnabled(documentId, document.getFileName());
         } catch (DocumentParseException e) {
             fail(documentId, document.getFileName(), e.getMessage());
         } catch (RuntimeException e) {
@@ -78,6 +87,22 @@ public class DocumentProcessingService {
             log.error("解析发生未预期异常: documentId={}, file={}",
                     documentId, document.getFileName(), e);
             fail(documentId, document.getFileName(), "解析过程发生内部错误，请重试");
+        }
+    }
+
+    /** 分块成功后自动入库；失败置 FAILED（可重解析），不让“有块无向量”被当成成功。 */
+    private void indexIfEnabled(Long documentId, String fileName) {
+        if (!indexingProperties.auto()) {
+            return;
+        }
+        try {
+            int indexed = vectorIndexingService.indexDocument(documentId);
+            statusService.markIndexed(documentId);
+            log.info("向量入库完成: documentId={}, file={}, 块数={}",
+                    documentId, fileName, indexed);
+        } catch (RuntimeException e) {
+            log.error("向量入库失败: documentId={}, file={}", documentId, fileName, e);
+            fail(documentId, fileName, "分块完成，但向量入库失败：" + e.getMessage());
         }
     }
 

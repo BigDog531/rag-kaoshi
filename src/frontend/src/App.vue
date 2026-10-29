@@ -8,9 +8,12 @@ const STATUS_LABELS = {
   INDEXED: '已入库',
   FAILED: '失败',
 }
-const TERMINAL_STATUSES = ['CHUNKED', 'INDEXED', 'FAILED']
+const TERMINAL_STATUSES = ['INDEXED', 'FAILED']
 const POLL_INTERVAL_MS = 1000
 const POLL_TIMEOUT_MS = 120_000
+// 自动入库时 CHUNKED 只是中间态，给一段时间继续等 INDEXED；
+// 关闭自动入库或超大文件超时后仍停在 CHUNKED，按终态收尾。
+const CHUNKED_GRACE_MS = 10_000
 
 const knowledgeBases = ref([])
 const selectedKbId = ref('')
@@ -149,6 +152,7 @@ function startPolling(documentId) {
   activeDocumentId.value = documentId
   pollTimedOut.value = false
   const deadline = Date.now() + POLL_TIMEOUT_MS
+  let chunkedSince = null
 
   const tick = async () => {
     if (activeDocumentId.value !== documentId) return
@@ -172,6 +176,10 @@ function startPolling(documentId) {
           errorMessage: status.errorMessage,
         }
         terminal = TERMINAL_STATUSES.includes(status.status)
+        if (status.status === 'CHUNKED') {
+          if (chunkedSince === null) chunkedSince = Date.now()
+          terminal = Date.now() - chunkedSince >= CHUNKED_GRACE_MS
+        }
         if (terminal) {
           await loadDocuments()
         }
@@ -335,7 +343,7 @@ async function removeDocument(document) {
           <div class="document-actions">
             <button
               class="ghost-button"
-              :disabled="doc.status === 'PARSING' || doc.status === 'INDEXED'"
+              :disabled="doc.status === 'PARSING'"
               @click="reparse(doc.documentId)"
             >
               重解析

@@ -1,0 +1,122 @@
+package com.kaoyan.ragqa.service.retrieval;
+
+import com.kaoyan.ragqa.config.RetrievalProperties;
+import com.kaoyan.ragqa.entity.Chunk;
+import com.kaoyan.ragqa.entity.Document;
+import com.kaoyan.ragqa.entity.KnowledgeBase;
+import com.kaoyan.ragqa.entity.enums.DocumentStatus;
+import com.kaoyan.ragqa.repository.ChunkRepository;
+import com.kaoyan.ragqa.repository.ChunkVectorRepository;
+import com.kaoyan.ragqa.repository.DocumentRepository;
+import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
+import com.kaoyan.ragqa.service.embedding.EmbeddingService;
+import com.kaoyan.ragqa.web.dto.SearchResultResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/**
+ * 检索服务集成测试：真实 bge 模型 + 真实 PostgreSQL。
+ * 预置三块不同主题的真实向量，验证“载波监听多路访问”能命中 CSMA/CD 片段。
+ */
+@SpringBootTest
+@Transactional
+class VectorSearchServiceTest {
+
+    @Autowired
+    private VectorSearchService vectorSearchService;
+
+    @Autowired
+    private EmbeddingService embeddingService;
+
+    @Autowired
+    private ChunkVectorRepository chunkVectorRepository;
+
+    @Autowired
+    private ChunkRepository chunkRepository;
+
+    @Autowired
+    private DocumentRepository documentRepository;
+
+    @Autowired
+    private KnowledgeBaseRepository knowledgeBaseRepository;
+
+    private long knowledgeBaseId;
+
+    @BeforeEach
+    void setUp() {
+        knowledgeBaseId = knowledgeBaseRepository.saveAndFlush(
+                new KnowledgeBase("F5-search-" + UUID.randomUUID(), "F5 检索测试临时库")).getId();
+        long documentId = documentRepository.saveAndFlush(new Document(
+                knowledgeBaseId, "search.md", "/tmp/search.md",
+                UUID.randomUUID().toString().replace("-", ""), DocumentStatus.INDEXED)).getId();
+
+        List<String> texts = List.of(
+                "CSMA/CD 是载波监听多点接入/碰撞检测协议，用于共享式以太网的介质访问控制。",
+                "利率市场化是金融改革的重要方向，涉及存贷款利率与货币政策传导。",
+                "二叉树的中序遍历顺序是左子树、根节点、右子树，可用于表达式求值。");
+        List<Chunk> chunks = chunkRepository.saveAllAndFlush(texts.stream()
+                .map(text -> new Chunk(documentId, knowledgeBaseId,
+                        texts.indexOf(text), text))
+                .toList());
+
+        chunkVectorRepository.writeEmbeddings(
+                chunks.stream().map(Chunk::getId).toList(),
+                embeddingService.embedBatch(texts));
+    }
+
+    @Test
+    void findsRelevantChunkBySemanticMeaning() {
+        List<SearchResultResponse> results =
+                vectorSearchService.search(knowledgeBaseId, "载波监听多路访问是怎么冲突检测的", 3);
+
+        assertThat(results).isNotEmpty();
+        assertThat(results.get(0).text()).contains("CSMA/CD");
+        assertThat(results.get(0).fileName()).isEqualTo("search.md");
+        assertThat(results.get(0).documentId()).isNotNull();
+        assertThat(results.get(0).score()).isBetween(0.0, 1.0);
+    }
+
+    @Test
+    void rejectsBlankQuery() {
+        assertThatThrownBy(() -> vectorSearchService.search(knowledgeBaseId, "   ", 3))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("检索问题不能为空");
+    }
+
+    @Test
+    void rejectsTopKOutOfRange() {
+        assertThatThrownBy(() -> vectorSearchService.search(knowledgeBaseId, "CSMA/CD", 0))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("topK");
+        assertThatThrownBy(() -> vectorSearchService.search(knowledgeBaseId, "CSMA/CD", 51))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("topK");
+    }
+
+    @Test
+    void appliesSimilarityThreshold() {
+        VectorSearchService strict = new VectorSearchService(
+                knowledgeBaseRepository, embeddingService, chunkVectorRepository,
+                new RetrievalProperties(3, 0.999));
+
+        assertThat(strict.search(knowledgeBaseId, "载波监听多路访问是怎么冲突检测的", 3))
+                .isEmpty();
+    }
+
+    @Test
+    void rejectsUnknownKnowledgeBase() {
+        assertThatThrownBy(() -> vectorSearchService.search(999_999L, "CSMA/CD", 3))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("知识库不存在");
+    }
+}

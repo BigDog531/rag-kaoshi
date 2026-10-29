@@ -17,8 +17,8 @@ public enum DocumentStatus {
     INDEXED,
     FAILED;
 
-    /** 允许进入解析的状态：PARSING 正在处理，INDEXED 的向量已存在，F3 不支持重解析。 */
+    /** 允许进入解析的状态：除 PARSING 外都可重跑全链路；F5 起 INDEXED 也支持重解析（会重建块与向量）。 */
     public boolean isParsable() {
-        return this == PENDING || this == FAILED || this == CHUNKED;
+        return this != PARSING;
     }
 }
