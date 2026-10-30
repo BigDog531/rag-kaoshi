@@ -62,9 +62,15 @@ npm run dev
 | `POSTGRES_PASSWORD` | 数据库密码 | 无，必须设置 |
 | `POSTGRES_PORT` | 宿主机端口 | `5432` |
 | `UPLOAD_DIR` | 上传文件存储目录（相对 `src/backend` 工作目录） | `../../data/uploads` |
+| `LLM_PROVIDER` | 大模型厂商标签（只作日志/标识，适配统一走 OpenAI 兼容协议） | `deepseek` |
 | `LLM_BASE_URL` | 大模型接口地址 | `https://api.deepseek.com` |
-| `LLM_API_KEY` | 大模型密钥 | 无 |
+| `LLM_API_KEY` | 大模型密钥（**必须手动填**；为空时启动正常，首次调用报错） | 无 |
 | `LLM_MODEL` | 模型名 | `deepseek-chat` |
+| `LLM_TEMPERATURE` | 回答随机程度（0..2，越高越发散） | `0.3` |
+| `LLM_MAX_TOKENS` | 单次回答 token 上限 | `1024` |
+| `LLM_TIMEOUT_MS` | 单次调用/流式连接超时 | `60000` |
+| `LLM_MAX_ATTEMPTS` | 仅 429/5xx/超时/IO 的最大尝试次数（4xx 不重试） | `3` |
+| `LLM_BACKOFF_MS` | 重试退避基数（第 n 次等待 `n * backoff`） | `1000` |
 | `EMBEDDING_PROVIDER` | Embedding 路线：`local`（默认）/ `api`（兜底） | `local` |
 | `EMBEDDING_LOCAL_MODEL` | 本地 ONNX 模型路径 | `../../data/models/bge-small-zh-v1.5/model.onnx` |
 | `EMBEDDING_LOCAL_TOKENIZER` | 本地 tokenizer 路径 | `../../data/models/bge-small-zh-v1.5/tokenizer.json` |
@@ -90,7 +96,29 @@ npm run dev
 - [x] F4 Embedding 接入（本地 `bge-small-zh-v1.5`，512 维；API 兜底可配置切换，默认不启用）
 - [x] F5 向量入库与检索（自动入库 + HNSW 余弦索引 + 按知识库 Top-K 检索接口；93 项测试全绿）
 - [x] F5 后地基加固（检索仅认 INDEXED、重启补入库 CHUNKED、状态守卫、前端轮询宽限）
-- [ ] F6–F12 见 `docs/实施计划.md`
+- [x] F6 大模型调用与多 Provider 适配（OpenAI 兼容层 + 非流式/SSE 流式 + 重试边界 + 懒 Key 校验；111 项测试全绿，证据见 `docs/proof/f6-llm-provider.md`）
+- [ ] F7–F12 见 `docs/实施计划.md`
+
+## 常见问题
+
+**`mvn test` 报 `The forked VM terminated without properly saying goodbye`**
+
+用的是 JDK 23 或更高版本。onnxruntime 的 Windows native 在 JDK 23 下会直接崩
+（`EXCEPTION_ACCESS_VIOLATION`，`msvcp140.dll`）。本项目**必须用 JDK 17**：
+
+```powershell
+$env:JAVA_HOME = "C:\path\to\jdk-17"   # 必须指向含 bin\java.exe 的那层目录
+.\mvnw.cmd -o test
+```
+
+**`docker compose up -d db` 报 `ports are not available` / `bind: An attempt was made to access a socket...`**
+
+Windows/Hyper-V 会保留一段端口（`netsh interface ipv4 show excludedportrange protocol=tcp` 可查），
+`5432` 常落进保留区。把 `.env` 里的 `POSTGRES_PORT` 改成 `15432` 即可，后端读同一个变量，不用改代码。
+
+**`POST /api/llm/chat` 返回 502「启用大模型必须配置 LLM_API_KEY」**
+
+`.env` 里 `LLM_API_KEY` 为空。填入真实 Key 后重启后端；没有 Key 时其余功能（上传/解析/检索）不受影响。
 
 ## 文档
 

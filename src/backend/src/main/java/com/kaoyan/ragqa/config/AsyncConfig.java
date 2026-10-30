@@ -16,6 +16,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 public class AsyncConfig {
 
     public static final String DOCUMENT_PARSE_EXECUTOR = "documentParseExecutor";
+    public static final String LLM_STREAM_EXECUTOR = "llmStreamExecutor";
 
     @Bean(name = DOCUMENT_PARSE_EXECUTOR)
     public ThreadPoolTaskExecutor documentParseExecutor(ParseProperties properties) {
@@ -25,6 +26,22 @@ public class AsyncConfig {
         executor.setMaxPoolSize(config.maxSize());
         executor.setQueueCapacity(config.queueCapacity());
         executor.setThreadNamePrefix("doc-parse-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * SSE 流式输出线程池：把“读大模型 + 往连接写事件”从请求线程挪走；
+     * 个人项目并发很低，有界 + 拒绝即 503，避免大模型慢响应把线程堆爆。
+     */
+    @Bean(name = LLM_STREAM_EXECUTOR)
+    public ThreadPoolTaskExecutor llmStreamExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(2);
+        executor.setMaxPoolSize(4);
+        executor.setQueueCapacity(20);
+        executor.setThreadNamePrefix("llm-stream-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.initialize();
         return executor;

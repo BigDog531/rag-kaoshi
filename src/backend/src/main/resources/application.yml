@@ -73,3 +73,22 @@ app:
     top-k: ${RETRIEVAL_TOP_K:5}
     # 余弦相似度下限；低于此值的片段丢弃（F7 据此走“知识库未覆盖”分支）
     min-similarity: ${RETRIEVAL_MIN_SIMILARITY:0.4}
+  llm:
+    # 只作日志标签；真正的适配统一走 OpenAI 兼容协议，换厂商只改下面四项配置
+    provider: ${LLM_PROVIDER:deepseek}
+    # ===== 需要你手动替换的地方 =====
+    # 1) 在项目根目录 .env 里填 LLM_API_KEY=<你的 DeepSeek Key>（.env 不进 git，不会泄漏）
+    # 2) 换厂商：改 LLM_BASE_URL + LLM_MODEL（取值见 .env.example 的注释）
+    # api-key 默认为空：启动不校验，首次调用才提示“必须配置 LLM_API_KEY”，避免无 Key 时测试/启动被卡住
+    base-url: ${LLM_BASE_URL:https://api.deepseek.com}
+    api-key: ${LLM_API_KEY:}
+    model: ${LLM_MODEL:deepseek-chat}
+    # 回答随机程度：0 最稳、越高越发散（范围 0..2）
+    temperature: ${LLM_TEMPERATURE:0.3}
+    # 单次回答的 token 上限；太小会把回答截断
+    max-tokens: ${LLM_MAX_TOKENS:1024}
+    # 大模型响应慢，默认 60s；流式连接也用它做上限
+    timeout-ms: ${LLM_TIMEOUT_MS:60000}
+    # 仅 429/5xx/超时重试；401 等 4xx 不重试
+    max-attempts: ${LLM_MAX_ATTEMPTS:3}
+    backoff-ms: ${LLM_BACKOFF_MS:1000}
