@@ -1,0 +1,115 @@
+export async function listSessions(kbId, limit = 20) {
+  const response = await fetch(`/api/knowledge-bases/${kbId}/sessions?limit=${limit}`)
+  if (!response.ok) {
+    throw new Error(await readError(response, '加载会话列表失败'))
+  }
+  return response.json()
+}
+
+export async function listMessages(sessionId) {
+  const response = await fetch(`/api/sessions/${sessionId}/messages`)
+  if (!response.ok) {
+    throw new Error(await readError(response, '加载历史消息失败'))
+  }
+  return response.json()
+}
+
+/**
+ * POST + SSE：浏览器 EventSource 只支持 GET，所以这里用 fetch 读 ReadableStream 自己解析。
+ * 事件协议与后端一致：citations → delta(N) → done，失败时 error。
+ */
+export async function streamChat({
+  kbId,
+  question,
+  sessionId,
+  signal,
+  onCitations,
+  onDelta,
+  onDone,
+}) {
+  const response = await fetch(`/api/knowledge-bases/${kbId}/chat/stream`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question, sessionId: sessionId ?? null }),
+    signal,
+  })
+
+  // prepare 阶段的校验失败仍返回真实 HTTP 错误码，可直接展示
+  if (!response.ok) {
+    throw new Error(await readError(response, '问答失败'))
+  }
+  if (!response.body) {
+    throw new Error('当前浏览器不支持流式响应')
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder('utf-8')
+  let buffer = ''
+  let eventName = 'message'
+  let dataLines = []
+  let streamError = ''
+
+  const dispatch = () => {
+    if (dataLines.length === 0) {
+      eventName = 'message'
+      return
+    }
+    const raw = dataLines.join('\n')
+    let payload = raw
+    try {
+      payload = raw ? JSON.parse(raw) : null
+    } catch {
+      payload = raw
+    }
+    if (eventName === 'citations' && payload) {
+      onCitations?.(payload)
+    } else if (eventName === 'delta' && payload !== null) {
+      onDelta?.(typeof payload === 'string' ? payload : (payload.text ?? ''))
+    } else if (eventName === 'done' && payload) {
+      onDone?.(payload)
+    } else if (eventName === 'error') {
+      streamError = (payload && payload.message) || '问答生成失败'
+    }
+    eventName = 'message'
+    dataLines = []
+  }
+
+  try {
+    for (;;) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+
+      let newline
+      while ((newline = buffer.indexOf('\n')) >= 0) {
+        const line = buffer.slice(0, newline).replace(/\r$/, '')
+        buffer = buffer.slice(newline + 1)
+        if (line === '') {
+          dispatch()
+        } else if (line.startsWith('event:')) {
+          eventName = line.slice(6).trim()
+        } else if (line.startsWith('data:')) {
+          dataLines.push(line.slice(5).replace(/^ /, ''))
+        }
+        // 以 ':' 开头的注释行直接忽略
+      }
+    }
+    if (dataLines.length > 0) dispatch()
+  } finally {
+    reader.cancel().catch(() => {})
+  }
+
+  if (streamError) {
+    throw new Error(streamError)
+  }
+}
+
+async function readError(response, fallback) {
+  try {
+    const body = await response.json()
+    if (body?.message) return body.message
+  } catch {
+    // 非 JSON 响应：退回状态码
+  }
+  return `${fallback}（HTTP ${response.status}）`
+}

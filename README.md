@@ -51,7 +51,23 @@ npm run dev
 ```
 
 后端健康检查：<http://localhost:8080/ping> 返回 `pong`
-前端开发地址：<http://localhost:5173>
+前端开发地址：<http://localhost:5173>（页面：`/chat` 聊天、`/upload` 上传、`/knowledge-bases` 知识库）
+
+## 一键起全套（Docker Compose）
+
+```powershell
+Copy-Item .env.example .env      # 填 POSTGRES_PASSWORD / UPLOAD_TOKEN / LLM_API_KEY
+docker compose up -d --build     # db + backend + nginx 三个服务
+# 浏览器打开 http://localhost:8080 （端口可用 APP_PORT 改）
+```
+
+浏览器只访问 Nginx：前端静态文件由它托管，`/api/` 反向代理给 `backend`，SSE 已关闭响应缓冲；
+前端路由用 `try_files` 回退到 `index.html`，`/chat` 直接刷新不会 404；上传体积上限 22MB。
+本机模型与上传文件分别挂载 `./data/models`、`./data/uploads`，容器重建不丢。
+
+> 注意：默认 `APP_PORT=8080` 与开发态后端同端口。若开发态 `mvnw spring-boot:run` 还开着，
+> 先停掉它，或 `$env:APP_PORT='8081'` 后再 `docker compose up -d`。
+> 首次构建慢在拉基础镜像（temurin 17 约 700MB），属于网络问题，不是构建脚本卡死。
 
 ## 环境变量
 
@@ -61,6 +77,8 @@ npm run dev
 | `POSTGRES_USER` | 数据库用户 | `kaoyan` |
 | `POSTGRES_PASSWORD` | 数据库密码 | 无，必须设置 |
 | `POSTGRES_PORT` | 宿主机端口 | `5432` |
+| `APP_PORT` | Compose 里 Nginx 对宿主机暴露的端口 | `8080` |
+| `UPLOAD_TOKEN` | 写操作口令（上传 / 重解析 / 删除 / 建库）；**留空 = 不校验**，前端顶栏「写入口令」填同一个值 | 空 |
 | `UPLOAD_DIR` | 上传文件存储目录（相对 `src/backend` 工作目录） | `../../data/uploads` |
 | `LLM_PROVIDER` | 大模型厂商标签（只作日志/标识，适配统一走 OpenAI 兼容协议） | `deepseek` |
 | `LLM_BASE_URL` | 大模型接口地址 | `https://api.deepseek.com` |
@@ -84,6 +102,9 @@ npm run dev
 | `INDEX_AUTO` | 上传解析完成后是否自动向量入库 | `true` |
 | `RETRIEVAL_TOP_K` | 检索默认 Top-K（请求体可覆盖，1..50） | `5` |
 | `RETRIEVAL_MIN_SIMILARITY` | 余弦相似度下限，低于即丢弃 | `0.4` |
+| `CHAT_MAX_QUESTION_CHARS` | 单次提问最大字数 | `2000` |
+| `CHAT_HISTORY_MAX_MESSAGES` | 多轮时注入的历史消息条数上限（0 = 不带历史） | `6` |
+| `CHAT_HISTORY_MAX_CHARS` | 多轮历史的总字数预算，超出从最旧开始丢弃 | `2000` |
 
 `.env` 已被 `.gitignore` 忽略，**密钥不要写进代码或提交到仓库**。
 
@@ -97,7 +118,30 @@ npm run dev
 - [x] F5 向量入库与检索（自动入库 + HNSW 余弦索引 + 按知识库 Top-K 检索接口；93 项测试全绿）
 - [x] F5 后地基加固（检索仅认 INDEXED、重启补入库 CHUNKED、状态守卫、前端轮询宽限）
 - [x] F6 大模型调用与多 Provider 适配（OpenAI 兼容层 + 非流式/SSE 流式 + 重试边界 + 懒 Key 校验；111 项测试全绿，证据见 `docs/proof/f6-llm-provider.md`）
-- [ ] F7–F12 见 `docs/实施计划.md`
+- [x] F7 RAG 问答（检索 + 编号化 Prompt + 生成 + 引用清理 + 多轮会话；同步与 SSE 两个接口；143 项测试全绿，证据见 `docs/proof/f7-rag-chat.md`）
+- [x] F8 前端全量页面 + 新建库 + 会话历史 + Compose 三服务（Vue Router / Axios / fetch 流式 / 引用展开 / 多库切换 / Nginx 反代；161 项测试全绿，证据见 `docs/proof/f8-frontend.md`）
+- [ ] F9–F12 见 `docs/实施计划.md`
+
+## 问答接口（F7）
+
+| 接口 | 说明 |
+|---|---|
+| `POST /api/knowledge-bases/{kbId}/chat` | 同步问答，返回 `answer` / `grounded` / `citations` / `sessionId` |
+| `POST /api/knowledge-bases/{kbId}/chat/stream` | SSE 流式，事件顺序 `citations` → `delta` → `done`（失败发 `error`） |
+
+请求体只有 `{question, sessionId?}`：不传 `sessionId` 新建会话，传了则必须属于该知识库（多轮历史由服务端读库，不接受客户端传）。`grounded=false` 表示知识库未覆盖，回答末尾会带免责声明且无出处。
+
+## 知识库 / 会话接口（F8）
+
+| 接口 | 说明 |
+|---|---|
+| `GET /api/knowledge-bases` | 知识库列表 |
+| `POST /api/knowledge-bases` | 新建知识库（`{name, description?}`；空名 400、重名 409；需写入口令） |
+| `GET /api/knowledge-bases/{kbId}/sessions?limit=20` | 会话列表（倒序，带 `messageCount`；limit 1..50） |
+| `GET /api/sessions/{sessionId}/messages` | 某会话的历史消息（升序，含 `citations`），用于刷新后恢复上下文 |
+
+写操作（上传 / 重解析 / 删除 / 建库）在设置 `UPLOAD_TOKEN` 后必须带请求头 `X-Upload-Token`，
+前端顶栏「写入口令」保存到浏览器 localStorage 并自动附加。
 
 ## 常见问题
 

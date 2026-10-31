@@ -22,7 +22,8 @@ class KnowledgeBaseRepositoryTest {
     @Test
     void seedDataExists() {
         List<KnowledgeBase> all = repo.findAll();
-        assertThat(all).hasSize(2);
+        // 开发库里可能已有用户新建的库（F8 建库 UI/接口测试产物），这里只校验种子数据存在
+        assertThat(all).isNotEmpty();
         assertThat(all).anyMatch(kb -> "考研408".equals(kb.getName()));
         assertThat(all).anyMatch(kb -> "考研金融".equals(kb.getName()));
     }

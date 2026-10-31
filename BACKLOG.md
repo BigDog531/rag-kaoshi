@@ -35,14 +35,14 @@ Demo：上传一个 PDF，网页问一句，得到**基于该 PDF** 的回答
 - [ ] 初始化仓库（Gitee 主 + GitHub 镜像、.gitignore、README、分支规范）
 - [ ] Gitee 看板建立 Product Backlog 卡片
 - [ ] 读参考项目 MaxKB4j / langchat 的工程分层，产出"可借鉴点清单"（见 docs/开源RAG方案调研.md）
-- [ ] 工程骨架：Spring Boot + Vue + Docker Compose（应用 + pgvector）
+- [x] 工程骨架：Spring Boot + Vue + Docker Compose（应用 + pgvector）—— F8 补全三服务（`nginx` + `backend` + `db`）一键起
 - [ ] 文档上传接口（PDF / MD / TXT）
 - [ ] 文本解析 + 分块
 - [x] Embedding 接入（**本地 bge-small-zh-v1.5 / 512 维**；API 兜底实现保留但不启用）
 - [x] 向量入库（pgvector）——F5 已完成（自动入库 + HNSW 余弦索引）
-- [ ] 数据模型含 `knowledge_base_id`（多知识库预留）
-- [ ] 最简问答接口：Top-K 检索 → 拼 Prompt → 调 DeepSeek → 返回
-- [ ] 前端：上传页 + 最简聊天页
+- [x] 数据模型含 `knowledge_base_id`（多知识库预留）—— F1 已完成
+- [x] 最简问答接口：Top-K 检索 → 拼 Prompt → 调 DeepSeek → 返回 —— F7 已完成
+- [x] 前端：上传页 + 最简聊天页 —— F8 已完成（`/upload`、`/chat`、`/knowledge-bases` 三页 + 路由）
 - **DoD**：Demo 可复现；README 更新；commit + tag v0.1
 - 兜底：Embedding 本地模型卡住超两个晚上 → 回退 API，不阻塞闭环
 
@@ -51,10 +51,10 @@ Demo：多文档库、回答带出处、流式输出
 - [ ] 分块策略优化（长度 / 重叠）
 - [ ] 检索优化（Top-K 调参、相似度阈值）
 - [x] 本地 Embedding 小模型上线（替代 API 兜底）——F4 已完成（ONNX Runtime 1.31.1）
-- [ ] Prompt 模板：资料充分时"只依据资料回答、并给出处"；不足时用模型常识 + 标注"知识库未覆盖"
-- [ ] 回答带引用来源（可点开原文片段）
-- [ ] SSE 流式输出 + 打字机渲染
-- [ ] 多轮会话（会话表 + 历史拼接）
+- [x] Prompt 模板：资料充分时"只依据资料回答、并给出处"；不足时用模型常识 + 标注"知识库未覆盖" —— F7 已完成
+- [x] 回答带引用来源（可点开原文片段）—— F8 已完成（`[n]` chip + 出处列表展开）
+- [x] SSE 流式输出 + 打字机渲染 —— F8 已完成（fetch + ReadableStream，含停止按钮）
+- [x] 多轮会话（会话表 + 历史拼接）—— F7 后端 + F8 会话列表/历史恢复
 - **DoD**：Demo 可复现；单测覆盖分块/检索；commit + tag v0.2
 
 ## Sprint 3（~6h）｜Goal：工程化
@@ -65,7 +65,7 @@ Demo：一条 `docker compose up` 起全套；CI 绿灯；单测通过
 - [ ] CI：GitHub Actions（编译 + 跑测试）
 - [ ] 接口限流（防刷）
 - [x] LLM 多 Provider 适配层（配置化 base_url / model / api_key）—— F6 已完成，见 `docs/proof/f6-llm-provider.md`
-- [ ] 多知识库隔离与切换（新建库 / 按库提问）
+- [x] 多知识库隔离与切换（新建库 / 按库提问）—— F8 已完成（`POST /api/knowledge-bases` + 库切换 UI）
 - **DoD**：CI 绿；`docker compose up` 一键起；commit + tag v0.3
 
 ## Sprint 4（~5h）｜Goal：压测与稳定性
