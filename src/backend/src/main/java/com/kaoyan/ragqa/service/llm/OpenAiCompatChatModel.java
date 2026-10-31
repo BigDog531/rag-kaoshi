@@ -207,9 +207,13 @@ public class OpenAiCompatChatModel implements ChatModel {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", properties.model());
 
-        List<Map<String, String>> messages = new ArrayList<>(2);
+        List<Map<String, String>> messages = new ArrayList<>(2 + request.history().size());
         if (request.systemPrompt() != null && !request.systemPrompt().isBlank()) {
             messages.add(Map.of("role", "system", "content", request.systemPrompt().trim()));
+        }
+        // 多轮历史按时间升序插在 system 之后、当前问题之前；role 由 ChatTurn 构造期校验
+        for (ChatTurn turn : request.history()) {
+            messages.add(Map.of("role", turn.role(), "content", turn.content().trim()));
         }
         messages.add(Map.of("role", "user", "content", request.userPrompt().trim()));
         body.put("messages", messages);

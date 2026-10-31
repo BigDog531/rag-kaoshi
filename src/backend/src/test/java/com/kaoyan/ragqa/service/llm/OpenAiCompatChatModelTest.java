@@ -16,6 +16,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.content;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
@@ -94,6 +95,35 @@ class OpenAiCompatChatModelTest {
         assertThatThrownBy(() -> noKey.chat(ChatRequest.of("你好")))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("LLM_API_KEY");
+
+        server.verify();
+    }
+
+    @Test
+    void sendsHistoryBetweenSystemAndCurrentQuestionInOrder() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andExpect(content().string(containsString("\"role\":\"system\"")))
+                .andExpect(content().string(
+                        matchesPattern(".*\"messages\":\\[.*第一问.*第一答.*第二问.*")))
+                .andRespond(withSuccess(responseJson("deepseek-chat", "第二轮回答"),
+                        MediaType.APPLICATION_JSON));
+
+        model.chat(new ChatRequest("系统提示", "第二问", null,
+                List.of(ChatTurn.user("第一问"), ChatTurn.assistant("第一答"))));
+
+        server.verify();
+    }
+
+    @Test
+    void emptyHistoryKeepsF6RequestShape() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andExpect(content().string(containsString("\"role\":\"system\"")))
+                .andExpect(content().string(containsString("\"role\":\"user\"")))
+                .andExpect(content().string(not(containsString("\"role\":\"assistant\""))))
+                .andRespond(withSuccess(responseJson("deepseek-chat", "好的"),
+                        MediaType.APPLICATION_JSON));
+
+        model.chat(new ChatRequest("系统提示", "你好", null));
 
         server.verify();
     }

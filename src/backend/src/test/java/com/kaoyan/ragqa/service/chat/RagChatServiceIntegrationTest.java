@@ -1,0 +1,238 @@
+package com.kaoyan.ragqa.service.chat;
+
+import com.kaoyan.ragqa.entity.ChatSession;
+import com.kaoyan.ragqa.entity.KnowledgeBase;
+import com.kaoyan.ragqa.entity.enums.MessageRole;
+import com.kaoyan.ragqa.repository.ChatSessionRepository;
+import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
+import com.kaoyan.ragqa.service.llm.ChatException;
+import com.kaoyan.ragqa.service.llm.ChatModel;
+import com.kaoyan.ragqa.service.llm.ChatRequest;
+import com.kaoyan.ragqa.service.llm.ChatResult;
+import com.kaoyan.ragqa.service.llm.ChatTurn;
+import com.kaoyan.ragqa.service.retrieval.VectorSearchService;
+import com.kaoyan.ragqa.web.dto.RagChatRequest;
+import com.kaoyan.ragqa.web.dto.RagChatResponse;
+import com.kaoyan.ragqa.web.dto.SearchResultResponse;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * RAG 问答编排集成测试：真实 PostgreSQL 写路径 + Mockito 替换检索/模型。
+ * 只把外部依赖（向量检索、大模型）替换掉，其余（会话、消息、引用后处理）都走真实代码。
+ */
+@SpringBootTest
+@Transactional
+class RagChatServiceIntegrationTest {
+
+    private static final String QUESTION = "CSMA/CD 是怎么做冲突检测的";
+
+    @Autowired
+    private RagChatService ragChatService;
+
+    @Autowired
+    private ChatSessionRepository chatSessionRepository;
+
+    @Autowired
+    private KnowledgeBaseRepository knowledgeBaseRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @MockitoBean
+    private VectorSearchService vectorSearchService;
+
+    @MockitoBean
+    private ChatModel chatModel;
+
+    private long knowledgeBaseId;
+    private long otherKnowledgeBaseId;
+
+    @BeforeEach
+    void setUp() {
+        knowledgeBaseId = createKnowledgeBase("F7-chat");
+        otherKnowledgeBaseId = createKnowledgeBase("F7-other");
+    }
+
+    @Test
+    void createsSessionAndPersistsUserAndAssistantMessages() {
+        stubHits(knowledgeBaseId, QUESTION);
+        when(chatModel.chat(any())).thenReturn(new ChatResult("CSMA/CD 先听后发[1]", "deepseek-chat", false));
+
+        RagChatResponse response = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+
+        assertThat(response.sessionId()).isPositive();
+        assertThat(response.assistantMessageId()).isPositive();
+        assertThat(response.grounded()).isTrue();
+        assertThat(response.citations()).hasSize(2);
+        assertThat(response.citations().get(0).index()).isEqualTo(1);
+        assertThat(response.answer()).contains("[1]");
+        assertThat(response.model()).isEqualTo("deepseek-chat");
+        assertThat(response.streamed()).isFalse();
+
+        ChatSession session = chatSessionRepository.findById(response.sessionId()).orElseThrow();
+        assertThat(session.getKnowledgeBaseId()).isEqualTo(knowledgeBaseId);
+        assertThat(session.getTitle()).isEqualTo(QUESTION);
+        assertThat(countMessages(response.sessionId(), MessageRole.USER)).isEqualTo(1);
+        assertThat(countMessages(response.sessionId(), MessageRole.ASSISTANT)).isEqualTo(1);
+        assertThat(citedChunkIdOfAssistant(response.sessionId())).isEqualTo("1001");
+    }
+
+    @Test
+    void ungroundedAnswerHasNoCitationsAndForcedDisclaimer() {
+        when(vectorSearchService.search(knowledgeBaseId, QUESTION, null)).thenReturn(List.of());
+        when(chatModel.chat(any())).thenReturn(new ChatResult("红烧肉要先焯水", "deepseek-chat", false));
+
+        RagChatResponse response = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+
+        assertThat(response.grounded()).isFalse();
+        assertThat(response.citations()).isEmpty();
+        assertThat(response.answer()).contains("知识库未覆盖")
+                .contains("以上为模型通用知识，仅供参考");
+        assertThat(citedJsonArrayLength(response.sessionId())).isEqualTo(0);
+    }
+
+    @Test
+    void continuationInjectsRecentHistoryBeforeCurrentQuestion() {
+        stubHits(knowledgeBaseId, QUESTION);
+        when(chatModel.chat(any())).thenReturn(new ChatResult("第一轮回答", "deepseek-chat", false));
+        RagChatResponse first = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+
+        String followUp = "那二进制退避呢";
+        stubHits(knowledgeBaseId, followUp);
+        when(chatModel.chat(any())).thenReturn(new ChatResult("第二轮回答", "deepseek-chat", false));
+        RagChatResponse second = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId,
+                        new RagChatRequest(followUp, first.sessionId())));
+
+        ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatModel, times(2)).chat(captor.capture());
+        ChatRequest secondRequest = captor.getAllValues().get(1);
+        assertThat(secondRequest.history()).extracting(ChatTurn::role)
+                .containsExactly("user", "assistant");
+        assertThat(secondRequest.history()).extracting(ChatTurn::content)
+                .containsExactly(QUESTION, "第一轮回答");
+        assertThat(secondRequest.userPrompt()).contains(followUp);
+        assertThat(second.sessionId()).isEqualTo(first.sessionId());
+    }
+
+    @Test
+    void rejectsSessionFromAnotherKnowledgeBase() {
+        stubHits(knowledgeBaseId, QUESTION);
+        when(chatModel.chat(any())).thenReturn(new ChatResult("回答", "deepseek-chat", false));
+        RagChatResponse first = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+
+        assertThatThrownBy(() -> ragChatService.prepare(otherKnowledgeBaseId,
+                new RagChatRequest(QUESTION, first.sessionId())))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("该会话不属于当前知识库");
+    }
+
+    @Test
+    void rejectsBlankAndOverlongQuestion() {
+        assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
+                new RagChatRequest("   ", null)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("问题不能为空");
+
+        String overlong = "问".repeat(2001);
+        assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
+                new RagChatRequest(overlong, null)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("问题过长，最多 2000 字");
+    }
+
+    @Test
+    void rejectsUnknownSession() {
+        assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
+                new RagChatRequest(QUESTION, 999_999L)))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("会话不存在");
+    }
+
+    @Test
+    void modelFailureKeepsUserMessageWithoutAssistant() {
+        stubHits(knowledgeBaseId, QUESTION);
+        when(chatModel.chat(any())).thenThrow(new ChatException("启用大模型必须配置 LLM_API_KEY"));
+
+        RagChatPreparation preparation = ragChatService.prepare(
+                knowledgeBaseId, new RagChatRequest(QUESTION, null));
+        assertThatThrownBy(() -> ragChatService.chat(preparation))
+                .isInstanceOf(ChatException.class)
+                .hasMessageContaining("LLM_API_KEY");
+
+        assertThat(countMessages(preparation.sessionId(), MessageRole.USER)).isEqualTo(1);
+        assertThat(countMessages(preparation.sessionId(), MessageRole.ASSISTANT)).isZero();
+    }
+
+    @Test
+    void failedRetrievalDoesNotLeaveOrphanSession() {
+        String uniqueQuestion = "F7-orphan-" + UUID.randomUUID();
+        when(vectorSearchService.search(knowledgeBaseId, uniqueQuestion, null))
+                .thenThrow(new IllegalStateException("向量模型不可用"));
+
+        assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
+                new RagChatRequest(uniqueQuestion, null)))
+                .isInstanceOf(IllegalStateException.class);
+
+        Long sessions = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM chat_session WHERE title = ?", Long.class, uniqueQuestion);
+        assertThat(sessions).isZero();
+    }
+
+    private void stubHits(long kbId, String question) {
+        when(vectorSearchService.search(kbId, question, null)).thenReturn(List.of(
+                new SearchResultResponse(1001L, 247L, "408-计算机网络.md",
+                        "CSMA/CD 是载波监听多点接入/碰撞检测协议", 0.75),
+                new SearchResultResponse(1002L, 247L, "408-计算机网络.md",
+                        "碰撞后随机退避重发", 0.61)));
+    }
+
+    private long createKnowledgeBase(String prefix) {
+        return knowledgeBaseRepository.saveAndFlush(
+                new KnowledgeBase(prefix + "-" + UUID.randomUUID(), "F7 问答测试临时库")).getId();
+    }
+
+    private long countMessages(Long sessionId, MessageRole role) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM chat_message WHERE session_id = ? AND role = ?",
+                Long.class, sessionId, role.name());
+        return count == null ? 0 : count;
+    }
+
+    private String citedChunkIdOfAssistant(Long sessionId) {
+        return jdbcTemplate.queryForObject("""
+                SELECT cited_chunks->0->>'chunkId' FROM chat_message
+                WHERE session_id = ? AND role = 'ASSISTANT'
+                """, String.class, sessionId);
+    }
+
+    private int citedJsonArrayLength(Long sessionId) {
+        Integer length = jdbcTemplate.queryForObject("""
+                SELECT jsonb_array_length(cited_chunks) FROM chat_message
+                WHERE session_id = ? AND role = 'ASSISTANT'
+                """, Integer.class, sessionId);
+        return length == null ? -1 : length;
+    }
+}
