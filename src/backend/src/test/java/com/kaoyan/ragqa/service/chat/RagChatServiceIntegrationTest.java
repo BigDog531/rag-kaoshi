@@ -3,6 +3,7 @@ package com.kaoyan.ragqa.service.chat;
 import com.kaoyan.ragqa.entity.ChatSession;
 import com.kaoyan.ragqa.entity.KnowledgeBase;
 import com.kaoyan.ragqa.entity.enums.MessageRole;
+import com.kaoyan.ragqa.repository.ChatMessageJdbcRepository;
 import com.kaoyan.ragqa.repository.ChatSessionRepository;
 import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
 import com.kaoyan.ragqa.service.llm.ChatException;
@@ -55,6 +56,9 @@ class RagChatServiceIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private ChatMessageJdbcRepository chatMessageJdbcRepository;
 
     @MockitoBean
     private VectorSearchService vectorSearchService;
@@ -172,7 +176,7 @@ class RagChatServiceIntegrationTest {
     }
 
     @Test
-    void modelFailureKeepsUserMessageWithoutAssistant() {
+    void modelFailureKeepsUserMessageAndPersistsErrorAssistant() {
         stubHits(knowledgeBaseId, QUESTION);
         when(chatModel.chat(any())).thenThrow(new ChatException("启用大模型必须配置 LLM_API_KEY"));
 
@@ -182,8 +186,33 @@ class RagChatServiceIntegrationTest {
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("LLM_API_KEY");
 
+        // 提问保留 + 一条 error=true 的助手消息留痕：刷新历史能看到“这次生成失败”
         assertThat(countMessages(preparation.sessionId(), MessageRole.USER)).isEqualTo(1);
-        assertThat(countMessages(preparation.sessionId(), MessageRole.ASSISTANT)).isZero();
+        assertThat(countMessages(preparation.sessionId(), MessageRole.ASSISTANT)).isEqualTo(1);
+        assertThat(countErrorMessages(preparation.sessionId())).isEqualTo(1);
+        assertThat(errorContentOf(preparation.sessionId()))
+                .contains("LLM_API_KEY");
+
+        // 错误消息不能混进下一轮多轮上下文
+        assertThat(chatMessageJdbcRepository.findRecent(preparation.sessionId(), 10))
+                .extracting(ChatMessageJdbcRepository.StoredMessage::role)
+                .containsExactly("USER");
+    }
+
+    @Test
+    void streamFailureAlsoPersistsErrorAssistant() {
+        stubHits(knowledgeBaseId, QUESTION);
+        when(chatModel.chatStream(any(), any()))
+                .thenThrow(new ChatException("上游流式连接中断"));
+
+        RagChatPreparation preparation = ragChatService.prepare(
+                knowledgeBaseId, new RagChatRequest(QUESTION, null));
+        assertThatThrownBy(() -> ragChatService.streamAnswer(preparation, delta -> { }))
+                .isInstanceOf(ChatException.class)
+                .hasMessageContaining("流式连接中断");
+
+        assertThat(countErrorMessages(preparation.sessionId())).isEqualTo(1);
+        assertThat(errorContentOf(preparation.sessionId())).contains("流式连接中断");
     }
 
     @Test
@@ -234,5 +263,19 @@ class RagChatServiceIntegrationTest {
                 WHERE session_id = ? AND role = 'ASSISTANT'
                 """, Integer.class, sessionId);
         return length == null ? -1 : length;
+    }
+
+    private long countErrorMessages(Long sessionId) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM chat_message WHERE session_id = ? AND error",
+                Long.class, sessionId);
+        return count == null ? 0 : count;
+    }
+
+    private String errorContentOf(Long sessionId) {
+        return jdbcTemplate.queryForObject("""
+                SELECT content FROM chat_message
+                WHERE session_id = ? AND role = 'ASSISTANT' AND error
+                """, String.class, sessionId);
     }
 }

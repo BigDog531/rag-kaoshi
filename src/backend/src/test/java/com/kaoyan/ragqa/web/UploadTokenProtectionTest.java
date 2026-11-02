@@ -27,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -133,6 +134,33 @@ class UploadTokenProtectionTest {
     void deleteDocumentWithoutTokenIsRejected() throws Exception {
         // 999999 不存在也先被口令拦住（401 优先于 404），保证写入口径统一
         mockMvc.perform(delete("/api/documents/{id}", 999_999L))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("上传口令缺失或错误"));
+    }
+
+    @Test
+    void updateKnowledgeBaseWithoutTokenIsRejected() throws Exception {
+        mockMvc.perform(put("/api/knowledge-bases/{kbId}", 999_999L)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"改名\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("上传口令缺失或错误"));
+    }
+
+    @Test
+    void deleteKnowledgeBaseWithoutTokenIsRejected() throws Exception {
+        long kbId = createTempKnowledgeBase().getId();
+
+        mockMvc.perform(delete("/api/knowledge-bases/{kbId}", kbId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("上传口令缺失或错误"));
+
+        assertThat(knowledgeBaseRepository.findById(kbId)).isPresent();
+    }
+
+    @Test
+    void deleteChatSessionWithoutTokenIsRejected() throws Exception {
+        mockMvc.perform(delete("/api/sessions/{sessionId}", 999_999L))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.message").value("上传口令缺失或错误"));
     }

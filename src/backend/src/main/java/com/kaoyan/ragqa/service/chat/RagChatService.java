@@ -11,6 +11,8 @@ import com.kaoyan.ragqa.web.dto.CitationResponse;
 import com.kaoyan.ragqa.web.dto.RagChatRequest;
 import com.kaoyan.ragqa.web.dto.RagChatResponse;
 import com.kaoyan.ragqa.web.dto.SearchResultResponse;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -25,6 +27,8 @@ import java.util.function.Consumer;
  */
 @Service
 public class RagChatService {
+
+    private static final Logger log = LoggerFactory.getLogger(RagChatService.class);
 
     private final VectorSearchService vectorSearchService;
     private final ChatModel chatModel;
@@ -73,13 +77,42 @@ public class RagChatService {
     }
 
     public RagChatResponse chat(RagChatPreparation preparation) {
-        ChatResult result = chatModel.chat(preparation.chatRequest());
-        return complete(preparation, result);
+        try {
+            ChatResult result = chatModel.chat(preparation.chatRequest());
+            return complete(preparation, result);
+        }
+        catch (RuntimeException e) {
+            recordFailure(preparation, e);
+            throw e;
+        }
     }
 
     public RagChatResponse streamAnswer(RagChatPreparation preparation, Consumer<String> onDelta) {
-        ChatResult result = chatModel.chatStream(preparation.chatRequest(), onDelta);
-        return complete(preparation, result);
+        try {
+            ChatResult result = chatModel.chatStream(preparation.chatRequest(), onDelta);
+            return complete(preparation, result);
+        }
+        catch (RuntimeException e) {
+            recordFailure(preparation, e);
+            throw e;
+        }
+    }
+
+    /**
+     * 生成失败也要留痕：把错误文案作为 ASSISTANT 消息落库（error=true），
+     * 刷新历史仍能看到“这次没答出来”。落库本身失败不能掩盖原始异常，只记日志。
+     */
+    private void recordFailure(RagChatPreparation preparation, RuntimeException cause) {
+        String message = cause instanceof ResponseStatusException rse
+                && rse.getReason() != null ? rse.getReason()
+                : (cause.getMessage() == null ? "生成失败" : cause.getMessage());
+        try {
+            chatSessionService.saveAssistantError(preparation.sessionId(), message);
+        }
+        catch (RuntimeException saveFailure) {
+            log.warn("生成失败的错误消息落库失败: sessionId={}, 原因={}",
+                    preparation.sessionId(), saveFailure.getMessage());
+        }
     }
 
     /** 同步与流式共用：清理编号 → 落 AI 消息 → 组装响应（落库在返回前完成）。 */

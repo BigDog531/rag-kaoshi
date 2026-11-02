@@ -23,29 +23,30 @@ public class ChatMessageJdbcRepository {
     public record StoredMessage(String role, String content) {
     }
 
-    /** 历史消息需要 id / 时间 / 原始 JSONB 文本，供上层解析成结构体。 */
+    /** 历史消息需要 id / 时间 / 原始 JSONB 文本 + 是否生成失败，供上层解析成结构体。 */
     public record StoredMessageDetail(
-            Long id, String role, String content, String citedChunksJson, Instant createdAt) {
+            Long id, String role, String content, String citedChunksJson,
+            boolean error, Instant createdAt) {
     }
 
     private static final String INSERT_SQL = """
-            INSERT INTO chat_message(session_id, role, content, cited_chunks)
-            VALUES (?, ?, ?, CAST(? AS jsonb))
+            INSERT INTO chat_message(session_id, role, content, cited_chunks, error)
+            VALUES (?, ?, ?, CAST(? AS jsonb), ?)
             RETURNING id
             """;
 
-    /** created_at 可能同秒，再用 id 兜底保证顺序稳定。 */
+    /** created_at 可能同秒，再用 id 兜底保证顺序稳定；error=true 的错误文案不进多轮上下文。 */
     private static final String RECENT_SQL = """
             SELECT role, content
             FROM chat_message
-            WHERE session_id = ?
+            WHERE session_id = ? AND error = FALSE
             ORDER BY created_at DESC, id DESC
             LIMIT ?
             """;
 
     /** 历史消息按时间升序；created_at 可能同秒，再用 id 保证稳定。 */
     private static final String MESSAGES_SQL = """
-            SELECT id, role, content, cited_chunks::text AS cited_chunks, created_at
+            SELECT id, role, content, cited_chunks::text AS cited_chunks, error, created_at
             FROM chat_message
             WHERE session_id = ?
             ORDER BY created_at ASC, id ASC
@@ -58,10 +59,16 @@ public class ChatMessageJdbcRepository {
     }
 
     public long insert(Long sessionId, MessageRole role, String content, String citedChunksJson) {
+        return insert(sessionId, role, content, citedChunksJson, false);
+    }
+
+    /** error=true 表示这是一条“生成失败”的占位消息，内容本身就是错误文案。 */
+    public long insert(Long sessionId, MessageRole role, String content,
+                       String citedChunksJson, boolean error) {
         String json = citedChunksJson == null || citedChunksJson.isBlank()
                 ? "[]" : citedChunksJson;
         Long id = jdbcTemplate.queryForObject(
-                INSERT_SQL, Long.class, sessionId, role.name(), content, json);
+                INSERT_SQL, Long.class, sessionId, role.name(), content, json, error);
         if (id == null) {
             throw new IllegalStateException("聊天消息写入后未返回 id");
         }
@@ -88,6 +95,7 @@ public class ChatMessageJdbcRepository {
                         rs.getString("role"),
                         rs.getString("content"),
                         rs.getString("cited_chunks"),
+                        rs.getBoolean("error"),
                         rs.getObject("created_at", OffsetDateTime.class).toInstant()),
                 sessionId);
     }

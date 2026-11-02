@@ -27,10 +27,19 @@ public class ChatSessionJdbcRepository {
             LIMIT ?
             """;
 
+    /** 删库时连带清会话：chat_session 外键是 SET NULL，不主动删会留下查不到的孤儿会话。 */
+    private static final String DELETE_BY_KB_SQL = """
+            DELETE FROM chat_session WHERE knowledge_base_id = ?
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public ChatSessionJdbcRepository(JdbcTemplate jdbcTemplate) {
         this.jdbcTemplate = jdbcTemplate;
+    }
+
+    public int deleteByKnowledgeBaseId(Long knowledgeBaseId) {
+        return jdbcTemplate.update(DELETE_BY_KB_SQL, knowledgeBaseId);
     }
 
     public List<SessionSummary> listByKnowledgeBase(Long knowledgeBaseId, int limit) {

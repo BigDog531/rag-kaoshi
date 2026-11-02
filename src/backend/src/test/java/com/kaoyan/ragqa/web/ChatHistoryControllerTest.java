@@ -16,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -142,6 +144,48 @@ class ChatHistoryControllerTest {
     @Test
     void rejectsUnknownSession() throws Exception {
         mockMvc.perform(get("/api/sessions/{sessionId}/messages", 999_999L))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.message").value("会话不存在: 999999"));
+    }
+
+    @Test
+    void errorMessagesAreExposedWithErrorFlag() throws Exception {
+        long sessionId = createSession("失败留痕会话");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.USER, "问题", "[]");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.ASSISTANT,
+                "生成失败：启用大模型必须配置 LLM_API_KEY", "[]", true);
+
+        mockMvc.perform(get("/api/sessions/{sessionId}/messages", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].error").value(false))
+                .andExpect(jsonPath("$[1].error").value(true))
+                .andExpect(jsonPath("$[1].content")
+                        .value("生成失败：启用大模型必须配置 LLM_API_KEY"))
+                .andExpect(jsonPath("$[1].citations", hasSize(0)));
+    }
+
+    @Test
+    void deleteRemovesSessionAndItsMessages() throws Exception {
+        long sessionId = createSession("待删除会话");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.USER, "问题", "[]");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.ASSISTANT, "回答", "[]");
+
+        mockMvc.perform(delete("/api/sessions/{sessionId}", sessionId))
+                .andExpect(status().isNoContent());
+
+        // 删完再走读接口：会话和消息都必须查不到了
+        mockMvc.perform(get("/api/sessions/{sessionId}/messages", sessionId))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+        assertThat(chatMessageJdbcRepository.findBySessionId(sessionId)).isEmpty();
+    }
+
+    @Test
+    void deleteRejectsUnknownSession() throws Exception {
+        mockMvc.perform(delete("/api/sessions/{sessionId}", 999_999L))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("会话不存在: 999999"));
     }

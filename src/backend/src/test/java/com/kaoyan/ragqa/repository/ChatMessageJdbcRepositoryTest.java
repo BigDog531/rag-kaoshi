@@ -53,6 +53,30 @@ class ChatMessageJdbcRepositoryTest {
     }
 
     @Test
+    void errorMessagesAreFlaggedAndSkippedByFindRecent() {
+        long sessionId = createSession();
+        repository.insert(sessionId, MessageRole.USER, "第一问", "[]");
+        repository.insert(sessionId, MessageRole.ASSISTANT,
+                "生成失败：启用大模型必须配置 LLM_API_KEY", "[]", true);
+
+        // 错误文案不参与多轮上下文，否则下一轮 Prompt 会把报错当助手回答再喂给模型
+        List<ChatMessageJdbcRepository.StoredMessage> recent =
+                repository.findRecent(sessionId, 10);
+        assertThat(recent)
+                .extracting(ChatMessageJdbcRepository.StoredMessage::content)
+                .containsExactly("第一问");
+
+        // 但历史回放要保留：用户刷新后仍能看到“这次生成失败了”
+        List<ChatMessageJdbcRepository.StoredMessageDetail> details =
+                repository.findBySessionId(sessionId);
+        assertThat(details).extracting(ChatMessageJdbcRepository.StoredMessageDetail::error)
+                .containsExactly(false, true);
+        assertThat(details)
+                .extracting(ChatMessageJdbcRepository.StoredMessageDetail::content)
+                .containsExactly("第一问", "生成失败：启用大模型必须配置 LLM_API_KEY");
+    }
+
+    @Test
     void findRecentReturnsLastMessagesInAscendingOrder() {
         long sessionId = createSession();
         repository.insert(sessionId, MessageRole.USER, "问题一", "[]");

@@ -1,3 +1,5 @@
+import http from './http'
+
 export async function listSessions(kbId, limit = 20) {
   const response = await fetch(`/api/knowledge-bases/${kbId}/sessions?limit=${limit}`)
   if (!response.ok) {
@@ -12,6 +14,11 @@ export async function listMessages(sessionId) {
     throw new Error(await readError(response, '加载历史消息失败'))
   }
   return response.json()
+}
+
+/** 删除会话及其全部消息（走 axios，自动带写入口令）。 */
+export async function deleteSession(sessionId) {
+  await http.delete(`/sessions/${sessionId}`)
 }
 
 /**

@@ -54,7 +54,7 @@ Demo：多文档库、回答带出处、流式输出
 - [x] Prompt 模板：资料充分时"只依据资料回答、并给出处"；不足时用模型常识 + 标注"知识库未覆盖" —— F7 已完成
 - [x] 回答带引用来源（可点开原文片段）—— F8 已完成（`[n]` chip + 出处列表展开）
 - [x] SSE 流式输出 + 打字机渲染 —— F8 已完成（fetch + ReadableStream，含停止按钮）
-- [x] 多轮会话（会话表 + 历史拼接）—— F7 后端 + F8 会话列表/历史恢复
+- [x] 多轮会话（会话表 + 历史拼接）—— F7 后端 + F8 会话列表/历史恢复/单会话删除/失败消息留痕
 - **DoD**：Demo 可复现；单测覆盖分块/检索；commit + tag v0.2
 
 ## Sprint 3（~6h）｜Goal：工程化
@@ -65,7 +65,7 @@ Demo：一条 `docker compose up` 起全套；CI 绿灯；单测通过
 - [ ] CI：GitHub Actions（编译 + 跑测试）
 - [ ] 接口限流（防刷）
 - [x] LLM 多 Provider 适配层（配置化 base_url / model / api_key）—— F6 已完成，见 `docs/proof/f6-llm-provider.md`
-- [x] 多知识库隔离与切换（新建库 / 按库提问）—— F8 已完成（`POST /api/knowledge-bases` + 库切换 UI）
+- [x] 多知识库隔离与切换（新建库 / 按库提问 / 改名 / 删除）—— F8 已完成（`POST` / `PUT` / `DELETE /api/knowledge-bases/{kbId}` + 库切换 UI，删库连会话一起删）
 - **DoD**：CI 绿；`docker compose up` 一键起；commit + tag v0.3
 
 ## Sprint 4（~5h）｜Goal：压测与稳定性

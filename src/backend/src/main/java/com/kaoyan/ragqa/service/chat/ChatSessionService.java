@@ -93,6 +93,13 @@ public class ChatSessionService {
                 sessionId, MessageRole.ASSISTANT, content, citedChunksJson);
     }
 
+    /** 生成失败留痕：内容即错误文案，error=true，多轮上下文不会再读它。 */
+    @Transactional
+    public Long saveAssistantError(Long sessionId, String errorMessage) {
+        return chatMessageRepository.insert(
+                sessionId, MessageRole.ASSISTANT, errorMessage, "[]", true);
+    }
+
     private static String title(String question) {
         String trimmed = question == null ? "" : question.strip();
         return trimmed.length() <= TITLE_MAX_CHARS

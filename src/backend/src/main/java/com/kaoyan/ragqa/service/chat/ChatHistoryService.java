@@ -65,9 +65,19 @@ public class ChatHistoryService {
         }
         return chatMessageJdbcRepository.findBySessionId(sessionId).stream()
                 .map(message -> new ChatMessageHistoryResponse(
-                        message.id(), message.role(), message.content(),
+                        message.id(), message.role(), message.content(), message.error(),
                         CitationSupport.parseCitations(message.citedChunksJson()),
                         message.createdAt()))
                 .toList();
+    }
+
+    /** 删除会话：消息随外键 CASCADE 一起删，属于写操作，控制器负责口令校验。 */
+    @Transactional
+    public void deleteSession(Long sessionId) {
+        if (!chatSessionRepository.existsById(sessionId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "会话不存在: " + sessionId);
+        }
+        chatSessionRepository.deleteById(sessionId);
     }
 }

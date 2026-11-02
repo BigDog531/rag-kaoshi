@@ -25,11 +25,13 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * 文档入库服务：校验 → 内容哈希去重 → 落盘 → 写 document 表（状态 PENDING）。
@@ -135,6 +137,27 @@ public class DocumentStorageService {
             // 文件系统不参与数据库事务：写库失败要补偿删文件，避免留下孤儿文件
             deleteQuietly(target);
             throw e;
+        }
+    }
+
+    /** 删库时清理该库的上传目录；失败只记日志，DB 记录已删才是主流程。 */
+    public void deleteKnowledgeBaseFiles(Long kbId) {
+        Path dir = uploadRoot.resolve(String.valueOf(kbId));
+        if (!Files.exists(dir)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(dir)) {
+            paths.sorted(Comparator.reverseOrder()).forEach(path -> {
+                try {
+                    Files.deleteIfExists(path);
+                }
+                catch (IOException e) {
+                    log.warn("删除上传文件失败: {}", path, e);
+                }
+            });
+        }
+        catch (IOException e) {
+            log.warn("清理上传目录失败: {}", dir, e);
         }
     }
 

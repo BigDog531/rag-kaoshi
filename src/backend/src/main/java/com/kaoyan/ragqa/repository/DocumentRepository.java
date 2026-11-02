@@ -23,6 +23,10 @@ public interface DocumentRepository extends JpaRepository<Document, Long> {
 
     List<Document> findByKnowledgeBaseId(Long knowledgeBaseId);
 
+    /** 删库前置检查：还有文档在排队/解析时禁止删除，避免后台任务写到已删的数据上。 */
+    long countByKnowledgeBaseIdAndStatusIn(Long knowledgeBaseId,
+                                           java.util.Collection<DocumentStatus> statuses);
+
     Optional<Document> findByKnowledgeBaseIdAndContentHash(Long knowledgeBaseId, String contentHash);
 
     List<Document> findByKnowledgeBaseIdOrderByCreatedAtDesc(Long knowledgeBaseId);

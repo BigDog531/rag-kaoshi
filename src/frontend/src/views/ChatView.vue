@@ -1,6 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { listMessages, listSessions, streamChat } from '../api/chat'
+import { deleteSession, listMessages, listSessions, streamChat } from '../api/chat'
 import { errorMessage } from '../api/http'
 import { useKnowledgeBaseStore } from '../stores/knowledgeBase'
 
@@ -87,16 +87,19 @@ async function openSession(sessionId) {
   loadingMessages.value = true
   try {
     const history = await listMessages(sessionId)
+    // 提问本身没有引用，grounded 留空，避免历史里每条提问都挂“未命中知识库”；
+    // 生成失败的消息后端以 error=true 落库，正文换成错误提示、不参与命中判断。
     messages.value = history.map((item) => ({
       messageId: item.messageId,
       role: item.role === 'USER' ? 'user' : 'assistant',
-      content: item.content,
+      content: item.error ? '' : item.content,
       citations: item.citations ?? [],
-      grounded: (item.citations ?? []).length > 0,
+      grounded:
+        item.role === 'USER' || item.error ? null : (item.citations ?? []).length > 0,
       streaming: false,
       stopped: false,
       showCitations: false,
-      error: '',
+      error: item.error ? item.content : '',
     }))
   } catch (e) {
     error.value = errorMessage(e, '加载历史消息失败')
@@ -111,6 +114,25 @@ function startNewSession() {
   messages.value = []
   error.value = ''
   forgetStoredSession()
+}
+
+/** 删除会话：删当前会话时直接回到空白新会话，避免残留已不存在的历史。 */
+async function removeSession(item) {
+  if (sending.value) return
+  const ok = window.confirm(
+    `确认删除会话「${item.title}」？\n\n该会话的全部消息会一并删除，且无法恢复。`,
+  )
+  if (!ok) return
+  error.value = ''
+  try {
+    await deleteSession(item.sessionId)
+    if (activeSessionId.value === item.sessionId) {
+      startNewSession()
+    }
+    await refreshSessions()
+  } catch (e) {
+    error.value = errorMessage(e, '删除会话失败')
+  }
 }
 
 async function send() {
@@ -275,7 +297,7 @@ function scrollToBottom() {
       <p v-if="loadingSessions" class="hint">加载中…</p>
       <p v-else-if="sessions.length === 0" class="hint">还没有会话，直接提问即可开始。</p>
       <ul v-else class="session-list">
-        <li v-for="item in sessions" :key="item.sessionId">
+        <li v-for="item in sessions" :key="item.sessionId" class="session-row">
           <button
             class="session-item"
             :class="{ active: activeSessionId === item.sessionId }"
@@ -283,6 +305,14 @@ function scrollToBottom() {
           >
             <span class="session-title">{{ item.title }}</span>
             <span class="session-meta">{{ item.messageCount }} 条消息</span>
+          </button>
+          <button
+            class="session-delete"
+            title="删除这个会话"
+            :disabled="sending"
+            @click.stop="removeSession(item)"
+          >
+            删除
           </button>
         </li>
       </ul>
@@ -328,7 +358,10 @@ function scrollToBottom() {
 
           <p v-if="msg.stopped" class="bubble-note">已停止生成，以上为部分回答。</p>
           <p v-if="msg.error" class="bubble-error">{{ msg.error }}</p>
-          <p v-if="msg.grounded === false && !msg.streaming" class="bubble-note warn">
+          <p
+            v-if="msg.role === 'assistant' && msg.grounded === false && !msg.streaming"
+            class="bubble-note warn"
+          >
             未命中知识库，以上回答来自模型通用知识。
           </p>
 

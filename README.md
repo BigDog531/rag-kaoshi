@@ -119,7 +119,7 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 - [x] F5 后地基加固（检索仅认 INDEXED、重启补入库 CHUNKED、状态守卫、前端轮询宽限）
 - [x] F6 大模型调用与多 Provider 适配（OpenAI 兼容层 + 非流式/SSE 流式 + 重试边界 + 懒 Key 校验；111 项测试全绿，证据见 `docs/proof/f6-llm-provider.md`）
 - [x] F7 RAG 问答（检索 + 编号化 Prompt + 生成 + 引用清理 + 多轮会话；同步与 SSE 两个接口；143 项测试全绿，证据见 `docs/proof/f7-rag-chat.md`）
-- [x] F8 前端全量页面 + 新建库 + 会话历史 + Compose 三服务（Vue Router / Axios / fetch 流式 / 引用展开 / 多库切换 / Nginx 反代；161 项测试全绿，证据见 `docs/proof/f8-frontend.md`）
+- [x] F8 前端全量页面 + 新建库 + 会话历史 + Compose 三服务（Vue Router / Axios / fetch 流式 / 引用展开 / 多库切换 / Nginx 反代；原 161 项测试全绿；**2026-11-01 补丁后 179 项全绿**，证据见 `docs/proof/f8-frontend.md` 与 `docs/proof/f8b-*.png`）
 - [ ] F9–F12 见 `docs/实施计划.md`
 
 ## 问答接口（F7）
@@ -131,16 +131,23 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 
 请求体只有 `{question, sessionId?}`：不传 `sessionId` 新建会话，传了则必须属于该知识库（多轮历史由服务端读库，不接受客户端传）。`grounded=false` 表示知识库未覆盖，回答末尾会带免责声明且无出处。
 
+**生成失败也留痕**：模型调用失败时，错误文案会作为一条 `role=ASSISTANT`、`error=true` 的消息落库；
+历史接口会返回它（前端显示为红色错误气泡），但多轮上下文读取会排除它，避免把报错当上一轮回答再喂给模型。
+这意味着“知识库没命中”或“Key 没配”这类失败，刷新后仍能在会话列表里看到完整对话。
+
 ## 知识库 / 会话接口（F8）
 
 | 接口 | 说明 |
 |---|---|
 | `GET /api/knowledge-bases` | 知识库列表 |
 | `POST /api/knowledge-bases` | 新建知识库（`{name, description?}`；空名 400、重名 409；需写入口令） |
+| `PUT /api/knowledge-bases/{kbId}` | 改名 / 改描述（同样校验空名 400、重名 409；需写入口令） |
+| `DELETE /api/knowledge-bases/{kbId}` | 删除知识库（文档、分块、会话历史一并删除；有文档在 PENDING/PARSING 时 409；需写入口令） |
 | `GET /api/knowledge-bases/{kbId}/sessions?limit=20` | 会话列表（倒序，带 `messageCount`；limit 1..50） |
-| `GET /api/sessions/{sessionId}/messages` | 某会话的历史消息（升序，含 `citations`），用于刷新后恢复上下文 |
+| `GET /api/sessions/{sessionId}/messages` | 某会话的历史消息（升序，含 `citations` 与 `error`），用于刷新后恢复上下文 |
+| `DELETE /api/sessions/{sessionId}` | 删除单个会话（消息随外键级联删除；204，不存在 404；需写入口令） |
 
-写操作（上传 / 重解析 / 删除 / 建库）在设置 `UPLOAD_TOKEN` 后必须带请求头 `X-Upload-Token`，
+写操作（上传 / 重解析 / 删除 / 建库改库 / 删会话）在设置 `UPLOAD_TOKEN` 后必须带请求头 `X-Upload-Token`，
 前端顶栏「写入口令」保存到浏览器 localStorage 并自动附加。
 
 ## 常见问题
