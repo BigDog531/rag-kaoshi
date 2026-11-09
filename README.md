@@ -1,6 +1,6 @@
 # 考研 / 金融 多知识库 RAG 问答
 
-基于 RAG（检索增强生成）的多知识库问答系统：上传 PDF / Markdown / TXT，按知识库检索资料，再让大模型基于资料作答并给出处。
+基于 RAG（检索增强生成）的多知识库问答系统：上传 PDF / Word / PPT / Markdown / TXT，按知识库检索资料，再让大模型基于资料作答并给出处。
 
 ## 技术栈
 
@@ -126,8 +126,8 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 
 - [x] F0 环境与工程骨架（本地已完成，待推送远程）
 - [x] F1 数据模型（含 knowledge_base_id，Flyway 已建 5 张表 + 种子数据）
-- [x] F2 文档上传（PDF / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
-- [x] F3 文档解析与分块（PDF / MD / TXT → chunk + 异步状态 + 最小前端）
+- [x] F2 文档上传（PDF / Word / PPT / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
+- [x] F3 文档解析与分块（PDF / DOCX / PPTX / MD / TXT → chunk + 异步状态 + 最小前端）
 - [x] F4 Embedding 接入（本地 `bge-small-zh-v1.5`，512 维；API 兜底可配置切换，默认不启用）
 - [x] F5 向量入库与检索（自动入库 + HNSW 余弦索引 + 按知识库 Top-K 检索接口；93 项测试全绿）
 - [x] F5 后地基加固（检索仅认 INDEXED、重启补入库 CHUNKED、状态守卫、前端轮询宽限）
@@ -137,6 +137,7 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 - [x] F9 工程化（统一错误体 + traceId 日志 + Bucket4j 限流 + GitHub Actions CI + 多库隔离复核；182 项测试全绿，证据见 `docs/proof/f9-engineering.md`）
 - [x] F10 备份 / 导出 / 导入（四学科种子 + 整库 zip 流式导出 + 导入重建 + SHA-256 判重 + zip slip/大小防护；容量上限 200MB，恢复需先建目标库；证据见 `docs/proof/f10-backup.md`）
 - [x] F18 多用户独立空间（账号登录 + 行级 `user_id` 隔离 + 每用户自己的 LLM Key 加密存储 + 管理员后台开户；规格见 `.trae/documents/multi-user-isolation/spec.md`）
+- [x] F14 格式扩展（DOCX / PPTX 解析：标题/正文/表格/PPT 备注入分块，PPTX 一页一节；图片跳过并在正文标注；216 项测试全绿，证据见 `docs/proof/f14-format-extension.md`）
 - [ ] F11–F12 见 `docs/实施计划.md`
 
 ## 账号与多用户（F18）

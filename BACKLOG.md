@@ -115,8 +115,8 @@ Demo：压测报告（达到基线）+ 稳定性数据
 - [ ] `/analysis` 独立页面：单框粘贴 → 自动拆三栏（题目 / 待判定内容 / 我的作答）+ 选填备注
 - [ ] 三档判定（正确 / 有错误 / 资料未覆盖），冲突处给「资料原文 vs 对方说法」对照
 - [ ] 分析结论写 `quiz_record`，错处进 `weak_point`
-- [ ] DOCX / PPTX 解析（PPTX 一页一节，复用 `DocumentParser`）
-- **DoD**：贴一段含错误的对话能指出错在哪并引用原文；同一份 pptx 导出后导入可复原
+- [x] DOCX / PPTX 解析（F14，2026-11-09 完成：PPTX 一页一节，复用 `DocumentParser`；证据见 `docs/proof/f14-format-extension.md`）
+- **DoD**：贴一段含错误的对话能指出错在哪并引用原文；同一份 pptx 导出后导入可复原（F14 部分已验收）
 
 ## Sprint 10（F18，2026-11-09）｜Goal：多用户独立空间
 Demo：管理员开号 → 新用户从空白库开始 → 各自配 Key → 越权 404

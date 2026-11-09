@@ -48,7 +48,7 @@ public class DocumentStorageService {
     /** 服务层单文件上限：超过即友好拒绝（容器层放宽到 201MB 以容纳整库备份包，这里仍是文档的最终闸门）。 */
     private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
     private static final int MAX_FILE_NAME_LENGTH = 255;
-    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "md", "txt");
+    private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "docx", "pptx", "md", "txt");
 
     private final DocumentRepository documentRepository;
     private final KnowledgeBaseRepository knowledgeBaseRepository;
@@ -92,7 +92,7 @@ public class DocumentStorageService {
         String extension = StringUtils.getFilenameExtension(originalName);
         extension = extension == null ? "" : extension.toLowerCase(Locale.ROOT);
         if (!ALLOWED_EXTENSIONS.contains(extension)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "仅支持 pdf / md / txt 格式");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "仅支持 pdf / docx / pptx / md / txt 格式");
         }
 
         String contentHash = sha256Hex(file);

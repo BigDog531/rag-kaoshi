@@ -124,7 +124,7 @@ class DocumentControllerTest {
 
         mockMvc.perform(multipart("/api/knowledge-bases/{kbId}/documents", kb.getId()).file(file))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("仅支持 pdf / md / txt 格式"));
+                .andExpect(jsonPath("$.message").value("仅支持 pdf / docx / pptx / md / txt 格式"));
 
         assertThat(documentRepository.count()).isEqualTo(before);
         assertThat(Files.exists(Paths.get(uploadDir).toAbsolutePath().normalize())).isFalse();

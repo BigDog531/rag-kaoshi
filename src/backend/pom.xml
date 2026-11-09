@@ -88,6 +88,13 @@
 			<artifactId>bucket4j_jdk17-core</artifactId>
 			<version>8.19.0</version>
 		</dependency>
+		<!-- F14 DOCX / PPTX 解析：poi-ooxml 同时提供 XWPF（Word）与 XSLF（PPT）能力。
+			 Spring Boot 4.1.1 BOM 不管理 POI，版本必须显式声明；旧版 .doc/.ppt 不支持，不引 poi-scratchpad。 -->
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.3.0</version>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-jpa-test</artifactId>

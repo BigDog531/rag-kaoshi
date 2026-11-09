@@ -228,7 +228,7 @@ async function removeDocument(document) {
   <main class="page">
     <header class="page-header">
       <h2>资料上传</h2>
-      <p class="subtitle">上传 PDF / Markdown / TXT 资料到指定知识库，解析入库后即可基于资料问答。</p>
+      <p class="subtitle">上传 PDF / Word / PPT / Markdown / TXT 资料到指定知识库，解析入库后即可基于资料问答。</p>
     </header>
 
     <section class="card">
@@ -244,11 +244,11 @@ async function removeDocument(document) {
 
       <label class="field">
         <span class="field-label">选择文件</span>
-        <input type="file" accept=".pdf,.md,.txt" :disabled="uploading" @change="onFileChange" />
+        <input type="file" accept=".pdf,.docx,.pptx,.md,.txt" :disabled="uploading" @change="onFileChange" />
         <span v-if="selectedFile" class="hint">
           {{ selectedFile.name }}（{{ formatSize(selectedFile.size) }}）
         </span>
-        <span v-else class="hint">支持 .pdf / .md / .txt，单文件不超过 20MB</span>
+        <span v-else class="hint">支持 .pdf / .docx / .pptx / .md / .txt，单文件不超过 20MB；暂不解析图片与公式</span>
       </label>
 
       <button class="primary-button" :disabled="!canUpload" @click="upload">

@@ -10,6 +10,10 @@ import com.kaoyan.ragqa.service.KnowledgeBaseService;
 import com.kaoyan.ragqa.service.backup.BackupManifest;
 import com.kaoyan.ragqa.service.backup.BackupProcessingProfile;
 import com.kaoyan.ragqa.web.dto.KnowledgeBaseImportResponse;
+import org.apache.poi.sl.usermodel.Placeholder;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
+import org.apache.poi.xslf.usermodel.XSLFSlide;
+import org.apache.poi.xslf.usermodel.XSLFTextBox;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -184,6 +188,36 @@ class KnowledgeBaseBackupIntegrationTest {
     }
 
     @Test
+    void importRestoresPptxAfterExport() throws Exception {
+        long sourceKb = createKnowledgeBase("pptx-source");
+        documentStorageService.store(sourceKb, 1L, new MockMultipartFile(
+                "file", "第一讲.pptx",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                pptxBytes()));
+        awaitAllSettled(sourceKb);
+        String originalHash = documentRepository.findByKnowledgeBaseId(sourceKb)
+                .get(0).getContentHash();
+
+        byte[] zip = exportZip(sourceKb);
+        long targetKb = createKnowledgeBase("pptx-target");
+        KnowledgeBaseImportResponse result = importZip(targetKb, zip);
+
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(result.skipped()).isZero();
+        assertThat(result.failed()).isZero();
+        assertThat(documentRepository.findByKnowledgeBaseId(targetKb))
+                .singleElement()
+                .satisfies(document -> {
+                    assertThat(document.getFileName()).isEqualTo("第一讲.pptx");
+                    assertThat(document.getContentHash()).isEqualTo(originalHash);
+                });
+        awaitAllSettled(targetKb);
+        assertThat(documentRepository.findByKnowledgeBaseId(targetKb))
+                .allSatisfy(document -> assertThat(document.getStatus())
+                        .isEqualTo(DocumentStatus.CHUNKED));
+    }
+
+    @Test
     void importSkipsDuplicatesByContentHash() throws Exception {
         long kbId = createKnowledgeBase("duplicate");
         store(kbId, "数据链路层.md", MARKDOWN);
@@ -349,6 +383,22 @@ class KnowledgeBaseBackupIntegrationTest {
                 processing,
                 List.of());
         return objectMapper.writeValueAsBytes(manifest);
+    }
+
+    private static byte[] pptxBytes() throws IOException {
+        try (XMLSlideShow slideShow = new XMLSlideShow();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            XSLFSlide slide = slideShow.createSlide();
+            XSLFTextBox title = slide.createTextBox();
+            title.setPlaceholder(Placeholder.TITLE);
+            title.setText("第 1 讲 计算机网络体系结构");
+
+            XSLFTextBox body = slide.createTextBox();
+            body.setText("OSI 七层模型从下到上依次是物理层、数据链路层、网络层、传输层、会话层、表示层、应用层。");
+
+            slideShow.write(out);
+            return out.toByteArray();
+        }
     }
 
     private static byte[] buildZip(Map<String, byte[]> entries) throws IOException {

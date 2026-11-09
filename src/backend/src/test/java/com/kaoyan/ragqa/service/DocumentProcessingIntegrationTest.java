@@ -8,6 +8,13 @@ import com.kaoyan.ragqa.entity.enums.DocumentStatus;
 import com.kaoyan.ragqa.repository.ChunkRepository;
 import com.kaoyan.ragqa.repository.DocumentRepository;
 import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
+import org.apache.poi.sl.usermodel.Placeholder;
+import org.apache.poi.xslf.usermodel.XMLSlideShow;
+import org.apache.poi.xslf.usermodel.XSLFSlide;
+import org.apache.poi.xslf.usermodel.XSLFTextBox;
+import org.apache.poi.xwpf.usermodel.XWPFDocument;
+import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,6 +26,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -108,6 +116,40 @@ class DocumentProcessingIntegrationTest {
                 assertThat(chunk.getRawText()).contains("CSMA/CD"));
         assertThat(chunks).anySatisfy(chunk ->
                 assertThat(chunk.getRawText()).contains("数据链路层"));
+    }
+
+    @Test
+    void uploadedDocxIsParsedIntoChunksWithHeadingPath() throws Exception {
+        long kbId = createKnowledgeBase("docx");
+        long documentId = upload(kbId, "数据结构笔记.docx",
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                docxBytes(), 201);
+
+        awaitStatus(documentId, DocumentStatus.CHUNKED);
+
+        List<Chunk> chunks = chunkRepository.findByDocumentIdOrderByChunkIndexAsc(documentId);
+        assertThat(chunks).isNotEmpty();
+        assertThat(chunks).anySatisfy(chunk ->
+                assertThat(chunk.getRawText()).contains("线性表的顺序存储"));
+        assertThat(chunks).anySatisfy(chunk ->
+                assertThat(chunk.getRawText()).contains("第一章 数据结构"));
+    }
+
+    @Test
+    void uploadedPptxIsParsedOneSlidePerSection() throws Exception {
+        long kbId = createKnowledgeBase("pptx");
+        long documentId = upload(kbId, "第一讲.pptx",
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                pptxBytes(), 201);
+
+        awaitStatus(documentId, DocumentStatus.CHUNKED);
+
+        List<Chunk> chunks = chunkRepository.findByDocumentIdOrderByChunkIndexAsc(documentId);
+        assertThat(chunks).isNotEmpty();
+        assertThat(chunks).anySatisfy(chunk -> {
+            assertThat(chunk.getRawText()).contains("第 1 页：第 1 讲 计算机网络体系结构");
+            assertThat(chunk.getRawText()).contains("OSI 七层模型");
+        });
     }
 
     @Test
@@ -352,6 +394,47 @@ class DocumentProcessingIntegrationTest {
 
     private Path uploadRoot() {
         return Paths.get(uploadDir).toAbsolutePath().normalize();
+    }
+
+    private static byte[] docxBytes() throws IOException {
+        try (XWPFDocument document = new XWPFDocument();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            XWPFParagraph first = document.createParagraph();
+            first.setStyle("Heading1");
+            first.createRun().setText("第一章 数据结构");
+
+            document.createParagraph().createRun().setText("数据结构研究数据的逻辑结构与物理存储。");
+
+            XWPFParagraph second = document.createParagraph();
+            second.setStyle("Heading2");
+            second.createRun().setText("第一节 线性表");
+            document.createParagraph().createRun().setText("线性表的顺序存储用一段连续内存保存元素。");
+
+            XWPFTable table = document.createTable(2, 2);
+            table.getRow(0).getCell(0).setText("存储方式");
+            table.getRow(0).getCell(1).setText("特点");
+            table.getRow(1).getCell(0).setText("顺序存储");
+            table.getRow(1).getCell(1).setText("支持随机访问");
+
+            document.write(out);
+            return out.toByteArray();
+        }
+    }
+
+    private static byte[] pptxBytes() throws IOException {
+        try (XMLSlideShow slideShow = new XMLSlideShow();
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            XSLFSlide slide = slideShow.createSlide();
+            XSLFTextBox title = slide.createTextBox();
+            title.setPlaceholder(Placeholder.TITLE);
+            title.setText("第 1 讲 计算机网络体系结构");
+
+            XSLFTextBox body = slide.createTextBox();
+            body.setText("OSI 七层模型从下到上依次是物理层、数据链路层、网络层、传输层、会话层、表示层、应用层。");
+
+            slideShow.write(out);
+            return out.toByteArray();
+        }
     }
 
     private static String validMarkdown() {
