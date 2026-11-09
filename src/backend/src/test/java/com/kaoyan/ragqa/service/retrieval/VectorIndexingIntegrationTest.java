@@ -11,6 +11,7 @@ import com.kaoyan.ragqa.repository.DocumentRepository;
 import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
 import com.kaoyan.ragqa.service.DocumentStartupRecovery;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -49,6 +50,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * 不能加 @Transactional：入库在异步线程、独立事务中执行，测试事务里的数据对其不可见。
  * 每个用例自建临时知识库，@AfterEach 删库、删文件。
  */
+@Tag("real-model")
 @SpringBootTest(properties = "app.upload.dir=target/test-uploads-f5")
 @AutoConfigureMockMvc
 class VectorIndexingIntegrationTest {

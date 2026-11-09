@@ -1,10 +1,13 @@
 package com.kaoyan.ragqa.config;
 
+import org.slf4j.MDC;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.task.TaskDecorator;
 import org.springframework.scheduling.annotation.EnableAsync;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 
+import java.util.Map;
 import java.util.concurrent.ThreadPoolExecutor;
 
 /**
@@ -27,6 +30,7 @@ public class AsyncConfig {
         executor.setQueueCapacity(config.queueCapacity());
         executor.setThreadNamePrefix("doc-parse-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setTaskDecorator(mdcPropagating());
         executor.initialize();
         return executor;
     }
@@ -43,7 +47,28 @@ public class AsyncConfig {
         executor.setQueueCapacity(20);
         executor.setThreadNamePrefix("llm-stream-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setTaskDecorator(mdcPropagating());
         executor.initialize();
         return executor;
+    }
+
+    /**
+     * 把提交任务时的 MDC 复制到执行线程，结束后清理。
+     * 不复制的话，SSE 线程和解析线程的日志会丢 traceId，一次请求的链路就断在半路。
+     */
+    private static TaskDecorator mdcPropagating() {
+        return task -> {
+            Map<String, String> context = MDC.getCopyOfContextMap();
+            return () -> {
+                if (context != null) {
+                    MDC.setContextMap(context);
+                }
+                try {
+                    task.run();
+                } finally {
+                    MDC.clear();
+                }
+            };
+        };
     }
 }

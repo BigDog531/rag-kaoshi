@@ -4,6 +4,7 @@ import com.kaoyan.ragqa.config.EmbeddingProperties;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,6 +21,7 @@ import static org.assertj.core.api.Assertions.within;
  * 本地 bge-small-zh-v1.5 真实推理测试：不 mock、不启动 Spring。
  * 模型是 90MB 的二进制，未下载时整类跳过；交付前必须先运行下载脚本。
  */
+@Tag("real-model")
 class LocalEmbeddingServiceTest {
 
     private static final Logger log = LoggerFactory.getLogger(LocalEmbeddingServiceTest.class);

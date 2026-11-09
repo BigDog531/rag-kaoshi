@@ -101,3 +101,12 @@ app:
     # 仅 429/5xx/超时重试；401 等 4xx 不重试
     max-attempts: ${LLM_MAX_ATTEMPTS:3}
     backoff-ms: ${LLM_BACKOFF_MS:1000}
+  rate-limit:
+    # 按客户端 IP 的令牌桶限流；被自己调试挡住时调大速率，或临时设 RATE_LIMIT_ENABLED=false
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    # 普通读写接口：每分钟每 IP 的令牌数
+    default-per-minute: ${RATE_LIMIT_DEFAULT_PER_MINUTE:120}
+    # 问答接口单独配额：每次调用会消耗 LLM 额度，所以更小
+    ai-per-minute: ${RATE_LIMIT_AI_PER_MINUTE:20}
+    # 内存里最多记多少个 IP，超出后按最久未访问淘汰
+    max-tracked-ips: ${RATE_LIMIT_MAX_TRACKED_IPS:10000}

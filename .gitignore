@@ -40,6 +40,7 @@ Thumbs.db
 # ===== 测试与压测产物 =====
 coverage/
 tests/k6/results/
+.screenshots/
 
 # ===== 过程性文档（只在本地留档，不进公开仓库）=====
 .trae/

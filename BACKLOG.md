@@ -59,11 +59,11 @@ Demo：多文档库、回答带出处、流式输出
 
 ## Sprint 3（~6h）｜Goal：工程化
 Demo：一条 `docker compose up` 起全套；CI 绿灯；单测通过
-- [ ] 分层重构（Controller / Service / Repository）
-- [ ] 全局异常处理 + 结构化日志
-- [ ] 核心单元测试（分块 / 检索 / 接口）
-- [ ] CI：GitHub Actions（编译 + 跑测试）
-- [ ] 接口限流（防刷）
+- [x] 分层重构（Controller / Service / Repository）—— F9：`StoreResult` 不再把 entity 暴露给 Controller，其余分层已成型
+- [x] 全局异常处理 + 结构化日志 —— F9：统一错误体 `code/message/timestamp/path/traceId`；logback + traceId（含异步 MDC）
+- [x] 核心单元测试（分块 / 检索 / 接口）—— F3 / F5 / F7 / F8 已覆盖，F9 补 `RateLimitFilterTest`、`GlobalExceptionHandlerTest`
+- [x] CI：GitHub Actions（编译 + 跑测试）—— F9：`.github/workflows/ci.yml`，后端 `-DexcludedGroups=real-model` + 前端 `npm ci && npm run build`
+- [x] 接口限流（防刷）—— F9：Bucket4j 8.19.0，按 IP 令牌桶，普通 120/min、问答 20/min，超限 429 + `Retry-After`
 - [x] LLM 多 Provider 适配层（配置化 base_url / model / api_key）—— F6 已完成，见 `docs/proof/f6-llm-provider.md`
 - [x] 多知识库隔离与切换（新建库 / 按库提问 / 改名 / 删除）—— F8 已完成（`POST` / `PUT` / `DELETE /api/knowledge-bases/{kbId}` + 库切换 UI，删库连会话一起删）
 - **DoD**：CI 绿；`docker compose up` 一键起；commit + tag v0.3

@@ -105,6 +105,10 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 | `CHAT_MAX_QUESTION_CHARS` | 单次提问最大字数 | `2000` |
 | `CHAT_HISTORY_MAX_MESSAGES` | 多轮时注入的历史消息条数上限（0 = 不带历史） | `6` |
 | `CHAT_HISTORY_MAX_CHARS` | 多轮历史的总字数预算，超出从最旧开始丢弃 | `2000` |
+| `RATE_LIMIT_ENABLED` | 是否开启按 IP 的接口限流 | `true` |
+| `RATE_LIMIT_DEFAULT_PER_MINUTE` | 普通接口每 IP 每分钟令牌数 | `120` |
+| `RATE_LIMIT_AI_PER_MINUTE` | 问答接口每 IP 每分钟令牌数（单独配额） | `20` |
+| `RATE_LIMIT_MAX_TRACKED_IPS` | 内存中最多记录的 IP 数，超出按最久未访问淘汰 | `10000` |
 
 `.env` 已被 `.gitignore` 忽略，**密钥不要写进代码或提交到仓库**。
 
@@ -120,7 +124,8 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 - [x] F6 大模型调用与多 Provider 适配（OpenAI 兼容层 + 非流式/SSE 流式 + 重试边界 + 懒 Key 校验；111 项测试全绿，证据见 `docs/proof/f6-llm-provider.md`）
 - [x] F7 RAG 问答（检索 + 编号化 Prompt + 生成 + 引用清理 + 多轮会话；同步与 SSE 两个接口；143 项测试全绿，证据见 `docs/proof/f7-rag-chat.md`）
 - [x] F8 前端全量页面 + 新建库 + 会话历史 + Compose 三服务（Vue Router / Axios / fetch 流式 / 引用展开 / 多库切换 / Nginx 反代；原 161 项测试全绿；**2026-11-01 补丁后 179 项全绿**，证据见 `docs/proof/f8-frontend.md` 与 `docs/proof/f8b-*.png`）
-- [ ] F9–F12 见 `docs/实施计划.md`
+- [x] F9 工程化（统一错误体 + traceId 日志 + Bucket4j 限流 + GitHub Actions CI + 多库隔离复核；182 项测试全绿，证据见 `docs/proof/f9-engineering.md`）
+- [ ] F10–F12 见 `docs/实施计划.md`
 
 ## 问答接口（F7）
 
@@ -149,6 +154,45 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 
 写操作（上传 / 重解析 / 删除 / 建库改库 / 删会话）在设置 `UPLOAD_TOKEN` 后必须带请求头 `X-Upload-Token`，
 前端顶栏「写入口令」保存到浏览器 localStorage 并自动附加。
+
+## 工程化（F9）
+
+**统一错误体**：所有错误响应（400 / 404 / 405 / 409 / 413 / 429 / 500 / 502）都是同一结构，
+前端只需读 `message`，排障时用 `traceId` 去日志里搜同一条请求：
+
+```json
+{
+  "code": "NOT_FOUND",
+  "message": "知识库不存在: 1",
+  "timestamp": "2026-11-02T10:00:00Z",
+  "path": "/api/knowledge-bases/1/search",
+  "traceId": "9f2c1a7b4e6d8053"
+}
+```
+
+**traceId**：每个请求的响应头都有 `X-Trace-Id`；日志行前缀是 `[traceId]`，
+文档解析与 SSE 生成这类异步线程也会带上同一个 id（靠 `TaskDecorator` 传递 MDC）。
+客户端可以自带 `X-Trace-Id`（仅接受 8–64 位字母数字/短横线），不合法则服务端重新生成。
+
+**接口限流**：按客户端 IP（优先取 `X-Forwarded-For` 首段）令牌桶限流，普通接口默认 120 次/分，
+问答接口单独 20 次/分；超限返回 429 + `Retry-After: 60`，同样带统一错误体。
+调试被挡住时把 `.env` 里的 `RATE_LIMIT_AI_PER_MINUTE` 调大，或临时 `RATE_LIMIT_ENABLED=false`。
+
+**CI**：`.github/workflows/ci.yml` 在 push / PR 时跑两个并行 job：
+
+```powershell
+# 后端：与 CI 相同的命令（不加载 90MB 本地模型）
+cd src/backend
+$env:JAVA_HOME = "C:\path\to\jdk-17"
+.\mvnw.cmd -B -ntp test -DexcludedGroups=real-model
+
+# 前端
+cd src/frontend
+npm ci; npm run build
+```
+
+真实模型测试（`LocalEmbeddingServiceTest`、`VectorSearchServiceTest`、`VectorIndexingIntegrationTest`）
+带 `@Tag("real-model")`，CI 用 `-DexcludedGroups=real-model` 排除；交付前本地跑全量 `.\mvnw.cmd -B test`。
 
 ## 常见问题
 

@@ -12,6 +12,7 @@ import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
 import com.kaoyan.ragqa.service.embedding.EmbeddingService;
 import com.kaoyan.ragqa.web.dto.SearchResultResponse;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * 检索服务集成测试：真实 bge 模型 + 真实 PostgreSQL。
  * 预置三块不同主题的真实向量，验证“载波监听多路访问”能命中 CSMA/CD 片段。
  */
+@Tag("real-model")
 @SpringBootTest
 @Transactional
 class VectorSearchServiceTest {

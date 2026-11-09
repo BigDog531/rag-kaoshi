@@ -1,6 +1,5 @@
 package com.kaoyan.ragqa.web;
 
-import com.kaoyan.ragqa.entity.Document;
 import com.kaoyan.ragqa.service.DocumentStorageService;
 import com.kaoyan.ragqa.web.dto.DocumentUploadResponse;
 import org.springframework.http.HttpStatus;
@@ -39,9 +38,8 @@ public class DocumentController {
             @RequestHeader(value = UploadTokenGuard.HEADER, required = false) String token) {
         uploadTokenGuard.require(token);
         DocumentStorageService.StoreResult result = documentStorageService.store(kbId, file);
-        Document document = result.document();
         DocumentUploadResponse body = new DocumentUploadResponse(
-                document.getId(), document.getFileName(), document.getStatus(),
+                result.documentId(), result.fileName(), result.status(),
                 file.getSize(), result.duplicate());
         HttpStatus status = result.duplicate() ? HttpStatus.OK : HttpStatus.CREATED;
         return ResponseEntity.status(status).body(body);

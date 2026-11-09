@@ -65,8 +65,8 @@ public class DocumentStorageService {
         this.uploadRoot = Paths.get(uploadDir).toAbsolutePath().normalize();
     }
 
-    /** 入库结果：duplicate=true 表示命中同库已有文档，未产生新记录与新文件。 */
-    public record StoreResult(Document document, boolean duplicate) {
+    /** 入库结果：只暴露调用方需要的字段，避免 web 层依赖 JPA 实体。duplicate=true 表示命中同库已有文档。 */
+    public record StoreResult(Long documentId, String fileName, DocumentStatus status, boolean duplicate) {
     }
 
     @Transactional
@@ -106,7 +106,8 @@ public class DocumentStorageService {
             if (document.getStatus() == DocumentStatus.FAILED) {
                 eventPublisher.publishEvent(new DocumentUploadedEvent(document.getId()));
             }
-            return new StoreResult(document, true);
+            return new StoreResult(
+                    document.getId(), document.getFileName(), document.getStatus(), true);
         }
 
         Path kbDir = uploadRoot.resolve(String.valueOf(kbId));
@@ -128,7 +129,7 @@ public class DocumentStorageService {
                     kbId, originalName, contentHash, saved.getId());
             // 事务提交后由 DocumentProcessingTrigger 异步解析
             eventPublisher.publishEvent(new DocumentUploadedEvent(saved.getId()));
-            return new StoreResult(saved, false);
+            return new StoreResult(saved.getId(), saved.getFileName(), saved.getStatus(), false);
         } catch (DataIntegrityViolationException e) {
             // 并发上传同一文件：唯一索引兜底，先删本次落盘的文件再返回冲突
             deleteQuietly(target);
