@@ -62,7 +62,8 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 ```
 
 浏览器只访问 Nginx：前端静态文件由它托管，`/api/` 反向代理给 `backend`，SSE 已关闭响应缓冲；
-前端路由用 `try_files` 回退到 `index.html`，`/chat` 直接刷新不会 404；上传体积上限 22MB。
+前端路由用 `try_files` 回退到 `index.html`，`/chat` 直接刷新不会 404；
+Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备份包限制 200MB）。
 本机模型与上传文件分别挂载 `./data/models`、`./data/uploads`，容器重建不丢。
 
 > 注意：默认 `APP_PORT=8080` 与开发态后端同端口。若开发态 `mvnw spring-boot:run` 还开着，
@@ -80,6 +81,9 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 | `APP_PORT` | Compose 里 Nginx 对宿主机暴露的端口 | `8080` |
 | `UPLOAD_TOKEN` | 写操作口令（上传 / 重解析 / 删除 / 建库）；**留空 = 不校验**，前端顶栏「写入口令」填同一个值 | 空 |
 | `UPLOAD_DIR` | 上传文件存储目录（相对 `src/backend` 工作目录） | `../../data/uploads` |
+| `BACKUP_MAX_PACKAGE_MB` | 整库备份包大小上限（MB） | `200` |
+| `BACKUP_MAX_FILE_MB` | 备份包内单个文件大小上限（MB），与普通上传共用 20MB 闸门 | `20` |
+| `BACKUP_MAX_FILES` | 备份包内最多文件条目数 | `500` |
 | `LLM_PROVIDER` | 大模型厂商标签（只作日志/标识，适配统一走 OpenAI 兼容协议） | `deepseek` |
 | `LLM_BASE_URL` | 大模型接口地址 | `https://api.deepseek.com` |
 | `LLM_API_KEY` | 大模型密钥（**必须手动填**；为空时启动正常，首次调用报错） | 无 |
@@ -125,7 +129,8 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 - [x] F7 RAG 问答（检索 + 编号化 Prompt + 生成 + 引用清理 + 多轮会话；同步与 SSE 两个接口；143 项测试全绿，证据见 `docs/proof/f7-rag-chat.md`）
 - [x] F8 前端全量页面 + 新建库 + 会话历史 + Compose 三服务（Vue Router / Axios / fetch 流式 / 引用展开 / 多库切换 / Nginx 反代；原 161 项测试全绿；**2026-11-01 补丁后 179 项全绿**，证据见 `docs/proof/f8-frontend.md` 与 `docs/proof/f8b-*.png`）
 - [x] F9 工程化（统一错误体 + traceId 日志 + Bucket4j 限流 + GitHub Actions CI + 多库隔离复核；182 项测试全绿，证据见 `docs/proof/f9-engineering.md`）
-- [ ] F10–F12 见 `docs/实施计划.md`
+- [x] F10 备份 / 导出 / 导入（四学科种子 + 整库 zip 流式导出 + 导入重建 + SHA-256 判重 + zip slip/大小防护；容量上限 200MB，恢复需先建目标库；证据见 `docs/proof/f10-backup.md`）
+- [ ] F11–F12 见 `docs/实施计划.md`
 
 ## 问答接口（F7）
 
@@ -154,6 +159,26 @@ docker compose up -d --build     # db + backend + nginx 三个服务
 
 写操作（上传 / 重解析 / 删除 / 建库改库 / 删会话）在设置 `UPLOAD_TOKEN` 后必须带请求头 `X-Upload-Token`，
 前端顶栏「写入口令」保存到浏览器 localStorage 并自动附加。
+
+## 备份与恢复（F10）
+
+| 接口 | 说明 |
+|---|---|
+| `GET /api/knowledge-bases/{kbId}/export` | 流式下载整库 zip：`manifest.json` + `files/` 原始文件；不含分块与向量，只读不校验口令 |
+| `POST /api/knowledge-bases/{kbId}/import` | 上传 zip 导入到指定知识库；解析 → 分块 → Embedding 全量重建；需写入口令 |
+
+**恢复步骤（必须按顺序）**：
+
+1. 在「知识库」页先**新建或选中一个目标知识库**（导入不会按 manifest 自动建库）。
+2. 在「导入备份」卡片选择该目标库，再选之前导出的 `.zip`。
+3. 等待导入结果：同库内容相同的文件按 SHA-256 跳过（`skipped`），其余文件重新解析并建立索引。
+
+**限制与语义**：
+
+- 单个备份包上限 **200MB**，包内单文件上限 **20MB**，最多 **500** 个文件条目；超过请在本地拆分成多个 zip 再导入。
+- 导入是**逐份入库**：某一份失败不会中断整包，返回 `{imported, skipped, failed}` 与最多 20 条失败明细；重复导入同一包时已入库部分会跳过。
+- `manifest.json` 记录导出时的分块参数与 Embedding 模型/维度；导入时若与当前配置不一致会直接 400，避免静默重建出不同分块。旧版本包没有该字段时仍按当前配置重建。
+- 导出不带分块与向量，因此恢复耗时主要花在重新解析和 Embedding 上，而不是下载/解压。
 
 ## 工程化（F9）
 

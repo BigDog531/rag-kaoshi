@@ -18,9 +18,9 @@ spring:
     baseline-on-migrate: false
   servlet:
     multipart:
-      # 容器级硬兜底：服务层按 20MB 友好拒绝，这里是防止超大请求打爆内存
-      max-file-size: 21MB
-      max-request-size: 22MB
+      # 文档上传 20MB 由服务层友好拒绝；这里放宽到 200MB 级别，是为了容纳 F10 的整库备份 zip
+      max-file-size: 201MB
+      max-request-size: 202MB
 
 server:
   port: 8080
@@ -110,3 +110,10 @@ app:
     ai-per-minute: ${RATE_LIMIT_AI_PER_MINUTE:20}
     # 内存里最多记多少个 IP，超出后按最久未访问淘汰
     max-tracked-ips: ${RATE_LIMIT_MAX_TRACKED_IPS:10000}
+  backup:
+    # 导出包 / 导入包大小上限（MB）；导入时包超过即 400
+    max-package-mb: ${BACKUP_MAX_PACKAGE_MB:200}
+    # 包内单个文件上限（MB），与上传服务层 20MB 保持一致
+    max-file-mb: ${BACKUP_MAX_FILE_MB:20}
+    # 包内条目数上限，防 zip 炸弹
+    max-files: ${BACKUP_MAX_FILES:500}

@@ -1,7 +1,13 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { errorMessage } from '../api/http'
-import { createKnowledgeBase, deleteKnowledgeBase, updateKnowledgeBase } from '../api/knowledgeBases'
+import {
+  createKnowledgeBase,
+  deleteKnowledgeBase,
+  exportKnowledgeBase,
+  importKnowledgeBase,
+  updateKnowledgeBase,
+} from '../api/knowledgeBases'
 import { useKnowledgeBaseStore } from '../stores/knowledgeBase'
 
 const store = useKnowledgeBaseStore()
@@ -19,6 +25,30 @@ const editDescription = ref('')
 const saving = ref(false)
 const actionError = ref('')
 const notice = ref('')
+
+const exportingId = ref(null)
+const importKbId = ref('')
+const importFile = ref(null)
+const importInput = ref(null)
+const importing = ref(false)
+const importProgress = ref(0)
+const importResult = ref(null)
+const importError = ref('')
+
+// 目标库默认跟随当前选中的库；列表变化后保证导入目标仍然有效
+watch(
+  knowledgeBases,
+  (list) => {
+    if (!list.length) {
+      importKbId.value = ''
+      return
+    }
+    if (list.some((kb) => kb.id === importKbId.value)) return
+    const current = list.find((kb) => String(kb.id) === selectedKbId.value)
+    importKbId.value = current ? current.id : list[0].id
+  },
+  { immediate: true },
+)
 
 onMounted(() => store.load())
 
@@ -101,6 +131,67 @@ async function removeKb(kb) {
     actionError.value = writeError(e, '删除知识库失败')
   }
 }
+
+function backupFileName(kb) {
+  const now = new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`
+  const safeName = String(kb.name).replace(/[\\/:*?"<>|]/g, '_')
+  return `${safeName}-备份-${stamp}.zip`
+}
+
+async function downloadBackup(kb) {
+  if (exportingId.value !== null) return
+  exportingId.value = kb.id
+  actionError.value = ''
+  notice.value = ''
+  try {
+    const blob = await exportKnowledgeBase(kb.id)
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = backupFileName(kb)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    notice.value = `已导出「${kb.name}」备份`
+  } catch (e) {
+    actionError.value = errorMessage(e, '导出备份失败')
+  } finally {
+    exportingId.value = null
+  }
+}
+
+function onImportFileChange(event) {
+  importFile.value = event.target.files?.[0] ?? null
+  importResult.value = null
+  importError.value = ''
+}
+
+async function submitImport() {
+  if (!importFile.value || !importKbId.value || importing.value) return
+  importing.value = true
+  importProgress.value = 0
+  importResult.value = null
+  importError.value = ''
+  try {
+    importResult.value = await importKnowledgeBase(
+      importKbId.value,
+      importFile.value,
+      (progress) => {
+        importProgress.value = progress
+      },
+    )
+    importFile.value = null
+    if (importInput.value) importInput.value.value = ''
+    await store.load(true)
+  } catch (e) {
+    importError.value = errorMessage(e, '导入备份失败')
+  } finally {
+    importing.value = false
+  }
+}
 </script>
 
 <template>
@@ -145,6 +236,9 @@ async function removeKb(kb) {
             </div>
             <div class="kb-side">
               <span v-if="String(kb.id) === selectedKbId" class="badge badge-indexed">当前使用</span>
+              <button class="ghost-button" :disabled="exportingId === kb.id" @click.stop="downloadBackup(kb)">
+                {{ exportingId === kb.id ? '导出中…' : '导出' }}
+              </button>
               <button class="ghost-button" @click.stop="startEdit(kb)">编辑</button>
               <button class="danger-button" @click.stop="removeKb(kb)">删除</button>
             </div>
@@ -174,6 +268,57 @@ async function removeKb(kb) {
       <p v-if="formError" class="message error">{{ formError }}</p>
       <div v-if="created" class="message success">
         <p>创建成功：{{ created.name }}（id = {{ created.id }}），已切换为当前知识库。</p>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>导入备份</h3>
+      <p class="hint">
+        选择目标知识库和之前导出的 .zip 备份包。同库里内容相同的文件会自动跳过，其余文件重新解析并建立索引。
+        单个备份包上限 200MB；超过请先在本地拆分成多个 zip 再导入。
+      </p>
+      <label class="field">
+        <span class="field-label">目标知识库</span>
+        <select v-model="importKbId" :disabled="importing || knowledgeBases.length === 0">
+          <option v-for="kb in knowledgeBases" :key="kb.id" :value="kb.id">
+            {{ kb.name }}（id = {{ kb.id }}）
+          </option>
+        </select>
+      </label>
+      <label class="field">
+        <span class="field-label">备份包（.zip）</span>
+        <input
+          ref="importInput"
+          type="file"
+          accept=".zip"
+          :disabled="importing"
+          @change="onImportFileChange"
+        />
+      </label>
+      <button
+        class="primary-button"
+        :disabled="!importFile || !importKbId || importing"
+        @click="submitImport"
+      >
+        {{ importing ? (importProgress ? `导入中… ${importProgress}%` : '导入中…') : '导入' }}
+      </button>
+
+      <p v-if="!knowledgeBases.length" class="hint">还没有知识库，请先在上方新建一个。</p>
+      <p v-if="importing && importProgress" class="hint">
+        正在上传：{{ importProgress }}%（上传完成后还需校验与落盘）
+      </p>
+      <p v-if="importError" class="message error">{{ importError }}</p>
+      <div v-if="importResult" class="message success">
+        <p>
+          导入完成：新增 {{ importResult.imported }} 份，已存在跳过 {{ importResult.skipped }} 份，失败
+          {{ importResult.failed }} 份。
+        </p>
+        <ul v-if="importResult.failures?.length">
+          <li v-for="(failure, index) in importResult.failures" :key="index">
+            {{ failure.fileName }}：{{ failure.reason }}
+          </li>
+        </ul>
+        <p class="hint">导入的文档正在后台解析与建索引，可到「资料上传」页查看进度。</p>
       </div>
     </section>
   </main>

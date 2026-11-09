@@ -87,6 +87,37 @@ Demo：压测报告（达到基线）+ 稳定性数据
 - [ ] 答辩演练（话术：为什么用 RAG、敏捷怎么落地、压测结果）
 - **DoD**：7 项交付物齐；commit + tag v1.0
 
+## Sprint 6（新增，2026-11-09 拍板）｜Goal：数据可搬家
+- [x] 知识库种子改四学科：`考研408` 改名 `四大件`，新增 `数学 / 英语 / 政治`（迁移脚本，幂等）
+- [x] 页面删除空的 `考研金融` 库（迁移前已在页面删除）
+- [x] `GET /api/knowledge-bases/{kbId}/export` 流式下载 zip（`manifest.json` + 原始文件 + SHA-256，不含分块/向量）
+- [x] `POST /api/knowledge-bases/{kbId}/import` 上传 zip → 校验 manifest → 自动重建（解析/分块/向量）
+- [x] 导入按 `(kbId, content_hash)` 判重，返回 `{imported, skipped, failed}`
+- [x] 安全：zip slip 防护、单包大小上限（200MB）、单文件沿用 20MB 限制
+- [x] manifest 记录分块参数与 Embedding provider/model/dimension；导入时参数不一致直接 400（旧包缺字段放行）
+- [x] README 写明恢复步骤（先建目标库再导入）与超 200MB 的拆分提示
+- **DoD**：导出 → 删库 → 导入回原样，文档数与内容一致；zip 带 `../` 路径被拒 —— 已验证，见 `docs/proof/f10-backup.md`
+
+## Sprint 7｜Goal：省钱且可比较
+- [ ] token 记账（输入/输出分开，按模型记）
+- [ ] 语义缓存（按 `kb + 问题向量 + modelId` 命中，文档变更清缓存）
+- [ ] 模型选择器（服务端白名单，前端只传 `modelId`，绝不接受客户端传 base_url / apiKey）
+- [ ] 评测集 + 同题对照：同一问题、同一检索段落发 N 个模型，记 token/耗时/成本/引用/人工评分
+- **DoD**：同一问题四模型对比表可导出；命中缓存 0 token
+
+## Sprint 8｜Goal：学习闭环
+- [ ] 选择题生成（基于检索原文、禁止编造、带引用、服务端校验引用归属）
+- [ ] 判分 + `quiz_record` 流水 + `weak_point` 聚合
+- [ ] 出题优先取薄弱章节；人工抽检 20 题无错
+- **DoD**：答错后该知识点进入薄弱点，下次优先出题
+
+## Sprint 9｜Goal：外部问答分析 + 格式扩展
+- [ ] `/analysis` 独立页面：单框粘贴 → 自动拆三栏（题目 / 待判定内容 / 我的作答）+ 选填备注
+- [ ] 三档判定（正确 / 有错误 / 资料未覆盖），冲突处给「资料原文 vs 对方说法」对照
+- [ ] 分析结论写 `quiz_record`，错处进 `weak_point`
+- [ ] DOCX / PPTX 解析（PPTX 一页一节，复用 `DocumentParser`）
+- **DoD**：贴一段含错误的对话能指出错在哪并引用原文；同一份 pptx 导出后导入可复原
+
 ## 风险与兜底
 - 本地 Embedding 是新手风险 → 已用本地 `bge-small-zh-v1.5` 跑通；API 兜底实现保留，改配置即可切换
 - pgvector 环境 → 一律用 Docker 镜像起，不裸装
