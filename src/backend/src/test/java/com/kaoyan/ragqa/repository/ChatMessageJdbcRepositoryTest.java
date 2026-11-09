@@ -158,6 +158,6 @@ class ChatMessageJdbcRepositoryTest {
 
     private long createSession() {
         return chatSessionRepository.saveAndFlush(
-                new ChatSession(1L, "F7-" + UUID.randomUUID())).getId();
+                new ChatSession(1L, 1L, "F7-" + UUID.randomUUID())).getId();
     }
 }

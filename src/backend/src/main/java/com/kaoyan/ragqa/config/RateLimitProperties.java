@@ -10,10 +10,11 @@ public record RateLimitProperties(
         boolean enabled,
         int defaultPerMinute,
         int aiPerMinute,
+        int authPerMinute,
         int maxTrackedIps) {
 
     public RateLimitProperties {
-        if (defaultPerMinute <= 0 || aiPerMinute <= 0) {
+        if (defaultPerMinute <= 0 || aiPerMinute <= 0 || authPerMinute <= 0) {
             throw new IllegalArgumentException("限流速率必须大于 0");
         }
         if (maxTrackedIps < 100) {

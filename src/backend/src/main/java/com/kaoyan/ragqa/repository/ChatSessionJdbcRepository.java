@@ -21,7 +21,7 @@ public class ChatSessionJdbcRepository {
             SELECT s.id, s.title, s.created_at, COUNT(m.id) AS message_count
             FROM chat_session s
             LEFT JOIN chat_message m ON m.session_id = s.id
-            WHERE s.knowledge_base_id = ?
+            WHERE s.knowledge_base_id = ? AND s.user_id = ?
             GROUP BY s.id, s.title, s.created_at
             ORDER BY s.created_at DESC, s.id DESC
             LIMIT ?
@@ -42,13 +42,13 @@ public class ChatSessionJdbcRepository {
         return jdbcTemplate.update(DELETE_BY_KB_SQL, knowledgeBaseId);
     }
 
-    public List<SessionSummary> listByKnowledgeBase(Long knowledgeBaseId, int limit) {
+    public List<SessionSummary> listByKnowledgeBase(Long knowledgeBaseId, Long userId, int limit) {
         return jdbcTemplate.query(LIST_SQL,
                 (rs, rowNum) -> new SessionSummary(
                         rs.getLong("id"),
                         rs.getString("title"),
                         rs.getObject("created_at", OffsetDateTime.class).toInstant(),
                         rs.getLong("message_count")),
-                knowledgeBaseId, limit);
+                knowledgeBaseId, userId, limit);
     }
 }

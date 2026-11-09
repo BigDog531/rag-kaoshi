@@ -2,10 +2,13 @@ package com.kaoyan.ragqa.service.chat;
 
 import com.kaoyan.ragqa.config.ChatProperties;
 import com.kaoyan.ragqa.entity.ChatSession;
+import com.kaoyan.ragqa.service.KnowledgeBaseAccessService;
 import com.kaoyan.ragqa.service.llm.ChatModel;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
 import com.kaoyan.ragqa.service.llm.ChatTurn;
+import com.kaoyan.ragqa.service.llm.LlmConfig;
+import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
 import com.kaoyan.ragqa.service.retrieval.VectorSearchService;
 import com.kaoyan.ragqa.web.dto.CitationResponse;
 import com.kaoyan.ragqa.web.dto.RagChatRequest;
@@ -34,33 +37,43 @@ public class RagChatService {
     private final ChatModel chatModel;
     private final ChatSessionService chatSessionService;
     private final ChatProperties properties;
+    private final KnowledgeBaseAccessService accessService;
+    private final LlmConfigResolver llmConfigResolver;
 
     public RagChatService(VectorSearchService vectorSearchService,
                           ChatModel chatModel,
                           ChatSessionService chatSessionService,
-                          ChatProperties properties) {
+                          ChatProperties properties,
+                          KnowledgeBaseAccessService accessService,
+                          LlmConfigResolver llmConfigResolver) {
         this.vectorSearchService = vectorSearchService;
         this.chatModel = chatModel;
         this.chatSessionService = chatSessionService;
         this.properties = properties;
+        this.accessService = accessService;
+        this.llmConfigResolver = llmConfigResolver;
     }
 
     /**
      * 请求线程内完成：校验 → 会话归属 → 检索 → 拼 Prompt → 保存用户消息。
      * 检索在新建会话之前，避免知识库不存在时留下一条孤儿会话。
      */
-    public RagChatPreparation prepare(Long knowledgeBaseId, RagChatRequest request) {
+    public RagChatPreparation prepare(Long knowledgeBaseId, RagChatRequest request, Long userId) {
         String question = validateQuestion(request);
+        accessService.requireOwnedKb(knowledgeBaseId, userId);
+        // 先解析用户 Key：没配置时在保存问题/建会话之前就 400，避免留下孤儿数据
+        LlmConfig llmConfig = llmConfigResolver.resolve(userId);
 
         ChatSession existingSession = request.sessionId() == null
-                ? null : chatSessionService.requireSession(request.sessionId(), knowledgeBaseId);
+                ? null : chatSessionService.requireSession(
+                        request.sessionId(), knowledgeBaseId, userId);
 
         List<SearchResultResponse> hits = vectorSearchService.search(knowledgeBaseId, question, null);
         boolean grounded = !hits.isEmpty();
         List<CitationResponse> citations = CitationSupport.toCitations(hits);
 
         Long sessionId = existingSession == null
-                ? chatSessionService.createSession(knowledgeBaseId, question)
+                ? chatSessionService.createSession(knowledgeBaseId, userId, question)
                 : existingSession.getId();
         // 历史必须在保存本次问题之前读取，否则本次问题会被重复注入
         List<ChatTurn> history = existingSession == null
@@ -73,12 +86,12 @@ public class RagChatService {
                 history);
 
         chatSessionService.saveUserMessage(sessionId, question);
-        return new RagChatPreparation(sessionId, chatRequest, grounded, citations);
+        return new RagChatPreparation(sessionId, chatRequest, grounded, citations, llmConfig);
     }
 
     public RagChatResponse chat(RagChatPreparation preparation) {
         try {
-            ChatResult result = chatModel.chat(preparation.chatRequest());
+            ChatResult result = chatModel.chat(preparation.chatRequest(), preparation.llmConfig());
             return complete(preparation, result);
         }
         catch (RuntimeException e) {
@@ -89,7 +102,8 @@ public class RagChatService {
 
     public RagChatResponse streamAnswer(RagChatPreparation preparation, Consumer<String> onDelta) {
         try {
-            ChatResult result = chatModel.chatStream(preparation.chatRequest(), onDelta);
+            ChatResult result = chatModel.chatStream(
+                    preparation.chatRequest(), preparation.llmConfig(), onDelta);
             return complete(preparation, result);
         }
         catch (RuntimeException e) {

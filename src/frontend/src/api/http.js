@@ -1,43 +1,64 @@
 import axios from 'axios'
 
-/** 写入口令：只存在浏览器 localStorage，随写操作请求头 X-Upload-Token 发送。 */
-export const WRITE_TOKEN_KEY = 'kaoyan-rag-write-token'
+const http = axios.create({ baseURL: '/api', timeout: 60_000, withCredentials: true })
 
-export function getWriteToken() {
-  try {
-    return localStorage.getItem(WRITE_TOKEN_KEY) ?? ''
-  } catch {
-    return ''
-  }
+let unauthorizedHandler = null
+
+/** 读普通 Cookie；会话 Cookie 是 HttpOnly，JS 只能读到 CSRF token。 */
+function readCookie(name) {
+  const prefix = `${name}=`
+  const row = document.cookie.split('; ').find((item) => item.startsWith(prefix))
+  return row ? decodeURIComponent(row.slice(prefix.length)) : ''
 }
 
-export function setWriteToken(token) {
-  const value = (token ?? '').trim()
-  try {
-    if (value) localStorage.setItem(WRITE_TOKEN_KEY, value)
-    else localStorage.removeItem(WRITE_TOKEN_KEY)
-  } catch {
-    // 隐私模式等场景 localStorage 不可用：口令只对当前页面有效
-  }
+export function csrfToken() {
+  return readCookie('XSRF-TOKEN')
 }
 
-const http = axios.create({ baseURL: '/api', timeout: 60_000 })
+/** 给 fetch / XHR 这类不经过 axios 的写请求复用。 */
+export function csrfHeaders() {
+  const token = csrfToken()
+  return token ? { 'X-XSRF-TOKEN': token } : {}
+}
 
+// 所有写请求自动带 CSRF 头；登录接口服务端豁免，不读 token 也不影响
 http.interceptors.request.use((config) => {
-  const token = getWriteToken()
-  if (token) {
-    config.headers['X-Upload-Token'] = token
+  const method = (config.method || 'get').toUpperCase()
+  if (!['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const token = csrfToken()
+    if (token) {
+      config.headers['X-XSRF-TOKEN'] = token
+    }
   }
   return config
 })
+
+/** 由 router 注册：任意请求返回 401 时统一处理（清空登录态并跳登录页）。 */
+export function setUnauthorizedHandler(handler) {
+  unauthorizedHandler = typeof handler === 'function' ? handler : null
+}
+
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (error?.response?.status === 401) {
+      unauthorizedHandler?.(error)
+    }
+    return Promise.reject(error)
+  },
+)
 
 /** 把 axios / fetch 的各类错误统一成一句可直接展示的中文。 */
 export function errorMessage(error, fallback = '请求失败') {
   if (error?.response) {
     const body = error.response.data
-    if (typeof body === 'string' && body.trim()) return body
+    // Nginx 的 413 等错误会返回 HTML 页面，直接展示会把整段标签糊到界面上
+    if (typeof body === 'string' && body.trim() && !body.trim().startsWith('<')) return body
     if (body?.message) return body.message
     if (body?.error) return body.error
+    if (error.response.status === 413) {
+      return '文件过大：普通文档上限 20MB，备份包上限 200MB'
+    }
     return `${fallback}（HTTP ${error.response.status}）`
   }
   if (error?.code === 'ERR_NETWORK') {

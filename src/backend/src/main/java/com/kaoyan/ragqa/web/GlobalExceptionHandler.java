@@ -29,7 +29,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiErrorResponse> handleMaxUploadSize(
             MaxUploadSizeExceededException ex, HttpServletRequest request) {
-        return error(HttpStatus.CONTENT_TOO_LARGE, "文件过大，单文件上限 20MB", request);
+        return error(HttpStatus.CONTENT_TOO_LARGE, "文件过大：普通文档上限 20MB，备份包上限 200MB", request);
     }
 
     /** 把 ResponseStatusException 里的中文 reason 放进响应体，前端才能直接展示。 */

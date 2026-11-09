@@ -157,7 +157,7 @@ class KnowledgeBaseBackupIntegrationTest {
         assertThat(originalHashes).hasSize(2);
 
         byte[] zip = exportZip(sourceKb);
-        knowledgeBaseService.delete(sourceKb);
+        knowledgeBaseService.delete(1L, sourceKb);
         createdKnowledgeBaseIds.remove(sourceKb);
         assertThat(knowledgeBaseRepository.findById(sourceKb)).isEmpty();
         assertThat(uploadRoot().resolve(String.valueOf(sourceKb))).doesNotExist();
@@ -258,7 +258,7 @@ class KnowledgeBaseBackupIntegrationTest {
     void exportRejectsUnknownKnowledgeBase() throws Exception {
         mockMvc.perform(get("/api/knowledge-bases/{kbId}/export", 999_999L))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("知识库不存在: 999999"));
+                .andExpect(jsonPath("$.message").value("资源不存在"));
     }
 
     @Test
@@ -302,13 +302,13 @@ class KnowledgeBaseBackupIntegrationTest {
 
     private long createKnowledgeBase(String suffix) {
         KnowledgeBase kb = knowledgeBaseRepository.saveAndFlush(new KnowledgeBase(
-                "F10-" + suffix + "-" + UUID.randomUUID(), "F10 备份集成测试临时知识库"));
+                1L, "F10-" + suffix + "-" + UUID.randomUUID(), "F10 备份集成测试临时知识库"));
         createdKnowledgeBaseIds.add(kb.getId());
         return kb.getId();
     }
 
     private void store(long kbId, String fileName, String content) {
-        documentStorageService.store(kbId, new MockMultipartFile(
+        documentStorageService.store(kbId, 1L, new MockMultipartFile(
                 "file", fileName, "text/markdown", content.getBytes(StandardCharsets.UTF_8)));
     }
 

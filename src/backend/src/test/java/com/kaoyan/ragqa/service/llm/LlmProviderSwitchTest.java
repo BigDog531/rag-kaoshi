@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * 配置化切换测试：不联网、不连库，只验证 bean 装配、模型名切换与启动期校验。
- * “改配置即换模型”的请求体证据在 OpenAiCompatChatModelTest 里用 Mock 校验。
+ * F18 起 API Key 属于用户（随调用传入 LlmConfig），站点配置里不再有 app.llm.api-key。
  */
 class LlmProviderSwitchTest {
 
@@ -20,7 +20,6 @@ class LlmProviderSwitchTest {
             .withPropertyValues(
                     "app.llm.provider=deepseek",
                     "app.llm.base-url=http://llm.test",
-                    "app.llm.api-key=test-key",
                     "app.llm.model=deepseek-chat",
                     "app.llm.temperature=0.3",
                     "app.llm.max-tokens=1024",
@@ -32,17 +31,18 @@ class LlmProviderSwitchTest {
     void defaultContextCreatesSingleChatModel() {
         runner.run(context -> {
             assertThat(context).hasSingleBean(ChatModel.class);
-            assertThat(context.getBean(ChatModel.class).model()).isEqualTo("deepseek-chat");
+            assertThat(context.getBean(LlmProperties.class).model()).isEqualTo("deepseek-chat");
             assertThat(context.getBean(ChatModel.class).supportsStreaming()).isTrue();
         });
     }
 
     @Test
-    void switchingModelByConfigChangesAdapterModel() {
+    void switchingModelByConfigChangesDefaultModel() {
         runner.withPropertyValues("app.llm.model=glm-4-flash", "app.llm.provider=zhipu")
                 .run(context -> {
                     assertThat(context).hasSingleBean(ChatModel.class);
-                    assertThat(context.getBean(ChatModel.class).model()).isEqualTo("glm-4-flash");
+                    assertThat(context.getBean(LlmProperties.class).model()).isEqualTo("glm-4-flash");
+                    assertThat(context.getBean(LlmProperties.class).provider()).isEqualTo("zhipu");
                 });
     }
 
@@ -56,15 +56,16 @@ class LlmProviderSwitchTest {
     }
 
     @Test
-    void blankApiKeyDoesNotBlockStartupButFailsOnFirstCall() {
-        runner.withPropertyValues("app.llm.api-key=")
-                .run(context -> {
-                    ChatModel chatModel = context.getBean(ChatModel.class);
-                    assertThat(chatModel.model()).isEqualTo("deepseek-chat");
-                    assertThatThrownBy(() -> chatModel.chat(ChatRequest.of("你好")))
-                            .isInstanceOf(ChatException.class)
-                            .hasMessageContaining("LLM_API_KEY");
-                });
+    void missingApiKeyInCallConfigFailsWithReadableError() {
+        runner.run(context -> {
+            ChatModel chatModel = context.getBean(ChatModel.class);
+            LlmConfig noKey = new LlmConfig(
+                    "deepseek", "http://llm.test", "", "deepseek-chat", null, null);
+            assertThatThrownBy(() -> chatModel.chat(ChatRequest.of("你好"), noKey))
+                    .isInstanceOf(ChatException.class)
+                    .hasMessageContaining("API Key")
+                    .hasMessageContaining("「API 设置」");
+        });
     }
 
     @Configuration(proxyBeanMethods = false)

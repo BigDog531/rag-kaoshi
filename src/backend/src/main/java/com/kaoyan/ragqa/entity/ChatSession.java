@@ -23,6 +23,10 @@ public class ChatSession {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    /** 会话归属：知识库被删后仍保留，必须有独立的 user_id 才能校验越权。 */
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
     @Column(name = "knowledge_base_id")
     private Long knowledgeBaseId;
 
@@ -35,7 +39,8 @@ public class ChatSession {
     public ChatSession() {
     }
 
-    public ChatSession(Long knowledgeBaseId, String title) {
+    public ChatSession(Long userId, Long knowledgeBaseId, String title) {
+        this.userId = userId;
         this.knowledgeBaseId = knowledgeBaseId;
         this.title = title;
     }
@@ -54,6 +59,14 @@ public class ChatSession {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public Long getKnowledgeBaseId() {

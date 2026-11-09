@@ -118,6 +118,18 @@ Demo：压测报告（达到基线）+ 稳定性数据
 - [ ] DOCX / PPTX 解析（PPTX 一页一节，复用 `DocumentParser`）
 - **DoD**：贴一段含错误的对话能指出错在哪并引用原文；同一份 pptx 导出后导入可复原
 
+## Sprint 10（F18，2026-11-09）｜Goal：多用户独立空间
+Demo：管理员开号 → 新用户从空白库开始 → 各自配 Key → 越权 404
+- [x] V9 迁移：`app_user` / `user_session` / `user_llm_config`；`knowledge_base` 与 `chat_session` 加 `user_id`
+- [x] 登录 / 退出 / 当前用户：服务端不透明 token + `HttpOnly`/`SameSite=Lax` Cookie；BCrypt 存密码
+- [x] 管理员后台：建号 / 重置密码 / 停用启用；普通用户访问 `/api/admin/**` 返回 403
+- [x] 行级隔离：知识库 / 文档 / 会话 / 检索 / 问答 / 导出 / 导入越权一律 404；管理员也看不到他人内容
+- [x] 每用户 LLM 配置：AES-256-GCM 加密存库、页面只显示掩码；未配置时问答 400 并引导到「API 设置」
+- [x] 删除 `X-Upload-Token` 写入口令，由登录态取代
+- [x] 前端：`/login`、`/admin/users`、`/settings`、路由守卫、401 统一跳登录
+- [x] 测试：新增 19 个用例，后端全量 186 项全绿；前端 build 通过；浏览器 E2E 8 步通过、控制台 0 报错
+- **DoD**：管理员与普通用户库列表不同；越权全 404；Key 独立加密；停用立即失效 —— 已验证，见 `docs/proof/f18-multi-user.md`
+
 ## 风险与兜底
 - 本地 Embedding 是新手风险 → 已用本地 `bge-small-zh-v1.5` 跑通；API 兜底实现保留，改配置即可切换
 - pgvector 环境 → 一律用 Docker 镜像起，不裸装

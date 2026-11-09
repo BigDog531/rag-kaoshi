@@ -303,7 +303,7 @@ class DocumentProcessingIntegrationTest {
 
     private long createKnowledgeBase(String suffix) {
         KnowledgeBase kb = knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase("F3-" + suffix + "-" + UUID.randomUUID(), "F3 集成测试临时知识库"));
+                new KnowledgeBase(1L, "F3-" + suffix + "-" + UUID.randomUUID(), "F3 集成测试临时知识库"));
         createdKnowledgeBaseIds.add(kb.getId());
         return kb.getId();
     }

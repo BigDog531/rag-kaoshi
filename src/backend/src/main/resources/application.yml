@@ -29,8 +29,27 @@ app:
   upload:
     # 相对 src/backend 工作目录，指向项目根的 data/uploads
     dir: ${UPLOAD_DIR:../../data/uploads}
-    # 写操作口令（上传/重解析/删除/建库）；空 = 不校验（本地开发默认）
-    token: ${UPLOAD_TOKEN:}
+  auth:
+    # false 只用于测试；生产必须 true，否则所有接口按管理员身份放行
+    enabled: ${AUTH_ENABLED:true}
+    session-ttl-days: ${AUTH_SESSION_TTL_DAYS:30}
+    cookie-name: ${AUTH_COOKIE_NAME:RAG_SESSION}
+    # 公网 HTTPS 时必须为 true；本地 http 调试保持 false
+    cookie-secure: ${AUTH_COOKIE_SECURE:false}
+    admin-username: ${ADMIN_USERNAME:admin}
+    # 管理员初始密码；留空时迁移占位密码 '!' 不可登录，需在 .env 设置后重启
+    admin-password: ${ADMIN_PASSWORD:}
+    # 默认只在首次（密码占位 '!'）初始化；已有密码不覆盖，页面改的密码能保留。
+    # 忘记密码时临时设 true 重启一次强制重置，之后改回 false
+    reset-admin-password-on-startup: ${APP_AUTH_RESET_ADMIN_PASSWORD_ON_STARTUP:false}
+  csrf:
+    # 双提交 Cookie：登录后下发可读的 XSRF-TOKEN，POST/PUT/DELETE 必须带同值请求头
+    enabled: ${CSRF_ENABLED:true}
+    cookie-name: ${CSRF_COOKIE_NAME:XSRF-TOKEN}
+    header-name: ${CSRF_HEADER_NAME:X-XSRF-TOKEN}
+  security:
+    # base64 编码的 32 字节 AES 主密钥，用于加密用户大模型 API Key；不落库、不进 git
+    secret-key: ${APP_SECRET_KEY:}
   parse:
     executor:
       # 个人笔记库并发很低：有界线程池，队列满时快速失败而不是无限堆积
@@ -86,11 +105,9 @@ app:
     # 只作日志标签；真正的适配统一走 OpenAI 兼容协议，换厂商只改下面四项配置
     provider: ${LLM_PROVIDER:deepseek}
     # ===== 需要你手动替换的地方 =====
-    # 1) 在项目根目录 .env 里填 LLM_API_KEY=<你的 DeepSeek Key>（.env 不进 git，不会泄漏）
-    # 2) 换厂商：改 LLM_BASE_URL + LLM_MODEL（取值见 .env.example 的注释）
-    # api-key 默认为空：启动不校验，首次调用才提示“必须配置 LLM_API_KEY”，避免无 Key 时测试/启动被卡住
+    # F18 起不再使用站点级 LLM_API_KEY：每个用户在「API 设置」里配置自己的 Key
+    # 这里只保留默认地址/模型，用于设置页预填；实际调用一律用 user_llm_config
     base-url: ${LLM_BASE_URL:https://api.deepseek.com}
-    api-key: ${LLM_API_KEY:}
     model: ${LLM_MODEL:deepseek-chat}
     # 回答随机程度：0 最稳、越高越发散（范围 0..2）
     temperature: ${LLM_TEMPERATURE:0.3}
@@ -108,6 +125,8 @@ app:
     default-per-minute: ${RATE_LIMIT_DEFAULT_PER_MINUTE:120}
     # 问答接口单独配额：每次调用会消耗 LLM 额度，所以更小
     ai-per-minute: ${RATE_LIMIT_AI_PER_MINUTE:20}
+    # 登录接口单独配额：防暴力猜密码
+    auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:10}
     # 内存里最多记多少个 IP，超出后按最久未访问淘汰
     max-tracked-ips: ${RATE_LIMIT_MAX_TRACKED_IPS:10000}
   backup:

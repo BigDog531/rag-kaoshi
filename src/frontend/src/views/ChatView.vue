@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { RouterLink } from 'vue-router'
 import { deleteSession, listMessages, listSessions, streamChat } from '../api/chat'
 import { errorMessage } from '../api/http'
 import { useKnowledgeBaseStore } from '../stores/knowledgeBase'
@@ -15,6 +16,8 @@ const loadingMessages = ref(false)
 const input = ref('')
 const sending = ref(false)
 const error = ref('')
+// 没配 Key 时后端在流开始前返回 400，这里转成可点击的「去设置」提示
+const settingsHint = ref(false)
 const listRef = ref(null)
 
 let controller = null
@@ -40,6 +43,7 @@ watch(selectedKbId, async () => {
   activeSessionId.value = null
   messages.value = []
   error.value = ''
+  settingsHint.value = false
   await refreshSessions()
   restoreLastSession()
 })
@@ -140,6 +144,7 @@ async function send() {
   if (!canSend.value) return
 
   error.value = ''
+  settingsHint.value = false
   sending.value = true
   input.value = ''
 
@@ -195,6 +200,10 @@ async function send() {
       reply.stopped = true
     } else {
       reply.error = e.message || '问答失败'
+      // 400 + 提示没配 Key：给出可点击入口，而不是只丢一句错误
+      if (e.status === 400 && /API\s*Key|API 设置/.test(reply.error)) {
+        settingsHint.value = true
+      }
     }
   } finally {
     reply.streaming = false
@@ -328,6 +337,11 @@ function scrollToBottom() {
         </div>
         <span v-if="sending" class="badge badge-parsing">回答生成中…</span>
       </header>
+
+      <div v-if="settingsHint" class="message error settings-hint">
+        <span>还没有配置你自己的大模型 API Key，暂时无法问答。</span>
+        <RouterLink to="/settings" class="link-button">去「API 设置」</RouterLink>
+      </div>
 
       <div ref="listRef" class="message-list">
         <p v-if="loadingMessages" class="hint">加载历史消息…</p>

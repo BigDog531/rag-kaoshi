@@ -102,9 +102,6 @@ async function upload() {
     startPolling(body.documentId)
   } catch (e) {
     error.value = e.message || '上传失败'
-    if (String(error.value).includes('口令')) {
-      error.value = '写入口令缺失或错误：请在页面顶部填写口令后重试'
-    }
   } finally {
     uploading.value = false
   }

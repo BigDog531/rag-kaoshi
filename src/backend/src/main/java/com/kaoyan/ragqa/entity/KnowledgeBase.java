@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * 知识库表：每条记录代表一个独立知识库（如"考研408"、"考研金融"）。
+ * 知识库表：每条记录代表一个独立知识库（如"四大件"、"数学"）。
  * 多知识库并存，资料互不串味——document / chunk 都通过 knowledge_base_id 挂到这里。
  */
 @Entity
@@ -23,7 +23,12 @@ public class KnowledgeBase {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 100, unique = true)
+    /** 归属用户：行级隔离的唯一入口；document / chunk 通过 knowledge_base_id 派生归属。 */
+    @Column(name = "user_id", nullable = false)
+    private Long userId;
+
+    /** 同一用户内唯一；数据库唯一索引是 (user_id, name)，不同用户可以同名。 */
+    @Column(nullable = false, length = 100)
     private String name;
 
     @Column
@@ -35,7 +40,8 @@ public class KnowledgeBase {
     public KnowledgeBase() {
     }
 
-    public KnowledgeBase(String name, String description) {
+    public KnowledgeBase(Long userId, String name, String description) {
+        this.userId = userId;
         this.name = name;
         this.description = description;
     }
@@ -54,6 +60,14 @@ public class KnowledgeBase {
 
     public void setId(Long id) {
         this.id = id;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public void setUserId(Long userId) {
+        this.userId = userId;
     }
 
     public String getName() {

@@ -33,7 +33,7 @@ import java.util.function.Supplier;
  * 换厂商只改 app.llm.base-url 与 model，不改代码。
  *
  * 两个刻意的设计：
- * 1. 懒初始化：没有 Key 也能启动（否则本地无 Key 时所有测试与启动都会被卡住），首次调用才给可读提示。
+ * 1. 配置随调用传入：API Key / 地址 / 模型都来自当前用户的 LlmConfig，不再读站点全局 Key。
  * 2. 重试边界：只有 429 / 5xx / 超时/IO 才重试；401 这类 4xx 重试没有意义，直接报错。
  */
 @Service
@@ -70,16 +70,17 @@ public class OpenAiCompatChatModel implements ChatModel {
     }
 
     @Override
-    public ChatResult chat(ChatRequest request) {
+    public ChatResult chat(ChatRequest request, LlmConfig config) {
         validateRequest(request);
-        log.info("大模型请求：provider={} model={} stream=false", properties.provider(), properties.model());
+        validateConfig(config);
+        log.info("大模型请求：provider={} model={} stream=false", config.provider(), config.model());
 
         ChatResponse response = callWithRetry("调用大模型", () -> client()
                 .post()
-                .uri(CHAT_PATH)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.apiKey())
+                .uri(endpoint(config))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(requestBody(request, false))
+                .body(requestBody(request, false, config))
                 .retrieve()
                 .body(ChatResponse.class));
 
@@ -88,24 +89,25 @@ public class OpenAiCompatChatModel implements ChatModel {
             throw new ChatException("大模型返回内容为空（可能被安全策略拦截或模型未输出）");
         }
         String model = response.model() == null || response.model().isBlank()
-                ? properties.model() : response.model();
+                ? config.model() : response.model();
         return new ChatResult(content, model, false);
     }
 
     @Override
-    public ChatResult chatStream(ChatRequest request, Consumer<String> onDelta) {
+    public ChatResult chatStream(ChatRequest request, LlmConfig config, Consumer<String> onDelta) {
         validateRequest(request);
+        validateConfig(config);
         if (onDelta == null) {
             throw new ChatException("流式回调不能为空");
         }
-        log.info("大模型请求：provider={} model={} stream=true", properties.provider(), properties.model());
+        log.info("大模型请求：provider={} model={} stream=true", config.provider(), config.model());
 
         String content = callWithRetry("调用大模型（流式）", () -> client()
                 .post()
-                .uri(CHAT_PATH)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.apiKey())
+                .uri(endpoint(config))
+                .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(requestBody(request, true))
+                .body(requestBody(request, true, config))
                 .exchange((httpRequest, response) -> {
                     // RestClient.exchange 不会自动套用默认的 4xx/5xx 抛错逻辑，
                     // 必须自己检查状态码；否则 401/500 会被当成“空回答”，重试也不会生效。
@@ -117,7 +119,7 @@ public class OpenAiCompatChatModel implements ChatModel {
         if (content.isBlank()) {
             throw new ChatException("大模型返回内容为空（可能被安全策略拦截或模型未输出）");
         }
-        return new ChatResult(content, properties.model(), true);
+        return new ChatResult(content, config.model(), true);
     }
 
     @Override
@@ -125,9 +127,8 @@ public class OpenAiCompatChatModel implements ChatModel {
         return true;
     }
 
-    @Override
-    public String model() {
-        return properties.model();
+    private static String endpoint(LlmConfig config) {
+        return trimTrailingSlash(config.baseUrl()) + CHAT_PATH;
     }
 
     /**
@@ -203,9 +204,9 @@ public class OpenAiCompatChatModel implements ChatModel {
         return choice == null || choice.message() == null ? null : choice.message().content();
     }
 
-    private Map<String, Object> requestBody(ChatRequest request, boolean stream) {
+    private Map<String, Object> requestBody(ChatRequest request, boolean stream, LlmConfig config) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("model", properties.model());
+        body.put("model", config.model());
 
         List<Map<String, String>> messages = new ArrayList<>(2 + request.history().size());
         if (request.systemPrompt() != null && !request.systemPrompt().isBlank()) {
@@ -218,15 +219,16 @@ public class OpenAiCompatChatModel implements ChatModel {
         messages.add(Map.of("role", "user", "content", request.userPrompt().trim()));
         body.put("messages", messages);
 
-        body.put("temperature", temperature(request));
-        body.put("max_tokens", properties.maxTokens());
+        body.put("temperature", temperature(request, config));
+        body.put("max_tokens", config.maxTokens() == null
+                ? properties.maxTokens() : config.maxTokens());
         body.put("stream", stream);
         return body;
     }
 
-    private double temperature(ChatRequest request) {
+    private double temperature(ChatRequest request, LlmConfig config) {
         if (request.temperature() == null) {
-            return properties.temperature();
+            return config.temperature() == null ? properties.temperature() : config.temperature();
         }
         if (request.temperature() < 0.0 || request.temperature() > 2.0) {
             throw new ChatException("temperature 必须在 0..2 之间，当前为: " + request.temperature());
@@ -281,9 +283,9 @@ public class OpenAiCompatChatModel implements ChatModel {
         if (e instanceof HttpClientErrorException clientError) {
             int status = clientError.getStatusCode().value();
             String hint = switch (status) {
-                case 401 -> "API Key 缺失或无效，请检查项目根目录 .env 的 LLM_API_KEY";
-                case 402, 403 -> "Key 无权限或余额不足，请检查账号状态";
-                case 404 -> "接口地址或模型名不正确，请检查 LLM_BASE_URL / LLM_MODEL";
+                case 401 -> "API Key 缺失或无效，请检查「API 设置」里你自己的 Key";
+                case 402, 403 -> "Key 无权限或余额不足，请检查你的账号状态";
+                case 404 -> "接口地址或模型名不正确，请检查「API 设置」里的 Base URL / Model";
                 case 429 -> "被厂商限流，请稍后重试或降低并发";
                 default -> "请检查请求参数与模型配置";
             };
@@ -302,8 +304,8 @@ public class OpenAiCompatChatModel implements ChatModel {
     }
 
     /**
-     * 懒建客户端：把“是否配了 Key / 地址”的校验留到首次调用，
-     * 这样没 Key 也能启动与跑测试，同时错误信息足够直白。
+     * 单例客户端只负责超时/重试；baseUrl 随每次请求不同，
+     * 因此不在 Builder 上设 baseUrl，而是给每次调用传绝对 URI。
      */
     private RestClient client() {
         RestClient current = client;
@@ -311,10 +313,7 @@ public class OpenAiCompatChatModel implements ChatModel {
             synchronized (this) {
                 current = client;
                 if (current == null) {
-                    validateConfig();
-                    current = clientBuilder
-                            .baseUrl(trimTrailingSlash(properties.baseUrl()))
-                            .build();
+                    current = clientBuilder.build();
                     client = current;
                 }
             }
@@ -322,12 +321,18 @@ public class OpenAiCompatChatModel implements ChatModel {
         return current;
     }
 
-    private void validateConfig() {
-        if (properties.baseUrl() == null || properties.baseUrl().isBlank()) {
-            throw new ChatException("启用大模型必须配置 LLM_BASE_URL（项目根目录 .env）");
+    private static void validateConfig(LlmConfig config) {
+        if (config == null) {
+            throw new ChatException("大模型配置不能为空，请先在「API 设置」配置你自己的 Key");
         }
-        if (properties.apiKey() == null || properties.apiKey().isBlank()) {
-            throw new ChatException("启用大模型必须配置 LLM_API_KEY（项目根目录 .env 里填写，.env 不进 git）");
+        if (config.baseUrl() == null || config.baseUrl().isBlank()) {
+            throw new ChatException("请先在「API 设置」填写接口地址（Base URL）");
+        }
+        if (!config.hasApiKey()) {
+            throw new ChatException("请先在「API 设置」填写你自己的大模型 API Key");
+        }
+        if (config.model() == null || config.model().isBlank()) {
+            throw new ChatException("请先在「API 设置」填写模型名（Model）");
         }
     }
 

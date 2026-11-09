@@ -56,7 +56,7 @@ npm run dev
 ## 一键起全套（Docker Compose）
 
 ```powershell
-Copy-Item .env.example .env      # 填 POSTGRES_PASSWORD / UPLOAD_TOKEN / LLM_API_KEY
+Copy-Item .env.example .env      # 至少填 POSTGRES_PASSWORD / ADMIN_PASSWORD / APP_SECRET_KEY
 docker compose up -d --build     # db + backend + nginx 三个服务
 # 浏览器打开 http://localhost:8080 （端口可用 APP_PORT 改）
 ```
@@ -79,15 +79,20 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `POSTGRES_PASSWORD` | 数据库密码 | 无，必须设置 |
 | `POSTGRES_PORT` | 宿主机端口 | `5432` |
 | `APP_PORT` | Compose 里 Nginx 对宿主机暴露的端口 | `8080` |
-| `UPLOAD_TOKEN` | 写操作口令（上传 / 重解析 / 删除 / 建库）；**留空 = 不校验**，前端顶栏「写入口令」填同一个值 | 空 |
+| `ADMIN_PASSWORD` | 管理员**初始**密码：只在 `admin` 还没有密码（占位 `!`）时写入，已有密码不覆盖 | 无，必须设置 |
+| `APP_AUTH_RESET_ADMIN_PASSWORD_ON_STARTUP` | 临时设为 `true` 重启一次，按 `ADMIN_PASSWORD` 强制重置管理员密码；之后改回 `false` | `false` |
+| `APP_SECRET_KEY` | base64 的 32 字节 AES 主密钥，用于加密用户 API Key；换值后旧密文不可解 | 无，必须设置 |
+| `AUTH_ENABLED` | 是否启用登录校验（仅测试 classpath 可设 `false`；生产误设会启动失败） | `true` |
+| `CSRF_ENABLED` | 写请求是否校验 CSRF 双提交 Cookie；仅排障时可临时关闭 | `true` |
+| `AUTH_COOKIE_SECURE` | Cookie 是否只走 HTTPS；公网部署必须 `true` | `false` |
+| `AUTH_SESSION_TTL_DAYS` | 登录态有效期（天），期间有请求会滑动续期 | `30` |
 | `UPLOAD_DIR` | 上传文件存储目录（相对 `src/backend` 工作目录） | `../../data/uploads` |
 | `BACKUP_MAX_PACKAGE_MB` | 整库备份包大小上限（MB） | `200` |
 | `BACKUP_MAX_FILE_MB` | 备份包内单个文件大小上限（MB），与普通上传共用 20MB 闸门 | `20` |
 | `BACKUP_MAX_FILES` | 备份包内最多文件条目数 | `500` |
 | `LLM_PROVIDER` | 大模型厂商标签（只作日志/标识，适配统一走 OpenAI 兼容协议） | `deepseek` |
-| `LLM_BASE_URL` | 大模型接口地址 | `https://api.deepseek.com` |
-| `LLM_API_KEY` | 大模型密钥（**必须手动填**；为空时启动正常，首次调用报错） | 无 |
-| `LLM_MODEL` | 模型名 | `deepseek-chat` |
+| `LLM_BASE_URL` | 大模型接口默认地址（设置页预填值；实际调用用各用户自己的配置） | `https://api.deepseek.com` |
+| `LLM_MODEL` | 默认模型名（设置页预填值） | `deepseek-chat` |
 | `LLM_TEMPERATURE` | 回答随机程度（0..2，越高越发散） | `0.3` |
 | `LLM_MAX_TOKENS` | 单次回答 token 上限 | `1024` |
 | `LLM_TIMEOUT_MS` | 单次调用/流式连接超时 | `60000` |
@@ -112,6 +117,7 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `RATE_LIMIT_ENABLED` | 是否开启按 IP 的接口限流 | `true` |
 | `RATE_LIMIT_DEFAULT_PER_MINUTE` | 普通接口每 IP 每分钟令牌数 | `120` |
 | `RATE_LIMIT_AI_PER_MINUTE` | 问答接口每 IP 每分钟令牌数（单独配额） | `20` |
+| `RATE_LIMIT_AUTH_PER_MINUTE` | 登录接口每 IP 每分钟令牌数（防暴力猜密码） | `10` |
 | `RATE_LIMIT_MAX_TRACKED_IPS` | 内存中最多记录的 IP 数，超出按最久未访问淘汰 | `10000` |
 
 `.env` 已被 `.gitignore` 忽略，**密钥不要写进代码或提交到仓库**。
@@ -130,7 +136,32 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 - [x] F8 前端全量页面 + 新建库 + 会话历史 + Compose 三服务（Vue Router / Axios / fetch 流式 / 引用展开 / 多库切换 / Nginx 反代；原 161 项测试全绿；**2026-11-01 补丁后 179 项全绿**，证据见 `docs/proof/f8-frontend.md` 与 `docs/proof/f8b-*.png`）
 - [x] F9 工程化（统一错误体 + traceId 日志 + Bucket4j 限流 + GitHub Actions CI + 多库隔离复核；182 项测试全绿，证据见 `docs/proof/f9-engineering.md`）
 - [x] F10 备份 / 导出 / 导入（四学科种子 + 整库 zip 流式导出 + 导入重建 + SHA-256 判重 + zip slip/大小防护；容量上限 200MB，恢复需先建目标库；证据见 `docs/proof/f10-backup.md`）
+- [x] F18 多用户独立空间（账号登录 + 行级 `user_id` 隔离 + 每用户自己的 LLM Key 加密存储 + 管理员后台开户；规格见 `.trae/documents/multi-user-isolation/spec.md`）
 - [ ] F11–F12 见 `docs/实施计划.md`
+
+## 账号与多用户（F18）
+
+**首次部署**：在 `.env` 里填 `ADMIN_PASSWORD` 与 `APP_SECRET_KEY` 后启动后端。
+迁移会创建管理员账号 `admin`（首次用 `ADMIN_PASSWORD` 初始化密码），现有「四大件 / 数学 / 英语 / 政治」
+四个知识库归管理员私有。新用户由管理员在「用户管理」页手动开户，**不开放自助注册**。
+
+**改管理员密码**：登录后在「用户管理」页对自己「重置密码」即可，重启不会覆盖。
+忘记密码时把 `.env` 的 `APP_AUTH_RESET_ADMIN_PASSWORD_ON_STARTUP=true` 重启一次，
+用 `ADMIN_PASSWORD` 强制重置，然后改回 `false`。
+
+**CSRF 防护**：登录后服务端下发可读的 `XSRF-TOKEN` Cookie；所有 `POST/PUT/DELETE`
+必须带同值 `X-XSRF-TOKEN` 请求头（前端已统一处理）。仅本地排障时可临时 `CSRF_ENABLED=false`。
+
+**每个人看到什么**：普通用户从 0 个知识库开始，只能看到/修改/删除自己的知识库、文档、会话；
+拿别人的 `kbId` / `documentId` / `sessionId` 访问一律返回 404（不泄露“这个 id 是否存在”）。
+管理员只管理账号，不能查看其他用户的知识库内容。
+
+**每个用户配自己的 Key**：登录后在「API 设置」填 `provider / baseUrl / model / apiKey`。
+服务端用 AES-256-GCM 加密存库，页面只显示掩码；没配置时提问会返回 400 并提示去设置页。
+站点级 `LLM_API_KEY` 已删除，不会替用户兜底付费。
+
+**共享试用号的后果**：若把同一个账号给多人共用，这些人共享同一份知识库与同一个 Key，
+彼此看不到“谁上传了什么”的边界；需要独立空间就单独开户。
 
 ## 问答接口（F7）
 
@@ -150,22 +181,21 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | 接口 | 说明 |
 |---|---|
 | `GET /api/knowledge-bases` | 知识库列表 |
-| `POST /api/knowledge-bases` | 新建知识库（`{name, description?}`；空名 400、重名 409；需写入口令） |
-| `PUT /api/knowledge-bases/{kbId}` | 改名 / 改描述（同样校验空名 400、重名 409；需写入口令） |
-| `DELETE /api/knowledge-bases/{kbId}` | 删除知识库（文档、分块、会话历史一并删除；有文档在 PENDING/PARSING 时 409；需写入口令） |
+| `POST /api/knowledge-bases` | 新建知识库（`{name, description?}`；空名 400、重名 409） |
+| `PUT /api/knowledge-bases/{kbId}` | 改名 / 改描述（同样校验空名 400、重名 409） |
+| `DELETE /api/knowledge-bases/{kbId}` | 删除知识库（文档、分块、会话历史一并删除；有文档在 PENDING/PARSING 时 409） |
 | `GET /api/knowledge-bases/{kbId}/sessions?limit=20` | 会话列表（倒序，带 `messageCount`；limit 1..50） |
 | `GET /api/sessions/{sessionId}/messages` | 某会话的历史消息（升序，含 `citations` 与 `error`），用于刷新后恢复上下文 |
-| `DELETE /api/sessions/{sessionId}` | 删除单个会话（消息随外键级联删除；204，不存在 404；需写入口令） |
+| `DELETE /api/sessions/{sessionId}` | 删除单个会话（消息随外键级联删除；204，不存在 404） |
 
-写操作（上传 / 重解析 / 删除 / 建库改库 / 删会话）在设置 `UPLOAD_TOKEN` 后必须带请求头 `X-Upload-Token`，
-前端顶栏「写入口令」保存到浏览器 localStorage 并自动附加。
+所有 `/api/**` 接口都需要登录态（HttpOnly Cookie），未登录返回 401；越权访问一律 404。
 
 ## 备份与恢复（F10）
 
 | 接口 | 说明 |
 |---|---|
-| `GET /api/knowledge-bases/{kbId}/export` | 流式下载整库 zip：`manifest.json` + `files/` 原始文件；不含分块与向量，只读不校验口令 |
-| `POST /api/knowledge-bases/{kbId}/import` | 上传 zip 导入到指定知识库；解析 → 分块 → Embedding 全量重建；需写入口令 |
+| `GET /api/knowledge-bases/{kbId}/export` | 流式下载整库 zip：`manifest.json` + `files/` 原始文件；不含分块与向量，仅本人可读 |
+| `POST /api/knowledge-bases/{kbId}/import` | 上传 zip 导入到指定知识库；解析 → 分块 → Embedding 全量重建 |
 
 **恢复步骤（必须按顺序）**：
 
@@ -236,9 +266,10 @@ $env:JAVA_HOME = "C:\path\to\jdk-17"   # 必须指向含 bin\java.exe 的那层�
 Windows/Hyper-V 会保留一段端口（`netsh interface ipv4 show excludedportrange protocol=tcp` 可查），
 `5432` 常落进保留区。把 `.env` 里的 `POSTGRES_PORT` 改成 `15432` 即可，后端读同一个变量，不用改代码。
 
-**`POST /api/llm/chat` 返回 502「启用大模型必须配置 LLM_API_KEY」**
+**问答返回 400「请先在「API 设置」配置你自己的大模型 API Key」**
 
-`.env` 里 `LLM_API_KEY` 为空。填入真实 Key 后重启后端；没有 Key 时其余功能（上传/解析/检索）不受影响。
+F18 起没有站点级 Key。用当前账号登录后打开「API 设置」，填 `baseUrl / model / apiKey` 并保存；
+换 Key 时直接重填，留空保存表示沿用原 Key。
 
 ## 文档
 

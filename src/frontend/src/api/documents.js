@@ -1,17 +1,19 @@
-import http, { getWriteToken } from './http'
+import http, { csrfToken } from './http'
 
 /**
  * 上传走 XHR：fetch 拿不到上传进度，XHR 的 upload.onprogress 可以。
- * 写操作需要口令，这里手动补请求头（axios 拦截器管不到原生 XHR）。
+ * 账号会话走 HttpOnly Cookie，这里手动打开 withCredentials（axios 拦截器管不到原生 XHR）。
  */
 export function uploadDocument(kbId, file, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest()
     xhr.open('POST', `/api/knowledge-bases/${kbId}/documents`)
     xhr.responseType = 'json'
-
-    const token = getWriteToken()
-    if (token) xhr.setRequestHeader('X-Upload-Token', token)
+    xhr.withCredentials = true
+    const token = csrfToken()
+    if (token) {
+      xhr.setRequestHeader('X-XSRF-TOKEN', token)
+    }
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable && onProgress) {

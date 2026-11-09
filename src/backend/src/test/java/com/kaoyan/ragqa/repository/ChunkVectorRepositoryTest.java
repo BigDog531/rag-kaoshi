@@ -136,7 +136,7 @@ class ChunkVectorRepositoryTest {
 
     private long createKnowledgeBase(String suffix) {
         return knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase("F5-" + suffix + "-" + UUID.randomUUID(), "F5 向量测试临时库"))
+                new KnowledgeBase(1L, "F5-" + suffix + "-" + UUID.randomUUID(), "F5 向量测试临时库"))
                 .getId();
     }
 

@@ -33,6 +33,9 @@ class OpenAiCompatChatModelTest {
 
     private static final String BASE_URL = "http://llm.test";
 
+    private static final LlmConfig CONFIG = new LlmConfig(
+            "deepseek", BASE_URL, "test-key", "deepseek-chat", null, null);
+
     private MockRestServiceServer server;
     private OpenAiCompatChatModel model;
 
@@ -40,7 +43,7 @@ class OpenAiCompatChatModelTest {
     void setUp() {
         RestClient.Builder builder = RestClient.builder();
         server = MockRestServiceServer.bindTo(builder).build();
-        model = new OpenAiCompatChatModel(properties(BASE_URL, "test-key", "deepseek-chat", 3), builder);
+        model = new OpenAiCompatChatModel(properties(BASE_URL, "deepseek-chat", 3), builder);
     }
 
     @Test
@@ -58,7 +61,7 @@ class OpenAiCompatChatModelTest {
                 .andRespond(withSuccess(responseJson("deepseek-chat", "数据链路层负责相邻节点之间的数据传输"),
                         MediaType.APPLICATION_JSON));
 
-        ChatResult result = model.chat(new ChatRequest("只依据资料回答", "数据链路层是什么", null));
+        ChatResult result = model.chat(new ChatRequest("只依据资料回答", "数据链路层是什么", null), CONFIG);
 
         assertThat(result.content()).isEqualTo("数据链路层负责相邻节点之间的数据传输");
         assertThat(result.model()).isEqualTo("deepseek-chat");
@@ -73,14 +76,14 @@ class OpenAiCompatChatModelTest {
                 .andExpect(content().string(not(containsString("\"role\":\"system\""))))
                 .andRespond(withSuccess(responseJson("deepseek-chat", "好的"), MediaType.APPLICATION_JSON));
 
-        model.chat(new ChatRequest("   ", "你好", 0.8));
+        model.chat(new ChatRequest("   ", "你好", 0.8), CONFIG);
 
         server.verify();
     }
 
     @Test
     void rejectsBlankPromptWithoutHttpCall() {
-        assertThatThrownBy(() -> model.chat(ChatRequest.of("   ")))
+        assertThatThrownBy(() -> model.chat(ChatRequest.of("   "), CONFIG))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("提示语不能为空");
 
@@ -90,11 +93,13 @@ class OpenAiCompatChatModelTest {
     @Test
     void reportsMissingApiKeyWithoutHttpCall() {
         OpenAiCompatChatModel noKey = new OpenAiCompatChatModel(
-                properties(BASE_URL, "", "deepseek-chat", 3), RestClient.builder());
+                properties(BASE_URL, "deepseek-chat", 3), RestClient.builder());
+        LlmConfig blankKey = new LlmConfig(
+                "deepseek", BASE_URL, "", "deepseek-chat", null, null);
 
-        assertThatThrownBy(() -> noKey.chat(ChatRequest.of("你好")))
+        assertThatThrownBy(() -> noKey.chat(ChatRequest.of("你好"), blankKey))
                 .isInstanceOf(ChatException.class)
-                .hasMessageContaining("LLM_API_KEY");
+                .hasMessageContaining("API Key");
 
         server.verify();
     }
@@ -109,7 +114,7 @@ class OpenAiCompatChatModelTest {
                         MediaType.APPLICATION_JSON));
 
         model.chat(new ChatRequest("系统提示", "第二问", null,
-                List.of(ChatTurn.user("第一问"), ChatTurn.assistant("第一答"))));
+                List.of(ChatTurn.user("第一问"), ChatTurn.assistant("第一答"))), CONFIG);
 
         server.verify();
     }
@@ -123,7 +128,7 @@ class OpenAiCompatChatModelTest {
                 .andRespond(withSuccess(responseJson("deepseek-chat", "好的"),
                         MediaType.APPLICATION_JSON));
 
-        model.chat(new ChatRequest("系统提示", "你好", null));
+        model.chat(new ChatRequest("系统提示", "你好", null), CONFIG);
 
         server.verify();
     }
@@ -135,7 +140,7 @@ class OpenAiCompatChatModelTest {
         server.expect(requestTo(BASE_URL + "/chat/completions"))
                 .andRespond(withSuccess(responseJson("deepseek-chat", "重试成功"), MediaType.APPLICATION_JSON));
 
-        ChatResult result = model.chat(ChatRequest.of("你好"));
+        ChatResult result = model.chat(ChatRequest.of("你好"), CONFIG);
 
         assertThat(result.content()).isEqualTo("重试成功");
         server.verify();
@@ -146,10 +151,10 @@ class OpenAiCompatChatModelTest {
         server.expect(requestTo(BASE_URL + "/chat/completions"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
-        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好")))
+        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好"), CONFIG))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("HTTP 401")
-                .hasMessageContaining("LLM_API_KEY");
+                .hasMessageContaining("API Key");
         server.verify();
     }
 
@@ -160,7 +165,7 @@ class OpenAiCompatChatModelTest {
                     .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
         }
 
-        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好")))
+        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好"), CONFIG))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("已尝试 3 次");
         server.verify();
@@ -172,7 +177,7 @@ class OpenAiCompatChatModelTest {
                 .andRespond(withSuccess("{\"model\":\"deepseek-chat\",\"choices\":[]}",
                         MediaType.APPLICATION_JSON));
 
-        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好")))
+        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好"), CONFIG))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("返回内容为空");
         server.verify();
@@ -190,7 +195,7 @@ class OpenAiCompatChatModelTest {
                         MediaType.TEXT_EVENT_STREAM));
 
         List<String> deltas = new ArrayList<>();
-        ChatResult result = model.chatStream(ChatRequest.of("数据链路层是什么"), deltas::add);
+        ChatResult result = model.chatStream(ChatRequest.of("数据链路层是什么"), CONFIG, deltas::add);
 
         assertThat(deltas).containsExactly("数据", "链路层");
         assertThat(result.content()).isEqualTo("数据链路层");
@@ -205,7 +210,7 @@ class OpenAiCompatChatModelTest {
                 .andRespond(withSuccess(streamBody("{\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}"),
                         MediaType.TEXT_EVENT_STREAM));
 
-        assertThatThrownBy(() -> model.chatStream(ChatRequest.of("你好"), delta -> { }))
+        assertThatThrownBy(() -> model.chatStream(ChatRequest.of("你好"), CONFIG, delta -> { }))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("返回内容为空");
         server.verify();
@@ -216,7 +221,7 @@ class OpenAiCompatChatModelTest {
         server.expect(requestTo(BASE_URL + "/chat/completions"))
                 .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
 
-        assertThatThrownBy(() -> model.chatStream(ChatRequest.of("你好"), delta -> { }))
+        assertThatThrownBy(() -> model.chatStream(ChatRequest.of("你好"), CONFIG, delta -> { }))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("HTTP 401");
         server.verify();
@@ -231,7 +236,7 @@ class OpenAiCompatChatModelTest {
                         MediaType.TEXT_EVENT_STREAM));
 
         List<String> deltas = new ArrayList<>();
-        ChatResult result = model.chatStream(ChatRequest.of("你好"), deltas::add);
+        ChatResult result = model.chatStream(ChatRequest.of("你好"), CONFIG, deltas::add);
 
         assertThat(deltas).containsExactly("恢复");
         assertThat(result.streamed()).isTrue();
@@ -252,8 +257,8 @@ class OpenAiCompatChatModelTest {
         return body.append("data: [DONE]\n\n").toString();
     }
 
-    private static LlmProperties properties(String baseUrl, String apiKey, String model, int maxAttempts) {
-        return new LlmProperties("deepseek", baseUrl, apiKey, model,
+    private static LlmProperties properties(String baseUrl, String model, int maxAttempts) {
+        return new LlmProperties("deepseek", baseUrl, model,
                 0.3, 1024, 5000, maxAttempts, 10);
     }
 }

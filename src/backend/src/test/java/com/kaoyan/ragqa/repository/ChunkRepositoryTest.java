@@ -35,7 +35,7 @@ class ChunkRepositoryTest {
 
     @Test
     void saveChunkWithoutEmbeddingColumnWorks() {
-        KnowledgeBase kb = kbRepo.findByName("考研408").orElseThrow();
+        KnowledgeBase kb = kbRepo.findByNameAndUserId("四大件", 1L).orElseThrow();
 
         Document doc = docRepo.save(new Document(
                 kb.getId(), "test.pdf", "/tmp/test.pdf", "0".repeat(64), DocumentStatus.PENDING));

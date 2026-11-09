@@ -28,7 +28,7 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode().value()).isEqualTo(413);
         assertThat(response.getBody().code()).isEqualTo("PAYLOAD_TOO_LARGE");
-        assertThat(response.getBody().message()).isEqualTo("文件过大，单文件上限 20MB");
+        assertThat(response.getBody().message()).isEqualTo("文件过大：普通文档上限 20MB，备份包上限 200MB");
         assertThat(response.getBody().path()).isEqualTo("/api/knowledge-bases/1/documents");
         assertThat(response.getBody().timestamp()).isNotNull();
         assertThat(response.getBody().traceId()).isEqualTo("no-trace");

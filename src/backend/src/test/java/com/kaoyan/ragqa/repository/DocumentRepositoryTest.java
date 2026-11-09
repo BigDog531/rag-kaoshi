@@ -31,9 +31,9 @@ class DocumentRepositoryTest {
     @Test
     void findByKnowledgeBaseIdOnlyReturnsDocumentsOfThatBase() {
         KnowledgeBase cs = kbRepo.saveAndFlush(
-                new KnowledgeBase("测试库-查询A-" + UUID.randomUUID(), "临时知识库"));
+                new KnowledgeBase(1L, "测试库-查询A-" + UUID.randomUUID(), "临时知识库"));
         KnowledgeBase finance = kbRepo.saveAndFlush(
-                new KnowledgeBase("测试库-查询B-" + UUID.randomUUID(), "临时知识库"));
+                new KnowledgeBase(1L, "测试库-查询B-" + UUID.randomUUID(), "临时知识库"));
 
         Document csDoc = repo.saveAndFlush(new Document(
                 cs.getId(), "408笔记.txt", cs.getId() + "/note.txt",

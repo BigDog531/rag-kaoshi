@@ -1,28 +1,33 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
-import { RouterLink, RouterView } from 'vue-router'
-import { getWriteToken, setWriteToken } from './api/http'
+import { computed } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from './stores/auth'
 import { useKnowledgeBaseStore } from './stores/knowledgeBase'
 
-const store = useKnowledgeBaseStore()
-const token = ref(getWriteToken())
-const tokenSaved = ref(false)
-let savedTimer = null
+const route = useRoute()
+const router = useRouter()
+const auth = useAuthStore()
+const knowledgeBaseStore = useKnowledgeBaseStore()
 
-watch(token, (value) => {
-  setWriteToken(value)
-  tokenSaved.value = true
-  clearTimeout(savedTimer)
-  savedTimer = setTimeout(() => {
-    tokenSaved.value = false
-  }, 1800)
-})
+const { user, isAdmin } = auth
 
-onMounted(() => store.load())
+// 登录页整页只渲染表单，不显示主导航；首次导航前也不渲染，避免闪一下空账号信息
+const bare = computed(() => !route.name || route.name === 'login')
+
+async function handleLogout() {
+  await auth.logout()
+  // 换了账号就不能继续看到上一个用户的知识库
+  knowledgeBaseStore.reset()
+  await router.push('/login')
+}
 </script>
 
 <template>
-  <div class="app-shell">
+  <div v-if="bare" class="app-shell">
+    <RouterView />
+  </div>
+
+  <div v-else class="app-shell">
     <header class="app-header">
       <div class="brand">
         <span class="brand-mark">408</span>
@@ -38,16 +43,13 @@ onMounted(() => store.load())
         <RouterLink to="/knowledge-bases" class="tab">知识库</RouterLink>
       </nav>
 
-      <label class="token-field">
-        <span class="token-label">写入口令</span>
-        <input
-          v-model="token"
-          type="password"
-          placeholder="未配置可留空"
-          autocomplete="off"
-        />
-        <span class="token-saved" :class="{ visible: tokenSaved }">已保存</span>
-      </label>
+      <div class="account">
+        <span class="account-name">{{ user?.displayName || user?.username }}</span>
+        <span v-if="isAdmin" class="badge badge-indexed">管理员</span>
+        <RouterLink to="/settings" class="tab">API 设置</RouterLink>
+        <RouterLink v-if="isAdmin" to="/admin/users" class="tab">用户管理</RouterLink>
+        <button class="ghost-button" @click="handleLogout">退出</button>
+      </div>
     </header>
 
     <RouterView />

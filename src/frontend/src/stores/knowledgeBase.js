@@ -44,6 +44,20 @@ function select(kbId) {
   persistSelection()
 }
 
+/** 退出登录时清空：换账号后不能沿用上一个用户的知识库和选中项。 */
+function reset() {
+  knowledgeBases.value = []
+  selectedKbId.value = ''
+  loading.value = false
+  loaded.value = false
+  error.value = ''
+  try {
+    localStorage.removeItem(SELECTED_KEY)
+  } catch {
+    // localStorage 不可用时只影响下次默认选中
+  }
+}
+
 function readSelected() {
   try {
     return localStorage.getItem(SELECTED_KEY) ?? ''
@@ -71,5 +85,6 @@ export function useKnowledgeBaseStore() {
     error,
     load,
     select,
+    reset,
   }
 }

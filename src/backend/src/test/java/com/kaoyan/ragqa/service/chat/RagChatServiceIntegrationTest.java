@@ -11,6 +11,8 @@ import com.kaoyan.ragqa.service.llm.ChatModel;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
 import com.kaoyan.ragqa.service.llm.ChatTurn;
+import com.kaoyan.ragqa.service.llm.LlmConfig;
+import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
 import com.kaoyan.ragqa.service.retrieval.VectorSearchService;
 import com.kaoyan.ragqa.web.dto.RagChatRequest;
 import com.kaoyan.ragqa.web.dto.RagChatResponse;
@@ -66,11 +68,18 @@ class RagChatServiceIntegrationTest {
     @MockitoBean
     private ChatModel chatModel;
 
+    @MockitoBean
+    private LlmConfigResolver llmConfigResolver;
+
+    private static final LlmConfig LLM_CONFIG = new LlmConfig(
+            "deepseek", "https://api.deepseek.com", "test-key", "deepseek-chat", null, null);
+
     private long knowledgeBaseId;
     private long otherKnowledgeBaseId;
 
     @BeforeEach
     void setUp() {
+        when(llmConfigResolver.resolve(1L)).thenReturn(LLM_CONFIG);
         knowledgeBaseId = createKnowledgeBase("F7-chat");
         otherKnowledgeBaseId = createKnowledgeBase("F7-other");
     }
@@ -78,10 +87,10 @@ class RagChatServiceIntegrationTest {
     @Test
     void createsSessionAndPersistsUserAndAssistantMessages() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any())).thenReturn(new ChatResult("CSMA/CD 先听后发[1]", "deepseek-chat", false));
+        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("CSMA/CD 先听后发[1]", "deepseek-chat", false));
 
         RagChatResponse response = ragChatService.chat(
-                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
 
         assertThat(response.sessionId()).isPositive();
         assertThat(response.assistantMessageId()).isPositive();
@@ -103,10 +112,10 @@ class RagChatServiceIntegrationTest {
     @Test
     void ungroundedAnswerHasNoCitationsAndForcedDisclaimer() {
         when(vectorSearchService.search(knowledgeBaseId, QUESTION, null)).thenReturn(List.of());
-        when(chatModel.chat(any())).thenReturn(new ChatResult("红烧肉要先焯水", "deepseek-chat", false));
+        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("红烧肉要先焯水", "deepseek-chat", false));
 
         RagChatResponse response = ragChatService.chat(
-                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
 
         assertThat(response.grounded()).isFalse();
         assertThat(response.citations()).isEmpty();
@@ -118,19 +127,19 @@ class RagChatServiceIntegrationTest {
     @Test
     void continuationInjectsRecentHistoryBeforeCurrentQuestion() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any())).thenReturn(new ChatResult("第一轮回答", "deepseek-chat", false));
+        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("第一轮回答", "deepseek-chat", false));
         RagChatResponse first = ragChatService.chat(
-                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
 
         String followUp = "那二进制退避呢";
         stubHits(knowledgeBaseId, followUp);
-        when(chatModel.chat(any())).thenReturn(new ChatResult("第二轮回答", "deepseek-chat", false));
+        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("第二轮回答", "deepseek-chat", false));
         RagChatResponse second = ragChatService.chat(
                 ragChatService.prepare(knowledgeBaseId,
-                        new RagChatRequest(followUp, first.sessionId())));
+                        new RagChatRequest(followUp, first.sessionId()), 1L));
 
         ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
-        verify(chatModel, times(2)).chat(captor.capture());
+        verify(chatModel, times(2)).chat(captor.capture(), any());
         ChatRequest secondRequest = captor.getAllValues().get(1);
         assertThat(secondRequest.history()).extracting(ChatTurn::role)
                 .containsExactly("user", "assistant");
@@ -143,12 +152,12 @@ class RagChatServiceIntegrationTest {
     @Test
     void rejectsSessionFromAnotherKnowledgeBase() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any())).thenReturn(new ChatResult("回答", "deepseek-chat", false));
+        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("回答", "deepseek-chat", false));
         RagChatResponse first = ragChatService.chat(
-                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null)));
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
 
         assertThatThrownBy(() -> ragChatService.prepare(otherKnowledgeBaseId,
-                new RagChatRequest(QUESTION, first.sessionId())))
+                new RagChatRequest(QUESTION, first.sessionId()), 1L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("该会话不属于当前知识库");
     }
@@ -156,13 +165,13 @@ class RagChatServiceIntegrationTest {
     @Test
     void rejectsBlankAndOverlongQuestion() {
         assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
-                new RagChatRequest("   ", null)))
+                new RagChatRequest("   ", null), 1L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("问题不能为空");
 
         String overlong = "问".repeat(2001);
         assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
-                new RagChatRequest(overlong, null)))
+                new RagChatRequest(overlong, null), 1L))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("问题过长，最多 2000 字");
     }
@@ -170,18 +179,18 @@ class RagChatServiceIntegrationTest {
     @Test
     void rejectsUnknownSession() {
         assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
-                new RagChatRequest(QUESTION, 999_999L)))
+                new RagChatRequest(QUESTION, 999_999L), 1L))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("会话不存在");
+                .hasMessageContaining("资源不存在");
     }
 
     @Test
     void modelFailureKeepsUserMessageAndPersistsErrorAssistant() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any())).thenThrow(new ChatException("启用大模型必须配置 LLM_API_KEY"));
+        when(chatModel.chat(any(), any())).thenThrow(new ChatException("启用大模型必须配置 LLM_API_KEY"));
 
         RagChatPreparation preparation = ragChatService.prepare(
-                knowledgeBaseId, new RagChatRequest(QUESTION, null));
+                knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L);
         assertThatThrownBy(() -> ragChatService.chat(preparation))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("LLM_API_KEY");
@@ -202,11 +211,11 @@ class RagChatServiceIntegrationTest {
     @Test
     void streamFailureAlsoPersistsErrorAssistant() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chatStream(any(), any()))
+        when(chatModel.chatStream(any(), any(), any()))
                 .thenThrow(new ChatException("上游流式连接中断"));
 
         RagChatPreparation preparation = ragChatService.prepare(
-                knowledgeBaseId, new RagChatRequest(QUESTION, null));
+                knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L);
         assertThatThrownBy(() -> ragChatService.streamAnswer(preparation, delta -> { }))
                 .isInstanceOf(ChatException.class)
                 .hasMessageContaining("流式连接中断");
@@ -222,7 +231,7 @@ class RagChatServiceIntegrationTest {
                 .thenThrow(new IllegalStateException("向量模型不可用"));
 
         assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
-                new RagChatRequest(uniqueQuestion, null)))
+                new RagChatRequest(uniqueQuestion, null), 1L))
                 .isInstanceOf(IllegalStateException.class);
 
         Long sessions = jdbcTemplate.queryForObject(
@@ -240,7 +249,7 @@ class RagChatServiceIntegrationTest {
 
     private long createKnowledgeBase(String prefix) {
         return knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase(prefix + "-" + UUID.randomUUID(), "F7 问答测试临时库")).getId();
+                new KnowledgeBase(1L, prefix + "-" + UUID.randomUUID(), "F7 问答测试临时库")).getId();
     }
 
     private long countMessages(Long sessionId, MessageRole role) {

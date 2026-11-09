@@ -76,7 +76,7 @@ class DocumentStatusServiceTest {
 
     private long createDocument(DocumentStatus status) {
         KnowledgeBase kb = knowledgeBaseRepository.saveAndFlush(new KnowledgeBase(
-                "F5-status-" + UUID.randomUUID(), "F5 状态守卫测试临时库"));
+                1L, "F5-status-" + UUID.randomUUID(), "F5 状态守卫测试临时库"));
         return documentRepository.saveAndFlush(new Document(
                 kb.getId(), "status.md", "/tmp/status.md",
                 UUID.randomUUID().toString().replace("-", ""), status))

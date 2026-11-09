@@ -53,7 +53,7 @@ class ChatHistoryControllerTest {
     @BeforeEach
     void setUp() {
         knowledgeBaseId = knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase("F8-history-" + UUID.randomUUID(), "会话历史测试库")).getId();
+                new KnowledgeBase(1L, "F8-history-" + UUID.randomUUID(), "会话历史测试库")).getId();
     }
 
     @Test
@@ -78,10 +78,10 @@ class ChatHistoryControllerTest {
     @Test
     void sessionListIsScopedToKnowledgeBase() throws Exception {
         long otherKb = knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase("F8-other-" + UUID.randomUUID(), null)).getId();
+                new KnowledgeBase(1L, "F8-other-" + UUID.randomUUID(), null)).getId();
         createSession("本库会话");
         long otherSession = chatSessionRepository.saveAndFlush(
-                new ChatSession(otherKb, "别的库会话")).getId();
+                new ChatSession(1L, otherKb, "别的库会话")).getId();
 
         mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId))
                 .andExpect(status().isOk())
@@ -94,7 +94,7 @@ class ChatHistoryControllerTest {
     void rejectsUnknownKnowledgeBase() throws Exception {
         mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", 999_999L))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("知识库不存在: 999999"));
+                .andExpect(jsonPath("$.message").value("资源不存在"));
     }
 
     @Test
@@ -145,7 +145,7 @@ class ChatHistoryControllerTest {
     void rejectsUnknownSession() throws Exception {
         mockMvc.perform(get("/api/sessions/{sessionId}/messages", 999_999L))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("会话不存在: 999999"));
+                .andExpect(jsonPath("$.message").value("资源不存在"));
     }
 
     @Test
@@ -187,12 +187,12 @@ class ChatHistoryControllerTest {
     void deleteRejectsUnknownSession() throws Exception {
         mockMvc.perform(delete("/api/sessions/{sessionId}", 999_999L))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("会话不存在: 999999"));
+                .andExpect(jsonPath("$.message").value("资源不存在"));
     }
 
     private long createSession(String title) {
         return chatSessionRepository.saveAndFlush(
-                new ChatSession(knowledgeBaseId, title)).getId();
+                new ChatSession(1L, knowledgeBaseId, title)).getId();
     }
 
     private void assertThatIdNotReturned(long sessionId) throws Exception {

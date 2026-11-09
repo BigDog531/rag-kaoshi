@@ -29,26 +29,25 @@ public class DocumentQueryService {
 
     private final DocumentRepository documentRepository;
     private final ChunkRepository chunkRepository;
-    private final KnowledgeBaseRepository knowledgeBaseRepository;
     private final DocumentFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
+    private final KnowledgeBaseAccessService accessService;
 
     public DocumentQueryService(DocumentRepository documentRepository,
                                 ChunkRepository chunkRepository,
-                                KnowledgeBaseRepository knowledgeBaseRepository,
                                 DocumentFileStore fileStore,
-                                ApplicationEventPublisher eventPublisher) {
+                                ApplicationEventPublisher eventPublisher,
+                                KnowledgeBaseAccessService accessService) {
         this.documentRepository = documentRepository;
         this.chunkRepository = chunkRepository;
-        this.knowledgeBaseRepository = knowledgeBaseRepository;
         this.fileStore = fileStore;
         this.eventPublisher = eventPublisher;
+        this.accessService = accessService;
     }
 
     @Transactional(readOnly = true)
-    public DocumentStatusResponse getStatus(Long documentId) {
-        Document document = documentRepository.findById(documentId)
-                .orElseThrow(() -> documentNotFound(documentId));
+    public DocumentStatusResponse getStatus(Long documentId, Long userId) {
+        Document document = accessService.requireOwnedDocument(documentId, userId);
         long chunkCount = chunkRepository.countByDocumentId(documentId);
         return new DocumentStatusResponse(
                 document.getId(), document.getKnowledgeBaseId(), document.getFileName(),
@@ -56,10 +55,8 @@ public class DocumentQueryService {
     }
 
     @Transactional(readOnly = true)
-    public List<DocumentListItemResponse> list(Long knowledgeBaseId) {
-        if (!knowledgeBaseRepository.existsById(knowledgeBaseId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
-        }
+    public List<DocumentListItemResponse> list(Long knowledgeBaseId, Long userId) {
+        accessService.requireOwnedKbExists(knowledgeBaseId, userId);
         List<Document> documents =
                 documentRepository.findByKnowledgeBaseIdOrderByCreatedAtDesc(knowledgeBaseId);
         if (documents.isEmpty()) {
@@ -82,7 +79,8 @@ public class DocumentQueryService {
 
     /** 202 后由异步线程重新解析；仅 PARSING 状态不允许重复触发，INDEXED 会重建块与向量。 */
     @Transactional
-    public void reparse(Long documentId) {
+    public void reparse(Long documentId, Long userId) {
+        accessService.requireOwnedDocument(documentId, userId);
         Document document = documentRepository.findByIdForUpdate(documentId)
                 .orElseThrow(() -> documentNotFound(documentId));
         if (document.getStatus() == DocumentStatus.PARSING) {
@@ -93,7 +91,8 @@ public class DocumentQueryService {
 
     /** 先删库、再删文件：反序会在数据库删除失败时留下“库有记录、文件没了”的坏数据。 */
     @Transactional
-    public void delete(Long documentId) {
+    public void delete(Long documentId, Long userId) {
+        accessService.requireOwnedDocument(documentId, userId);
         Document document = documentRepository.findByIdForUpdate(documentId)
                 .orElseThrow(() -> documentNotFound(documentId));
         String storagePath = document.getStoragePath();

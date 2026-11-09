@@ -52,14 +52,6 @@ watch(
 
 onMounted(() => store.load())
 
-/** 写操作的口令错误统一改成可操作提示，其余错误原样展示。 */
-function writeError(e, fallback) {
-  const message = errorMessage(e, fallback)
-  return String(message).includes('口令')
-    ? '写入口令缺失或错误：请在页面顶部填写口令后重试'
-    : message
-}
-
 async function submit() {
   const trimmed = name.value.trim()
   if (!trimmed || creating.value) return
@@ -77,7 +69,7 @@ async function submit() {
     await store.load(true)
     store.select(kb.id)
   } catch (e) {
-    formError.value = writeError(e, '新建知识库失败')
+    formError.value = errorMessage(e, '新建知识库失败')
   } finally {
     creating.value = false
   }
@@ -108,7 +100,7 @@ async function saveEdit(kb) {
     notice.value = `已保存：${updated.name}`
     await store.load(true)
   } catch (e) {
-    actionError.value = writeError(e, '保存知识库失败')
+    actionError.value = errorMessage(e, '保存知识库失败')
   } finally {
     saving.value = false
   }
@@ -128,7 +120,7 @@ async function removeKb(kb) {
     notice.value = `已删除知识库「${kb.name}」及其全部资料与会话`
     await store.load(true)
   } catch (e) {
-    actionError.value = writeError(e, '删除知识库失败')
+    actionError.value = errorMessage(e, '删除知识库失败')
   }
 }
 

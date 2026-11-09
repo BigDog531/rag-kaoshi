@@ -39,16 +39,16 @@ public class ChatSessionService {
     }
 
     @Transactional
-    public Long createSession(Long knowledgeBaseId, String question) {
-        ChatSession session = new ChatSession(knowledgeBaseId, title(question));
+    public Long createSession(Long knowledgeBaseId, Long userId, String question) {
+        ChatSession session = new ChatSession(userId, knowledgeBaseId, title(question));
         return chatSessionRepository.saveAndFlush(session).getId();
     }
 
     @Transactional(readOnly = true)
-    public ChatSession requireSession(Long sessionId, Long knowledgeBaseId) {
-        ChatSession session = chatSessionRepository.findById(sessionId)
+    public ChatSession requireSession(Long sessionId, Long knowledgeBaseId, Long userId) {
+        ChatSession session = chatSessionRepository.findByIdAndUserId(sessionId, userId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "会话不存在: " + sessionId));
+                        HttpStatus.NOT_FOUND, "资源不存在"));
         if (session.getKnowledgeBaseId() == null
                 || !session.getKnowledgeBaseId().equals(knowledgeBaseId)) {
             throw new ResponseStatusException(

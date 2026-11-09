@@ -66,9 +66,9 @@ public class KnowledgeBaseImportService {
         this.objectMapper = objectMapper;
     }
 
-    public KnowledgeBaseImportResponse importZip(Long kbId, MultipartFile zipFile) {
-        if (!knowledgeBaseRepository.existsById(kbId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "知识库不存在: " + kbId);
+    public KnowledgeBaseImportResponse importZip(Long kbId, Long userId, MultipartFile zipFile) {
+        if (!knowledgeBaseRepository.existsByIdAndUserId(kbId, userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "资源不存在");
         }
         if (zipFile == null || zipFile.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "备份包为空");
@@ -89,7 +89,7 @@ public class KnowledgeBaseImportService {
                 validateEntries(zip);
                 BackupManifest manifest = readManifest(zip);
                 validateProcessing(manifest);
-                return importDocuments(kbId, zip, manifest);
+                return importDocuments(kbId, userId, zip, manifest);
             }
         }
         catch (ZipException e) {
@@ -221,7 +221,7 @@ public class KnowledgeBaseImportService {
                 + ", dimension=" + embedding.dimension();
     }
 
-    private KnowledgeBaseImportResponse importDocuments(Long kbId, ZipFile zip,
+    private KnowledgeBaseImportResponse importDocuments(Long kbId, Long userId, ZipFile zip,
                                                         BackupManifest manifest) {
         long maxFileBytes = properties.maxFileMb() * 1024L * 1024L;
         int imported = 0;
@@ -245,7 +245,7 @@ public class KnowledgeBaseImportService {
                 }
 
                 DocumentStorageService.StoreResult result = documentStorageService.store(
-                        kbId, new InMemoryMultipartFile(document.fileName(), bytes));
+                        kbId, userId, new InMemoryMultipartFile(document.fileName(), bytes));
                 if (result.duplicate()) {
                     skipped++;
                 }

@@ -5,6 +5,8 @@ import com.kaoyan.ragqa.config.LlmProperties;
 import com.kaoyan.ragqa.service.chat.RagChatPreparation;
 import com.kaoyan.ragqa.service.chat.RagChatService;
 import com.kaoyan.ragqa.service.llm.ChatException;
+import com.kaoyan.ragqa.web.auth.AuthUser;
+import com.kaoyan.ragqa.web.auth.CurrentUser;
 import com.kaoyan.ragqa.web.dto.RagChatRequest;
 import com.kaoyan.ragqa.web.dto.RagChatResponse;
 import jakarta.servlet.http.HttpServletResponse;
@@ -55,15 +57,18 @@ public class RagChatController {
     }
 
     @PostMapping
-    public RagChatResponse chat(@PathVariable Long kbId, @RequestBody RagChatRequest request) {
-        return ragChatService.chat(ragChatService.prepare(kbId, request));
+    public RagChatResponse chat(@CurrentUser AuthUser user,
+                                @PathVariable Long kbId,
+                                @RequestBody RagChatRequest request) {
+        return ragChatService.chat(ragChatService.prepare(kbId, request, user.id()));
     }
 
     @PostMapping(value = "/stream", produces = "text/event-stream;charset=UTF-8")
-    public SseEmitter stream(@PathVariable Long kbId,
+    public SseEmitter stream(@CurrentUser AuthUser user,
+                             @PathVariable Long kbId,
                              @RequestBody RagChatRequest request,
                              HttpServletResponse response) {
-        RagChatPreparation preparation = ragChatService.prepare(kbId, request);
+        RagChatPreparation preparation = ragChatService.prepare(kbId, request, user.id());
         SseEvents.requireUtf8(response);
         SseEmitter emitter = new SseEmitter(llmProperties.timeoutMs() + 5000);
         try {

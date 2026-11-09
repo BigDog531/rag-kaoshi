@@ -43,33 +43,36 @@ public class KnowledgeBaseService {
     private final DocumentRepository documentRepository;
     private final ChatSessionJdbcRepository chatSessionJdbcRepository;
     private final DocumentStorageService documentStorageService;
+    private final KnowledgeBaseAccessService accessService;
 
     public KnowledgeBaseService(KnowledgeBaseRepository knowledgeBaseRepository,
                                 DocumentRepository documentRepository,
                                 ChatSessionJdbcRepository chatSessionJdbcRepository,
-                                DocumentStorageService documentStorageService) {
+                                DocumentStorageService documentStorageService,
+                                KnowledgeBaseAccessService accessService) {
         this.knowledgeBaseRepository = knowledgeBaseRepository;
         this.documentRepository = documentRepository;
         this.chatSessionJdbcRepository = chatSessionJdbcRepository;
         this.documentStorageService = documentStorageService;
+        this.accessService = accessService;
     }
 
-    public List<KnowledgeBaseResponse> listAll() {
-        return knowledgeBaseRepository.findAll(Sort.by(Sort.Direction.ASC, "id")).stream()
+    public List<KnowledgeBaseResponse> listAll(Long userId) {
+        return knowledgeBaseRepository.findAllByUserIdOrderByIdAsc(userId).stream()
                 .map(kb -> new KnowledgeBaseResponse(kb.getId(), kb.getName(), kb.getDescription()))
                 .toList();
     }
 
     @Transactional
-    public KnowledgeBaseResponse create(CreateKnowledgeBaseRequest request) {
+    public KnowledgeBaseResponse create(Long userId, CreateKnowledgeBaseRequest request) {
         String name = normalizeName(request == null ? null : request.name());
         String description = normalizeDescription(request == null ? null : request.description());
-        if (knowledgeBaseRepository.findByName(name).isPresent()) {
+        if (knowledgeBaseRepository.findByNameAndUserId(name, userId).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "知识库名称已存在");
         }
         try {
             KnowledgeBase saved = knowledgeBaseRepository.saveAndFlush(
-                    new KnowledgeBase(name, description));
+                    new KnowledgeBase(userId, name, description));
             return new KnowledgeBaseResponse(
                     saved.getId(), saved.getName(), saved.getDescription());
         }
@@ -80,13 +83,11 @@ public class KnowledgeBaseService {
     }
 
     @Transactional
-    public KnowledgeBaseResponse update(Long kbId, UpdateKnowledgeBaseRequest request) {
-        KnowledgeBase kb = knowledgeBaseRepository.findById(kbId)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "知识库不存在: " + kbId));
+    public KnowledgeBaseResponse update(Long userId, Long kbId, UpdateKnowledgeBaseRequest request) {
+        KnowledgeBase kb = accessService.requireOwnedKb(kbId, userId);
         String name = normalizeName(request == null ? null : request.name());
         String description = normalizeDescription(request == null ? null : request.description());
-        knowledgeBaseRepository.findByName(name)
+        knowledgeBaseRepository.findByNameAndUserId(name, userId)
                 .filter(other -> !other.getId().equals(kbId))
                 .ifPresent(other -> {
                     throw new ResponseStatusException(HttpStatus.CONFLICT, "知识库名称已存在");
@@ -103,10 +104,8 @@ public class KnowledgeBaseService {
     }
 
     @Transactional
-    public void delete(Long kbId) {
-        if (!knowledgeBaseRepository.existsById(kbId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "知识库不存在: " + kbId);
-        }
+    public void delete(Long userId, Long kbId) {
+        accessService.requireOwnedKb(kbId, userId);
         long blocking = documentRepository.countByKnowledgeBaseIdAndStatusIn(
                 kbId, BLOCKING_STATUSES);
         if (blocking > 0) {

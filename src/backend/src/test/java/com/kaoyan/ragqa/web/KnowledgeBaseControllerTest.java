@@ -66,7 +66,7 @@ class KnowledgeBaseControllerTest {
         // 只断言种子库必须在列表里：开发库可能已有 F8 新建的库，不能断言"恰好两个"
         mockMvc.perform(get("/api/knowledge-bases"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[*].name", hasItems("考研408", "考研金融")))
+                .andExpect(jsonPath("$[*].name", hasItems("四大件", "数学", "英语", "政治")))
                 .andExpect(jsonPath("$[0].id").isNumber());
     }
 
@@ -83,7 +83,7 @@ class KnowledgeBaseControllerTest {
                 .andExpect(jsonPath("$.description").value("F8 新建库测试"));
 
         // 写后回读，确认真的落库（而不是只返回了 DTO）
-        KnowledgeBase saved = knowledgeBaseRepository.findByName(name).orElseThrow();
+        KnowledgeBase saved = knowledgeBaseRepository.findByNameAndUserId(name, 1L).orElseThrow();
         assertThat(saved.getDescription()).isEqualTo("F8 新建库测试");
     }
 
@@ -102,7 +102,7 @@ class KnowledgeBaseControllerTest {
 
         mockMvc.perform(post("/api/knowledge-bases")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"考研408\"}"))
+                        .content("{\"name\":\"四大件\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("知识库名称已存在"));
 
@@ -137,7 +137,7 @@ class KnowledgeBaseControllerTest {
 
         mockMvc.perform(put("/api/knowledge-bases/{kbId}", kbId)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"name\":\"考研408\"}"))
+                        .content("{\"name\":\"四大件\"}"))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("知识库名称已存在"));
 
@@ -151,7 +151,7 @@ class KnowledgeBaseControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"name\":\"随便改\"}"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("知识库不存在: 999999"));
+                .andExpect(jsonPath("$.message").value("资源不存在"));
     }
 
     @Test
@@ -161,7 +161,7 @@ class KnowledgeBaseControllerTest {
                 kbId, "删除测试.txt", kbId + "/删除测试.txt", null, DocumentStatus.INDEXED)).getId();
         chunkRepository.saveAndFlush(new Chunk(documentId, kbId, 0, "片段内容"));
         long sessionId = chatSessionRepository.saveAndFlush(
-                new ChatSession(kbId, "待删会话")).getId();
+                new ChatSession(1L, kbId, "待删会话")).getId();
         chatMessageJdbcRepository.insert(sessionId, MessageRole.USER, "问题", "[]");
 
         mockMvc.perform(delete("/api/knowledge-bases/{kbId}", kbId))
@@ -193,12 +193,12 @@ class KnowledgeBaseControllerTest {
     void deleteRejectsUnknownKnowledgeBase() throws Exception {
         mockMvc.perform(delete("/api/knowledge-bases/{kbId}", 999_999L))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("知识库不存在: 999999"));
+                .andExpect(jsonPath("$.message").value("资源不存在"));
     }
 
     private long createKnowledgeBase(String prefix) {
         return knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase(prefix + UUID.randomUUID(), "F8 知识库测试临时库")).getId();
+                new KnowledgeBase(1L, prefix + UUID.randomUUID(), "F8 知识库测试临时库")).getId();
     }
 
     private long countByKb(String table, long kbId) {

@@ -54,19 +54,19 @@ public class KnowledgeBaseExportService {
         this.objectMapper = objectMapper;
     }
 
-    /** 控制器在开始写响应前调用，保证不存在的库返回 404 而不是半截 zip。 */
-    public KnowledgeBase requireKnowledgeBase(Long kbId) {
-        return knowledgeBaseRepository.findById(kbId)
+    /** 控制器在开始写响应前调用，保证不存在或不属于当前用户的库返回 404 而不是半截 zip。 */
+    public KnowledgeBase requireKnowledgeBase(Long kbId, Long userId) {
+        return knowledgeBaseRepository.findByIdAndUserId(kbId, userId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "知识库不存在: " + kbId));
+                        HttpStatus.NOT_FOUND, "资源不存在"));
     }
 
     public String suggestedFileName(KnowledgeBase kb) {
         return "kb-" + kb.getId() + "-" + sanitizeFileName(kb.getName()) + ".zip";
     }
 
-    public void writeZip(Long kbId, OutputStream out) throws IOException {
-        KnowledgeBase kb = requireKnowledgeBase(kbId);
+    public void writeZip(Long kbId, Long userId, OutputStream out) throws IOException {
+        KnowledgeBase kb = requireKnowledgeBase(kbId, userId);
         List<Document> documents = documentRepository.findByKnowledgeBaseIdOrderByCreatedAtDesc(kbId);
         List<BackupManifest.DocumentEntry> entries = new ArrayList<>();
 

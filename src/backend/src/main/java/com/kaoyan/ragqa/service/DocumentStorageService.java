@@ -45,7 +45,7 @@ public class DocumentStorageService {
 
     private static final Logger log = LoggerFactory.getLogger(DocumentStorageService.class);
 
-    /** 服务层单文件上限：超过即友好拒绝（容器层另有一道 21MB 硬兜底）。 */
+    /** 服务层单文件上限：超过即友好拒绝（容器层放宽到 201MB 以容纳整库备份包，这里仍是文档的最终闸门）。 */
     private static final long MAX_FILE_SIZE = 20L * 1024 * 1024;
     private static final int MAX_FILE_NAME_LENGTH = 255;
     private static final Set<String> ALLOWED_EXTENSIONS = Set.of("pdf", "md", "txt");
@@ -70,9 +70,9 @@ public class DocumentStorageService {
     }
 
     @Transactional
-    public StoreResult store(Long kbId, MultipartFile file) {
-        if (!knowledgeBaseRepository.existsById(kbId)) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "知识库不存在: " + kbId);
+    public StoreResult store(Long kbId, Long userId, MultipartFile file) {
+        if (!knowledgeBaseRepository.existsByIdAndUserId(kbId, userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "资源不存在");
         }
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "文件为空，无法上传");

@@ -3,15 +3,14 @@ package com.kaoyan.ragqa.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * 大模型参数：全部来自 application.yml / .env，不在代码里写死地址与模型名。
- * base-url / api-key 有意不在启动期校验——本机可能暂时没有 Key，
- * 启动期校验会让所有 Spring 测试与本地启动被卡住；改为首次调用时给可读提示。
+ * 大模型默认参数：来自 application.yml / .env，不在代码里写死地址与模型名。
+ * F18 起不再包含站点级 api-key：每个用户在自己的「API 设置」里配置 Key，
+ * 这里只保留地址/模型/温度/超时等默认值，用于设置页预填与回退。
  */
 @ConfigurationProperties(prefix = "app.llm")
 public record LlmProperties(
         String provider,
         String baseUrl,
-        String apiKey,
         String model,
         double temperature,
         int maxTokens,

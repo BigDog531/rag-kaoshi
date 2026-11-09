@@ -1,22 +1,26 @@
-import http from './http'
+import http, { csrfHeaders } from './http'
 
 export async function listSessions(kbId, limit = 20) {
-  const response = await fetch(`/api/knowledge-bases/${kbId}/sessions?limit=${limit}`)
+  const response = await fetch(`/api/knowledge-bases/${kbId}/sessions?limit=${limit}`, {
+    credentials: 'include',
+  })
   if (!response.ok) {
-    throw new Error(await readError(response, '加载会话列表失败'))
+    throw await readError(response, '加载会话列表失败')
   }
   return response.json()
 }
 
 export async function listMessages(sessionId) {
-  const response = await fetch(`/api/sessions/${sessionId}/messages`)
+  const response = await fetch(`/api/sessions/${sessionId}/messages`, {
+    credentials: 'include',
+  })
   if (!response.ok) {
-    throw new Error(await readError(response, '加载历史消息失败'))
+    throw await readError(response, '加载历史消息失败')
   }
   return response.json()
 }
 
-/** 删除会话及其全部消息（走 axios，自动带写入口令）。 */
+/** 删除会话及其全部消息（走 axios，自动带登录 Cookie）。 */
 export async function deleteSession(sessionId) {
   await http.delete(`/sessions/${sessionId}`)
 }
@@ -36,14 +40,15 @@ export async function streamChat({
 }) {
   const response = await fetch(`/api/knowledge-bases/${kbId}/chat/stream`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
+    credentials: 'include',
     body: JSON.stringify({ question, sessionId: sessionId ?? null }),
     signal,
   })
 
   // prepare 阶段的校验失败仍返回真实 HTTP 错误码，可直接展示
   if (!response.ok) {
-    throw new Error(await readError(response, '问答失败'))
+    throw await readError(response, '问答失败')
   }
   if (!response.body) {
     throw new Error('当前浏览器不支持流式响应')
@@ -111,12 +116,16 @@ export async function streamChat({
   }
 }
 
+/** 统一成带 HTTP 状态码的 Error，调用方据此区分「未登录」「没配 Key」等情况。 */
 async function readError(response, fallback) {
+  let message = ''
   try {
     const body = await response.json()
-    if (body?.message) return body.message
+    if (body?.message) message = body.message
   } catch {
     // 非 JSON 响应：退回状态码
   }
-  return `${fallback}（HTTP ${response.status}）`
+  const error = new Error(message || `${fallback}（HTTP ${response.status}）`)
+  error.status = response.status
+  return error
 }

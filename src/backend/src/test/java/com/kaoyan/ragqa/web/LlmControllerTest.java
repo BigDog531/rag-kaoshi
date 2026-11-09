@@ -1,23 +1,36 @@
 package com.kaoyan.ragqa.web;
 
 import com.kaoyan.ragqa.config.LlmProperties;
+import com.kaoyan.ragqa.entity.enums.UserRole;
 import com.kaoyan.ragqa.service.llm.ChatException;
 import com.kaoyan.ragqa.service.llm.ChatModel;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
+import com.kaoyan.ragqa.service.llm.LlmConfig;
+import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
+import com.kaoyan.ragqa.web.auth.AuthUser;
+import com.kaoyan.ragqa.web.auth.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.MethodParameter;
 import org.springframework.core.task.SyncTaskExecutor;
 import org.springframework.core.task.TaskExecutor;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.bind.support.WebDataBinderFactory;
+import org.springframework.web.context.request.NativeWebRequest;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.method.support.ModelAndViewContainer;
 
 import java.util.concurrent.RejectedExecutionException;
 import java.util.function.Consumer;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.asyncDispatch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -31,8 +44,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class LlmControllerTest {
 
     private static final LlmProperties PROPERTIES = new LlmProperties(
-            "deepseek", "http://llm.test", "test-key", "deepseek-chat",
+            "deepseek", "http://llm.test", "deepseek-chat",
             0.3, 1024, 5000, 3, 10);
+
+    private static final LlmConfig LLM_CONFIG = new LlmConfig(
+            "deepseek", "http://llm.test", "test-key", "deepseek-chat", null, null);
+
+    private static final AuthUser TEST_USER = new AuthUser(1L, "admin", "管理员", UserRole.ADMIN);
 
     private MockMvc mockMvc;
 
@@ -121,9 +139,31 @@ class LlmControllerTest {
     }
 
     private static MockMvc mockMvcWith(ChatModel chatModel, TaskExecutor executor) {
-        return MockMvcBuilders.standaloneSetup(new LlmController(chatModel, executor, PROPERTIES))
+        LlmConfigResolver resolver = mock(LlmConfigResolver.class);
+        when(resolver.resolve(any())).thenReturn(LLM_CONFIG);
+        return MockMvcBuilders.standaloneSetup(
+                        new LlmController(chatModel, executor, PROPERTIES, resolver))
                 .setControllerAdvice(new GlobalExceptionHandler())
+                .setCustomArgumentResolvers(currentUserResolver())
                 .build();
+    }
+
+    /** standaloneSetup 不经过 AuthInterceptor，这里补一个固定登录用户的解析器。 */
+    private static HandlerMethodArgumentResolver currentUserResolver() {
+        return new HandlerMethodArgumentResolver() {
+            @Override
+            public boolean supportsParameter(MethodParameter parameter) {
+                return parameter.hasParameterAnnotation(CurrentUser.class);
+            }
+
+            @Override
+            public Object resolveArgument(MethodParameter parameter,
+                                          ModelAndViewContainer mavContainer,
+                                          NativeWebRequest webRequest,
+                                          WebDataBinderFactory binderFactory) {
+                return TEST_USER;
+            }
+        };
     }
 
     private static final class FakeChatModel implements ChatModel {
@@ -135,7 +175,7 @@ class LlmControllerTest {
         }
 
         @Override
-        public ChatResult chat(ChatRequest request) {
+        public ChatResult chat(ChatRequest request, LlmConfig config) {
             if (failure != null) {
                 throw failure;
             }
@@ -143,7 +183,7 @@ class LlmControllerTest {
         }
 
         @Override
-        public ChatResult chatStream(ChatRequest request, Consumer<String> onDelta) {
+        public ChatResult chatStream(ChatRequest request, LlmConfig config, Consumer<String> onDelta) {
             if (failure != null) {
                 throw failure;
             }
@@ -155,11 +195,6 @@ class LlmControllerTest {
         @Override
         public boolean supportsStreaming() {
             return true;
-        }
-
-        @Override
-        public String model() {
-            return "deepseek-chat";
         }
     }
 }

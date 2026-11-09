@@ -62,7 +62,7 @@ class DocumentControllerTest {
 
     @Test
     void uploadChineseNamedTxtPersistsRecordAndFile() throws Exception {
-        KnowledgeBase kb = knowledgeBaseRepository.findByName("考研408").orElseThrow();
+        KnowledgeBase kb = knowledgeBaseRepository.findByNameAndUserId("四大件", 1L).orElseThrow();
         String content = "哈希表冲突处理：链地址法。";
         MockMultipartFile file = new MockMultipartFile(
                 "file", "考研笔记.txt", MediaType.TEXT_PLAIN_VALUE,
@@ -117,7 +117,7 @@ class DocumentControllerTest {
 
     @Test
     void rejectsUnsupportedExtension() throws Exception {
-        KnowledgeBase kb = knowledgeBaseRepository.findByName("考研408").orElseThrow();
+        KnowledgeBase kb = knowledgeBaseRepository.findByNameAndUserId("四大件", 1L).orElseThrow();
         long before = documentRepository.count();
         MockMultipartFile file = new MockMultipartFile(
                 "file", "evil.exe", MediaType.APPLICATION_OCTET_STREAM_VALUE, new byte[]{1, 2, 3});
@@ -137,12 +137,12 @@ class DocumentControllerTest {
 
         mockMvc.perform(multipart("/api/knowledge-bases/{kbId}/documents", 999_999L).file(file))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.message").value("知识库不存在: 999999"));
+                .andExpect(jsonPath("$.message").value("资源不存在"));
     }
 
     @Test
     void rejectsEmptyFile() throws Exception {
-        KnowledgeBase kb = knowledgeBaseRepository.findByName("考研408").orElseThrow();
+        KnowledgeBase kb = knowledgeBaseRepository.findByNameAndUserId("四大件", 1L).orElseThrow();
         MockMultipartFile file = new MockMultipartFile(
                 "file", "empty.txt", MediaType.TEXT_PLAIN_VALUE, new byte[0]);
 
@@ -153,7 +153,7 @@ class DocumentControllerTest {
 
     @Test
     void rejectsFileOverTwentyMegabytes() throws Exception {
-        KnowledgeBase kb = knowledgeBaseRepository.findByName("考研408").orElseThrow();
+        KnowledgeBase kb = knowledgeBaseRepository.findByNameAndUserId("四大件", 1L).orElseThrow();
         byte[] tooBig = new byte[20 * 1024 * 1024 + 1];
         MockMultipartFile file = new MockMultipartFile(
                 "file", "big.txt", MediaType.TEXT_PLAIN_VALUE, tooBig);
@@ -241,7 +241,7 @@ class DocumentControllerTest {
     /** 每个用例一个临时库：断言只针对自己造的数据，不受真实库已有文档影响（事务回滚）。 */
     private KnowledgeBase createTempKnowledgeBase(String suffix) {
         return knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase("测试库-" + suffix + "-" + UUID.randomUUID(), "集成测试临时知识库"));
+                new KnowledgeBase(1L, "测试库-" + suffix + "-" + UUID.randomUUID(), "集成测试临时知识库"));
     }
 
     private static void deleteRecursively(Path root) throws IOException {

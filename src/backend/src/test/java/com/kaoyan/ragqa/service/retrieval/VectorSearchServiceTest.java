@@ -57,7 +57,7 @@ class VectorSearchServiceTest {
     @BeforeEach
     void setUp() {
         knowledgeBaseId = knowledgeBaseRepository.saveAndFlush(
-                new KnowledgeBase("F5-search-" + UUID.randomUUID(), "F5 检索测试临时库")).getId();
+                new KnowledgeBase(1L, "F5-search-" + UUID.randomUUID(), "F5 检索测试临时库")).getId();
         long documentId = documentRepository.saveAndFlush(new Document(
                 knowledgeBaseId, "search.md", "/tmp/search.md",
                 UUID.randomUUID().toString().replace("-", ""), DocumentStatus.INDEXED)).getId();

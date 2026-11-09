@@ -34,6 +34,8 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     /** 只有问答接口消耗 LLM 额度，单独给更小的配额。 */
     private static final Pattern AI_PATH = Pattern.compile("^/api/knowledge-bases/\\d+/chat(?:/stream)?$");
+    /** 登录接口单独更小的配额，防暴力猜密码。 */
+    private static final Pattern AUTH_PATH = Pattern.compile("^/api/auth/login$");
     private static final long IDLE_EVICT_MILLIS = Duration.ofMinutes(30).toMillis();
     /** @Scheduled 的参数必须是编译期常量，不能用 Duration.ofMinutes(10).toMillis()。 */
     private static final long EVICT_INTERVAL_MILLIS = 600_000L;
@@ -59,7 +61,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
         IpLimit limit = limits.computeIfAbsent(clientIp(request), ignored -> new IpLimit(properties));
         limit.touch();
 
-        Bucket bucket = AI_PATH.matcher(path).matches() ? limit.aiBucket : limit.normalBucket;
+        Bucket bucket = AUTH_PATH.matcher(path).matches() ? limit.authBucket
+                : AI_PATH.matcher(path).matches() ? limit.aiBucket
+                : limit.normalBucket;
         if (bucket.tryConsume(1)) {
             filterChain.doFilter(request, response);
             return;
@@ -113,11 +117,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private static final class IpLimit {
         private final Bucket normalBucket;
         private final Bucket aiBucket;
+        private final Bucket authBucket;
         private volatile long lastSeenMillis;
 
         private IpLimit(RateLimitProperties properties) {
             this.normalBucket = newBucket(properties.defaultPerMinute());
             this.aiBucket = newBucket(properties.aiPerMinute());
+            this.authBucket = newBucket(properties.authPerMinute());
             this.lastSeenMillis = System.currentTimeMillis();
         }
 

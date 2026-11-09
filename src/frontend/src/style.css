@@ -162,36 +162,20 @@ a {
   border-color: var(--accent-border);
 }
 
-.token-field {
+.account {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: 13px;
 }
 
-.token-label {
-  color: var(--text);
-  white-space: nowrap;
-}
-
-.token-field input {
-  width: 140px;
-  font: inherit;
-  padding: 6px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--bg);
+.account-name {
+  font-weight: 600;
   color: var(--text-h);
-}
-
-.token-saved {
-  color: var(--ok);
-  opacity: 0;
-  transition: opacity 0.2s;
-}
-
-.token-saved.visible {
-  opacity: 1;
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ===== 通用页面布局 ===== */
@@ -789,8 +773,99 @@ textarea {
     height: auto;
     min-height: 60svh;
   }
+}
 
-  .token-field input {
-    width: 110px;
-  }
+/* ===== 登录页 ===== */
+.login-page {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+}
+
+.login-card {
+  max-width: 380px;
+}
+
+.login-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+/* ===== 设置页 / 用户管理页 ===== */
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.status-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.settings-hint {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 12px 20px 0;
+}
+
+.link-button {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  white-space: nowrap;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.user-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.user-table th,
+.user-table td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.user-table th {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.user-name {
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.user-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
 }

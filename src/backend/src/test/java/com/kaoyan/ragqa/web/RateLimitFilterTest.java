@@ -73,7 +73,7 @@ class RateLimitFilterTest {
 
     private static RateLimitFilter filter(boolean enabled, int normalPerMinute, int aiPerMinute) {
         return new RateLimitFilter(
-                new RateLimitProperties(enabled, normalPerMinute, aiPerMinute, 1000), JSON);
+                new RateLimitProperties(enabled, normalPerMinute, aiPerMinute, 1000, 1000), JSON);
     }
 
     private static MockHttpServletResponse call(
