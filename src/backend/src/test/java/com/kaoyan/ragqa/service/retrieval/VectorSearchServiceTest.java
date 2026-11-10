@@ -109,10 +109,35 @@ class VectorSearchServiceTest {
     void appliesSimilarityThreshold() {
         VectorSearchService strict = new VectorSearchService(
                 knowledgeBaseRepository, embeddingService, chunkVectorRepository,
-                new RetrievalProperties(3, 0.999));
+                new RetrievalProperties(3, 0.999, false, 0, 0, 3));
 
         assertThat(strict.search(knowledgeBaseId, "载波监听多路访问是怎么冲突检测的", 3))
                 .isEmpty();
+    }
+
+    /** 默认配置开着相邻扩展：命中第 0 块后，第 1 块即使低于阈值也会作为上下文一起返回。 */
+    @Test
+    void expandsToNeighborChunksEvenBelowThreshold() {
+        List<SearchResultResponse> results =
+                vectorSearchService.search(knowledgeBaseId, "载波监听多路访问是怎么冲突检测的", 3);
+
+        assertThat(results).hasSizeGreaterThanOrEqualTo(2);
+        assertThat(results).extracting(SearchResultResponse::text)
+                .anyMatch(text -> text.contains("CSMA/CD"))
+                .anyMatch(text -> text.contains("利率市场化"));
+        // 按块序号排序：CSMA/CD 是第 0 块，必然排在前面
+        assertThat(results.get(0).text()).contains("CSMA/CD");
+    }
+
+    /** 关掉扩展后回到旧语义：只返回命中且过阈值的块。 */
+    @Test
+    void returnsOnlyHitsWhenExpansionDisabled() {
+        VectorSearchService noExpansion = new VectorSearchService(
+                knowledgeBaseRepository, embeddingService, chunkVectorRepository,
+                new RetrievalProperties(3, 0.4, false, 1, 3, 14));
+
+        assertThat(noExpansion.search(knowledgeBaseId, "载波监听多路访问是怎么冲突检测的", 3))
+                .hasSize(1);
     }
 
     @Test

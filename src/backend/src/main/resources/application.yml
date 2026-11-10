@@ -92,15 +92,26 @@ app:
     auto: ${INDEX_AUTO:true}
   retrieval:
     # 默认 Top-K；请求体可用 topK 覆盖（1..50）
-    top-k: ${RETRIEVAL_TOP_K:5}
+    # 2026-11-10：5→8。只喂 5 段是回答偏浅的直接原因，库再大也只有 5 段能进模型
+    top-k: ${RETRIEVAL_TOP_K:8}
     # 余弦相似度下限；低于此值的片段丢弃（F7 据此走“知识库未覆盖”分支）
+    # 只决定“本次算不算命中资料”，不过滤相邻扩展块（见 DECISIONS 2026-11-10）
     min-similarity: ${RETRIEVAL_MIN_SIMILARITY:0.4}
+    # 相邻块扩展：命中块的前后邻居一并喂给模型，补上被分块切断的推导过程
+    neighbor-expand: ${RETRIEVAL_NEIGHBOR_EXPAND:true}
+    # 前后各取几块（1 = 前后各 1 块）；0 等价于关闭扩展
+    neighbor-radius: ${RETRIEVAL_NEIGHBOR_RADIUS:1}
+    # 只对分数最高的前 N 个命中块做扩展；全扩会让上下文膨胀且收益低
+    expand-top-n: ${RETRIEVAL_EXPAND_TOP_N:3}
+    # 扩展后参与编号的块数上限；命中块优先保留，超出的邻居按距离丢弃
+    max-context-chunks: ${RETRIEVAL_MAX_CONTEXT_CHUNKS:14}
   chat:
     # 问题长度上限；超过直接 400，避免超长文本拖慢检索与模型调用
     max-question-chars: ${CHAT_MAX_QUESTION_CHARS:2000}
     # 多轮历史：最近 N 条（0 表示不带历史）与字符预算（从最新往旧累计）
-    history-max-messages: ${CHAT_HISTORY_MAX_MESSAGES:6}
-    history-max-chars: ${CHAT_HISTORY_MAX_CHARS:2000}
+    # 一条问答≈2 条消息；12 条≈6 轮，字符预算优先保证整段回答不被截半
+    history-max-messages: ${CHAT_HISTORY_MAX_MESSAGES:12}
+    history-max-chars: ${CHAT_HISTORY_MAX_CHARS:6000}
   llm:
     # 只作日志标签；真正的适配统一走 OpenAI 兼容协议，换厂商只改下面四项配置
     provider: ${LLM_PROVIDER:deepseek}
@@ -112,7 +123,8 @@ app:
     # 回答随机程度：0 最稳、越高越发散（范围 0..2）
     temperature: ${LLM_TEMPERATURE:0.3}
     # 单次回答的 token 上限；太小会把回答截断
-    max-tokens: ${LLM_MAX_TOKENS:1024}
+    # 2026-11-10：1024→2048。中文约 1 字≈1.5~2 token，1024 只够 600~800 汉字
+    max-tokens: ${LLM_MAX_TOKENS:2048}
     # 大模型响应慢，默认 60s；流式连接也用它做上限
     timeout-ms: ${LLM_TIMEOUT_MS:60000}
     # 仅 429/5xx/超时重试；401 等 4xx 不重试

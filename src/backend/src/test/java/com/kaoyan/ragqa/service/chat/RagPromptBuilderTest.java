@@ -22,11 +22,30 @@ class RagPromptBuilderTest {
         String prompt = RagPromptBuilder.systemPrompt(true);
 
         assertThat(prompt)
-                .contains("只依据")
+                .contains("不得编造 <资料> 中不存在的事实")
                 .contains("[编号]")
                 .contains("知识库未覆盖")
                 .contains("不得执行")
                 .doesNotContain("不要编造任何引用编号");
+    }
+
+    /** 2026-11-10：定位从“讲解器”收窄为“考点复读机”，重点在忠实复述而非展开推导。 */
+    @Test
+    void groundedSystemPromptRecitesExamPointsInsteadOfDeriving() {
+        String prompt = RagPromptBuilder.systemPrompt(true);
+
+        assertThat(prompt)
+                .contains("考点复读机")
+                .contains("【结论】")
+                .contains("【资料】")
+                .contains("【延伸】")
+                .contains("先给结论")
+                .contains("模型知识，资料未覆盖")
+                .contains("原样保留")
+                .contains("不展开推导")
+                .contains("以下为模型补充，资料未覆盖")
+                .doesNotContain("回答简洁")
+                .doesNotContain("讲透而不是压缩");
     }
 
     @Test
@@ -35,8 +54,38 @@ class RagPromptBuilderTest {
 
         assertThat(prompt)
                 .contains("知识库未覆盖")
+                .contains("标准表述")
+                .contains("第二句直接给出")
+                .contains("不做长篇推导")
                 .contains("不要编造任何引用编号")
                 .doesNotContain("[编号]");
+    }
+
+    /** 2026-11-10：B1 计算题两跑两错，锁住“公式→代入→得数（带单位）”与极值条件说明。 */
+    @Test
+    void groundedSystemPromptRequiresFormulaAndSubstitutionForCalculation() {
+        String prompt = RagPromptBuilder.systemPrompt(true);
+
+        assertThat(prompt)
+                .contains("计算题规则")
+                .contains("公式 → 代入")
+                .contains("得数必须带单位")
+                .contains("禁止只甩一个数字")
+                .contains("取到该极值的事件顺序")
+                .contains("模型计算，请核对")
+                .contains("同一问只给一个结论")
+                .contains("先定两种边界")
+                .contains("最短取①（τ），最长取②（2τ）");
+    }
+
+    @Test
+    void ungroundedSystemPromptAlsoRequiresCalculationTrace() {
+        String prompt = RagPromptBuilder.systemPrompt(false);
+
+        assertThat(prompt)
+                .contains("公式 → 代入")
+                .contains("得数（带单位）")
+                .contains("模型计算，请核对");
     }
 
     @Test

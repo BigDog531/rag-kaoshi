@@ -55,8 +55,25 @@ public class VectorSearchService {
                     + " 与配置 " + embeddingService.dimension() + " 不一致");
         }
 
-        return chunkVectorRepository.search(knowledgeBaseId, queryVector, limit).stream()
-                .filter(match -> match.score() >= properties.minSimilarity())
+        List<ChunkVectorRepository.VectorMatch> hits =
+                chunkVectorRepository.search(knowledgeBaseId, queryVector, limit).stream()
+                        .filter(match -> match.score() >= properties.minSimilarity())
+                        .toList();
+        if (hits.isEmpty() || !properties.expansionEnabled()) {
+            return toResults(hits);
+        }
+
+        // 命中块的前后邻居一起进上下文：分块会把连续推导切断，只喂命中块看不到前因后果
+        List<ChunkVectorRepository.NeighborRange> ranges = ChunkExpansion.ranges(
+                hits, properties.expandTopN(), properties.neighborRadius());
+        List<ChunkVectorRepository.VectorMatch> neighbors =
+                chunkVectorRepository.findAdjacent(knowledgeBaseId, queryVector, ranges);
+        return toResults(ChunkExpansion.merge(hits, neighbors, properties.maxContextChunks()));
+    }
+
+    private static List<SearchResultResponse> toResults(
+            List<ChunkVectorRepository.VectorMatch> matches) {
+        return matches.stream()
                 .map(match -> new SearchResultResponse(
                         match.chunkId(), match.documentId(), match.fileName(),
                         match.text(), round(match.score())))
