@@ -112,6 +112,13 @@ app:
     # 一条问答≈2 条消息；12 条≈6 轮，字符预算优先保证整段回答不被截半
     history-max-messages: ${CHAT_HISTORY_MAX_MESSAGES:12}
     history-max-chars: ${CHAT_HISTORY_MAX_CHARS:6000}
+  cache:
+    # 两级问答缓存：精确哈希 + 问题向量相似；只对「无历史的首轮提问」生效
+    enabled: ${CACHE_ENABLED:true}
+    # 语义命中阈值：0.95 起步，交付前用 10 组同义问法校准（见 docs/proof/f11-cache-calibration.md）
+    similarity-threshold: ${CACHE_SIMILARITY_THRESHOLD:0.95}
+    # 超过这个天数没被命中的缓存行由每日任务清理
+    retention-days: ${CACHE_RETENTION_DAYS:30}
   llm:
     # 只作日志标签；真正的适配统一走 OpenAI 兼容协议，换厂商只改下面四项配置
     provider: ${LLM_PROVIDER:deepseek}
@@ -130,6 +137,14 @@ app:
     # 仅 429/5xx/超时重试；401 等 4xx 不重试
     max-attempts: ${LLM_MAX_ATTEMPTS:3}
     backoff-ms: ${LLM_BACKOFF_MS:1000}
+    # 保存模型档案前真实调一次最小请求探活；401/超时等直接拒绝保存
+    connectivity-check-enabled: ${LLM_CONNECTIVITY_CHECK:true}
+    # 探活超时：比正式调用短，避免保存按钮卡住
+    connectivity-timeout-ms: ${LLM_CONNECTIVITY_TIMEOUT_MS:8000}
+    security:
+      # SSRF 防护：默认拒绝指向私网/回环/链路本地/保留地址的 baseUrl。
+      # 本机跑 Ollama 等真实场景可显式设 LLM_ALLOW_PRIVATE_HOSTS=true，风险自担
+      allow-private-hosts: ${LLM_ALLOW_PRIVATE_HOSTS:false}
   rate-limit:
     # 按客户端 IP 的令牌桶限流；被自己调试挡住时调大速率，或临时设 RATE_LIMIT_ENABLED=false
     enabled: ${RATE_LIMIT_ENABLED:true}

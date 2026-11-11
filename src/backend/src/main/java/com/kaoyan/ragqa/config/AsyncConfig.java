@@ -20,6 +20,7 @@ public class AsyncConfig {
 
     public static final String DOCUMENT_PARSE_EXECUTOR = "documentParseExecutor";
     public static final String LLM_STREAM_EXECUTOR = "llmStreamExecutor";
+    public static final String EVAL_EXECUTOR = "evalExecutor";
 
     @Bean(name = DOCUMENT_PARSE_EXECUTOR)
     public ThreadPoolTaskExecutor documentParseExecutor(ParseProperties properties) {
@@ -46,6 +47,23 @@ public class AsyncConfig {
         executor.setMaxPoolSize(4);
         executor.setQueueCapacity(20);
         executor.setThreadNamePrefix("llm-stream-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setTaskDecorator(mdcPropagating());
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * 评测线程池：一次 run 是长任务（10 题 × N 模型），
+     * 单并发 + 小队列足够个人使用，队列满直接拒绝，避免误点多次把额度烧穿。
+     */
+    @Bean(name = EVAL_EXECUTOR)
+    public ThreadPoolTaskExecutor evalExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(5);
+        executor.setThreadNamePrefix("eval-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setTaskDecorator(mdcPropagating());
         executor.initialize();

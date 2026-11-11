@@ -7,6 +7,7 @@ import com.kaoyan.ragqa.service.chat.RagChatService;
 import com.kaoyan.ragqa.service.llm.ChatException;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.LlmConfig;
+import com.kaoyan.ragqa.service.llm.ResolvedLlmConfig;
 import com.kaoyan.ragqa.web.auth.AuthUser;
 import com.kaoyan.ragqa.web.auth.CurrentUser;
 import com.kaoyan.ragqa.web.dto.CitationResponse;
@@ -54,6 +55,9 @@ class RagChatControllerTest {
 
     private static final LlmConfig LLM_CONFIG = new LlmConfig(
             "deepseek", "http://llm.test", "test-key", "deepseek-chat", null, null);
+
+    private static final ResolvedLlmConfig RESOLVED_CONFIG =
+            new ResolvedLlmConfig(1L, "测试档案", LLM_CONFIG, null, null);
 
     private static final AuthUser TEST_USER = new AuthUser(1L, "admin", "管理员", UserRole.ADMIN);
 
@@ -212,7 +216,9 @@ class RagChatControllerTest {
 
     private static RagChatPreparation preparation(boolean grounded, List<CitationResponse> citations) {
         return new RagChatPreparation(
-                12L, new ChatRequest("系统提示", "问题：CSMA/CD", null), grounded, citations, LLM_CONFIG);
+                7L, 12L, 12L, "CSMA/CD", null, 0L, false,
+                new ChatRequest("系统提示", "问题：CSMA/CD", null),
+                grounded, citations, RESOLVED_CONFIG, null);
     }
 
     /** standaloneSetup 不经过 AuthInterceptor，这里补一个固定登录用户的解析器。 */

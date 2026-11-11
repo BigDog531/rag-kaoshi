@@ -24,11 +24,14 @@ public class DocumentStatusService {
 
     private final DocumentRepository documentRepository;
     private final ChunkRepository chunkRepository;
+    private final KnowledgeBaseIndexVersionService indexVersionService;
 
     public DocumentStatusService(DocumentRepository documentRepository,
-                                 ChunkRepository chunkRepository) {
+                                 ChunkRepository chunkRepository,
+                                 KnowledgeBaseIndexVersionService indexVersionService) {
         this.documentRepository = documentRepository;
         this.chunkRepository = chunkRepository;
+        this.indexVersionService = indexVersionService;
     }
 
     /** 行锁 + 状态守卫：同一文档只允许一个线程进入解析；返回 false 表示应直接退出。 */
@@ -42,6 +45,8 @@ public class DocumentStatusService {
         document.setStatus(DocumentStatus.PARSING);
         document.setErrorMessage(null);
         documentRepository.saveAndFlush(document);
+        // 文档从此刻起随时会以新内容进入检索集合，先让旧问答缓存失效
+        indexVersionService.bump(document.getKnowledgeBaseId());
         return true;
     }
 
@@ -59,6 +64,7 @@ public class DocumentStatusService {
             document.setStatus(DocumentStatus.FAILED);
             document.setErrorMessage(truncate(reason));
             documentRepository.saveAndFlush(document);
+            indexVersionService.bump(document.getKnowledgeBaseId());
         });
     }
 
@@ -93,6 +99,8 @@ public class DocumentStatusService {
             document.setStatus(DocumentStatus.INDEXED);
             document.setErrorMessage(null);
             documentRepository.saveAndFlush(document);
+            // 新内容从这一刻起真正可被检索，必须让旧缓存失效
+            indexVersionService.bump(document.getKnowledgeBaseId());
         });
     }
 

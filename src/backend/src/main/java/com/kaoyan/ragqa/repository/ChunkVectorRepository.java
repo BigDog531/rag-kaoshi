@@ -125,7 +125,7 @@ public class ChunkVectorRepository {
     }
 
     /** float[] → pgvector 文本字面量 [v0,v1,...]；非有限值直接拒绝，不静默写坏数据。 */
-    private static String toVectorLiteral(float[] vector) {
+    static String toVectorLiteral(float[] vector) {
         if (vector == null || vector.length == 0) {
             throw new IllegalArgumentException("向量不能为空");
         }

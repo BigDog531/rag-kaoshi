@@ -98,6 +98,8 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `LLM_TIMEOUT_MS` | 单次调用/流式连接超时 | `60000` |
 | `LLM_MAX_ATTEMPTS` | 仅 429/5xx/超时/IO 的最大尝试次数（4xx 不重试） | `3` |
 | `LLM_BACKOFF_MS` | 重试退避基数（第 n 次等待 `n * backoff`） | `1000` |
+| `LLM_CONNECTIVITY_CHECK` | 保存模型档案前是否真实调一次模型探活（失败拒绝保存） | `true` |
+| `LLM_CONNECTIVITY_TIMEOUT_MS` | 探活请求超时（毫秒），比正式调用短 | `8000` |
 | `EMBEDDING_PROVIDER` | Embedding 路线：`local`（默认）/ `api`（兜底） | `local` |
 | `EMBEDDING_LOCAL_MODEL` | 本地 ONNX 模型路径 | `../../data/models/bge-small-zh-v1.5/model.onnx` |
 | `EMBEDDING_LOCAL_TOKENIZER` | 本地 tokenizer 路径 | `../../data/models/bge-small-zh-v1.5/tokenizer.json` |
@@ -114,6 +116,9 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `CHAT_MAX_QUESTION_CHARS` | 单次提问最大字数 | `2000` |
 | `CHAT_HISTORY_MAX_MESSAGES` | 多轮时注入的历史消息条数上限（0 = 不带历史） | `6` |
 | `CHAT_HISTORY_MAX_CHARS` | 多轮历史的总字数预算，超出从最旧开始丢弃 | `2000` |
+| `CACHE_ENABLED` | 是否开启两级问答缓存（精确哈希 + 向量相似） | `true` |
+| `CACHE_SIMILARITY_THRESHOLD` | 语义缓存命中阈值（0.95 经 10 组同义问法校准） | `0.95` |
+| `CACHE_RETENTION_DAYS` | 缓存行多少天未被命中后清理 | `30` |
 | `RATE_LIMIT_ENABLED` | 是否开启按 IP 的接口限流 | `true` |
 | `RATE_LIMIT_DEFAULT_PER_MINUTE` | 普通接口每 IP 每分钟令牌数 | `120` |
 | `RATE_LIMIT_AI_PER_MINUTE` | 问答接口每 IP 每分钟令牌数（单独配额） | `20` |
@@ -138,7 +143,8 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 - [x] F10 备份 / 导出 / 导入（四学科种子 + 整库 zip 流式导出 + 导入重建 + SHA-256 判重 + zip slip/大小防护；容量上限 200MB，恢复需先建目标库；证据见 `docs/proof/f10-backup.md`）
 - [x] F18 多用户独立空间（账号登录 + 行级 `user_id` 隔离 + 每用户自己的 LLM Key 加密存储 + 管理员后台开户；规格见 `.trae/documents/multi-user-isolation/spec.md`）
 - [x] F14 格式扩展（DOCX / PPTX 解析：标题/正文/表格/PPT 备注入分块，PPTX 一页一节；图片跳过并在正文标注；216 项测试全绿，证据见 `docs/proof/f14-format-extension.md`）
-- [ ] F11–F12 见 `docs/实施计划.md`
+- [x] F11 成本与质量（token 记账 + 两级语义缓存 + 多模型档案/SSRF 防护 + 评测集同题对照/CSV 导出；扩展：保存档案真实探活 + 题库 CSV 导入 + LLM 自动评分；328 项测试全绿，证据见 `docs/proof/f11-cost-quality.md` 与 `docs/proof/f11-ext.md`）
+- [ ] F12 见 `docs/实施计划.md`
 
 ## 账号与多用户（F18）
 

@@ -426,6 +426,14 @@ textarea {
   border-color: var(--danger-border);
 }
 
+.badge-cached {
+  color: #067647;
+  background: #ecfdf3;
+  border-color: #abefc6;
+  margin-left: 6px;
+  font-weight: 500;
+}
+
 /* ===== 知识库页 ===== */
 .kb-list {
   list-style: none;
@@ -868,4 +876,122 @@ textarea {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* ===== 评测页 ===== */
+.eval-card {
+  max-width: 1080px;
+}
+
+.eval-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 320px) 1fr;
+  gap: 24px;
+}
+
+.eval-column {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.eval-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eval-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  cursor: pointer;
+  background: var(--bg);
+}
+
+.eval-list-item.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+}
+
+.eval-profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eval-profile {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.eval-history {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.eval-result-group {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.eval-result-group h4 {
+  margin: 0;
+  font-size: 15px;
+  color: var(--text-h);
+}
+
+.eval-result {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg);
+}
+
+.eval-answer {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--code-bg);
+  font-size: 13px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 320px;
+  overflow: auto;
+}
+
+.eval-score {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.eval-score input[type='text'] {
+  flex: 1;
+  min-width: 160px;
+}
+
+@media (max-width: 900px) {
+  .eval-layout {
+    grid-template-columns: 1fr;
+  }
 }

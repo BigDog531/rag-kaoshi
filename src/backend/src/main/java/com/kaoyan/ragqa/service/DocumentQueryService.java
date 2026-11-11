@@ -32,17 +32,20 @@ public class DocumentQueryService {
     private final DocumentFileStore fileStore;
     private final ApplicationEventPublisher eventPublisher;
     private final KnowledgeBaseAccessService accessService;
+    private final KnowledgeBaseIndexVersionService indexVersionService;
 
     public DocumentQueryService(DocumentRepository documentRepository,
                                 ChunkRepository chunkRepository,
                                 DocumentFileStore fileStore,
                                 ApplicationEventPublisher eventPublisher,
-                                KnowledgeBaseAccessService accessService) {
+                                KnowledgeBaseAccessService accessService,
+                                KnowledgeBaseIndexVersionService indexVersionService) {
         this.documentRepository = documentRepository;
         this.chunkRepository = chunkRepository;
         this.fileStore = fileStore;
         this.eventPublisher = eventPublisher;
         this.accessService = accessService;
+        this.indexVersionService = indexVersionService;
     }
 
     @Transactional(readOnly = true)
@@ -96,7 +99,10 @@ public class DocumentQueryService {
         Document document = documentRepository.findByIdForUpdate(documentId)
                 .orElseThrow(() -> documentNotFound(documentId));
         String storagePath = document.getStoragePath();
+        Long knowledgeBaseId = document.getKnowledgeBaseId();
         documentRepository.delete(document);
+        // 文档离开可检索集合：旧答案必须失效，否则用户会看到已删除资料的回答
+        indexVersionService.bump(knowledgeBaseId);
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {

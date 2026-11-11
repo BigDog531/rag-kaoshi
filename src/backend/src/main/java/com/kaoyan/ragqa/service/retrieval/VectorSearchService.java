@@ -36,20 +36,30 @@ public class VectorSearchService {
     }
 
     public List<SearchResultResponse> search(Long knowledgeBaseId, String query, Integer topK) {
+        String trimmed = validateQuery(query);
+        float[] queryVector = embeddingService.embed(trimmed);
+        return search(knowledgeBaseId, trimmed, topK, queryVector);
+    }
+
+    /**
+     * 复用已经算好的问题向量：缓存查未命中后直接拿同一份向量检索，避免同一问题 embed 两次。
+     * query 只用于参数校验与空白判断，实际检索以 queryVector 为准。
+     */
+    public List<SearchResultResponse> search(Long knowledgeBaseId, String query, Integer topK,
+                                             float[] queryVector) {
         if (knowledgeBaseId == null || !knowledgeBaseRepository.existsById(knowledgeBaseId)) {
             throw new ResponseStatusException(
                     HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
         }
-        if (query == null || query.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "检索问题不能为空");
-        }
+        validateQuery(query);
         int limit = topK == null ? properties.topK() : topK;
         if (limit < 1 || limit > MAX_TOP_K) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "topK 必须在 1.." + MAX_TOP_K + " 之间");
         }
-
-        float[] queryVector = embeddingService.embed(query.trim());
+        if (queryVector == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "检索向量不能为空");
+        }
         if (queryVector.length != embeddingService.dimension()) {
             throw new IllegalStateException("检索向量维度 " + queryVector.length
                     + " 与配置 " + embeddingService.dimension() + " 不一致");
@@ -69,6 +79,13 @@ public class VectorSearchService {
         List<ChunkVectorRepository.VectorMatch> neighbors =
                 chunkVectorRepository.findAdjacent(knowledgeBaseId, queryVector, ranges);
         return toResults(ChunkExpansion.merge(hits, neighbors, properties.maxContextChunks()));
+    }
+
+    private static String validateQuery(String query) {
+        if (query == null || query.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "检索问题不能为空");
+        }
+        return query.trim();
     }
 
     private static List<SearchResultResponse> toResults(

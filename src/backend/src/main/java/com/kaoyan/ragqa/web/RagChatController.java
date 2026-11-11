@@ -107,6 +107,8 @@ public class RagChatController {
         payload.put("sessionId", preparation.sessionId());
         payload.put("grounded", preparation.grounded());
         payload.put("citations", preparation.citations());
+        // 首个事件就告诉前端是不是缓存命中，避免正文回来才闪一下徽标
+        payload.put("cached", preparation.cachedAnswer() != null);
         return payload;
     }
 
@@ -117,6 +119,9 @@ public class RagChatController {
         payload.put("answer", response.answer());
         payload.put("grounded", response.grounded());
         payload.put("model", response.model());
+        payload.put("modelProfileId", response.modelProfileId());
+        payload.put("modelProfileName", response.modelProfileName());
+        payload.put("cached", response.cached());
         return payload;
     }
 }

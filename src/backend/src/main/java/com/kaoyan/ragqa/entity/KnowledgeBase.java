@@ -34,6 +34,10 @@ public class KnowledgeBase {
     @Column
     private String description;
 
+    /** 内容版本号：文档进入/离开可检索集合时 +1，用于让旧问答缓存失效。 */
+    @Column(name = "index_version", nullable = false)
+    private Long indexVersion = 0L;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -84,6 +88,14 @@ public class KnowledgeBase {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public Long getIndexVersion() {
+        return indexVersion;
+    }
+
+    public void setIndexVersion(Long indexVersion) {
+        this.indexVersion = indexVersion;
     }
 
     public Instant getCreatedAt() {

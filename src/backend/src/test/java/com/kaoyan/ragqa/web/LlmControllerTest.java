@@ -8,6 +8,9 @@ import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
 import com.kaoyan.ragqa.service.llm.LlmConfig;
 import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
+import com.kaoyan.ragqa.service.llm.LlmGateway;
+import com.kaoyan.ragqa.service.llm.LlmUsageRecorder;
+import com.kaoyan.ragqa.service.llm.ResolvedLlmConfig;
 import com.kaoyan.ragqa.web.auth.AuthUser;
 import com.kaoyan.ragqa.web.auth.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +52,9 @@ class LlmControllerTest {
 
     private static final LlmConfig LLM_CONFIG = new LlmConfig(
             "deepseek", "http://llm.test", "test-key", "deepseek-chat", null, null);
+
+    private static final ResolvedLlmConfig RESOLVED_CONFIG =
+            new ResolvedLlmConfig(1L, "测试档案", LLM_CONFIG, null, null);
 
     private static final AuthUser TEST_USER = new AuthUser(1L, "admin", "管理员", UserRole.ADMIN);
 
@@ -140,9 +146,10 @@ class LlmControllerTest {
 
     private static MockMvc mockMvcWith(ChatModel chatModel, TaskExecutor executor) {
         LlmConfigResolver resolver = mock(LlmConfigResolver.class);
-        when(resolver.resolve(any())).thenReturn(LLM_CONFIG);
+        when(resolver.resolve(any())).thenReturn(RESOLVED_CONFIG);
+        LlmGateway gateway = new LlmGateway(chatModel, mock(LlmUsageRecorder.class));
         return MockMvcBuilders.standaloneSetup(
-                        new LlmController(chatModel, executor, PROPERTIES, resolver))
+                        new LlmController(gateway, executor, PROPERTIES, resolver))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(currentUserResolver())
                 .build();

@@ -1,0 +1,11 @@
+package com.kaoyan.ragqa.service.llm;
+
+/** 记账流水的调用类型，写入 llm_usage.call_type。 */
+public enum LlmCallType {
+    CHAT_SYNC,
+    CHAT_STREAM,
+    DEBUG,
+    EVAL,
+    /** 评测结果的 LLM 自动评分（裁判调用），单独记账便于区分“跑题”和“阅卷”的花费。 */
+    EVAL_JUDGE
+}

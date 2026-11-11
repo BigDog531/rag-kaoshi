@@ -3,11 +3,13 @@ package com.kaoyan.ragqa.web;
 import com.kaoyan.ragqa.config.AsyncConfig;
 import com.kaoyan.ragqa.config.LlmProperties;
 import com.kaoyan.ragqa.service.llm.ChatException;
-import com.kaoyan.ragqa.service.llm.ChatModel;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
-import com.kaoyan.ragqa.service.llm.LlmConfig;
+import com.kaoyan.ragqa.service.llm.LlmCallContext;
+import com.kaoyan.ragqa.service.llm.LlmCallType;
 import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
+import com.kaoyan.ragqa.service.llm.LlmGateway;
+import com.kaoyan.ragqa.service.llm.ResolvedLlmConfig;
 import com.kaoyan.ragqa.web.auth.AuthUser;
 import com.kaoyan.ragqa.web.auth.CurrentUser;
 import com.kaoyan.ragqa.web.dto.ChatRequestDto;
@@ -37,16 +39,16 @@ import java.util.concurrent.RejectedExecutionException;
 @RequestMapping("/api/llm")
 public class LlmController {
 
-    private final ChatModel chatModel;
+    private final LlmGateway llmGateway;
     private final TaskExecutor llmStreamExecutor;
     private final LlmProperties properties;
     private final LlmConfigResolver llmConfigResolver;
 
-    public LlmController(ChatModel chatModel,
+    public LlmController(LlmGateway llmGateway,
                          @Qualifier(AsyncConfig.LLM_STREAM_EXECUTOR) TaskExecutor llmStreamExecutor,
                          LlmProperties properties,
                          LlmConfigResolver llmConfigResolver) {
-        this.chatModel = chatModel;
+        this.llmGateway = llmGateway;
         this.llmStreamExecutor = llmStreamExecutor;
         this.properties = properties;
         this.llmConfigResolver = llmConfigResolver;
@@ -55,8 +57,8 @@ public class LlmController {
     @PostMapping("/chat")
     public ChatResponseDto chat(@CurrentUser AuthUser user, @RequestBody ChatRequestDto request) {
         // 配置在请求线程解析；没配 Key 时直接 400，不进入调用
-        LlmConfig config = llmConfigResolver.resolve(user.id());
-        ChatResult result = chatModel.chat(toChatRequest(request), config);
+        ResolvedLlmConfig config = llmConfigResolver.resolve(user.id());
+        ChatResult result = llmGateway.chat(debugContext(user), toChatRequest(request), config);
         return new ChatResponseDto(result.content(), result.model(), result.streamed());
     }
 
@@ -66,13 +68,13 @@ public class LlmController {
                                  HttpServletResponse response) {
         ChatRequest chatRequest = toChatRequest(request);
         // 先解析配置：未配置时在 SSE 开始前返回真正的 400
-        LlmConfig config = llmConfigResolver.resolve(user.id());
+        ResolvedLlmConfig config = llmConfigResolver.resolve(user.id());
         SseEvents.requireUtf8(response);
         SseEmitter emitter = new SseEmitter(properties.timeoutMs());
         try {
             llmStreamExecutor.execute(() -> {
                 try {
-                    ChatResult result = chatModel.chatStream(chatRequest, config,
+                    ChatResult result = llmGateway.chatStream(debugContext(user), chatRequest, config,
                             delta -> SseEvents.send(emitter, "delta", delta));
                     SseEvents.send(emitter, "done", Map.of("model", result.model(), "content", result.content()));
                     emitter.complete();
@@ -90,6 +92,10 @@ public class LlmController {
                     HttpStatus.SERVICE_UNAVAILABLE, "大模型并发已满，请稍后重试");
         }
         return emitter;
+    }
+
+    private static LlmCallContext debugContext(AuthUser user) {
+        return new LlmCallContext(user.id(), null, null, LlmCallType.DEBUG);
     }
 
     private ChatRequest toChatRequest(ChatRequestDto request) {

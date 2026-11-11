@@ -41,6 +41,8 @@ async function handleLogout() {
         <RouterLink to="/chat" class="tab">问答</RouterLink>
         <RouterLink to="/upload" class="tab">资料上传</RouterLink>
         <RouterLink to="/knowledge-bases" class="tab">知识库</RouterLink>
+        <RouterLink to="/usage" class="tab">用量</RouterLink>
+        <RouterLink to="/eval" class="tab">评测</RouterLink>
       </nav>
 
       <div class="account">

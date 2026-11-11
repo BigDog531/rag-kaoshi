@@ -3,12 +3,16 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import { deleteSession, listMessages, listSessions, streamChat } from '../api/chat'
 import { errorMessage } from '../api/http'
+import { listProfiles } from '../api/userLlm'
 import { useKnowledgeBaseStore } from '../stores/knowledgeBase'
 
 const store = useKnowledgeBaseStore()
 const { knowledgeBases, selectedKbId, loading: loadingKbs } = store
 
 const sessions = ref([])
+const profiles = ref([])
+const loadingProfiles = ref(false)
+const modelProfileId = ref('')
 const loadingSessions = ref(false)
 const activeSessionId = ref(null)
 const messages = ref([])
@@ -27,9 +31,11 @@ const canSend = computed(
 )
 const sessionKey = computed(() => `kaoyan-rag-last-session-${selectedKbId.value}`)
 const selectedKbName = computed(() => store.selectedKb.value?.name ?? '')
+const profileKey = 'kaoyan-rag-model-profile'
 
 onMounted(async () => {
   await store.load()
+  await loadProfiles()
   await refreshSessions()
   restoreLastSession()
 })
@@ -47,6 +53,46 @@ watch(selectedKbId, async () => {
   await refreshSessions()
   restoreLastSession()
 })
+
+watch(modelProfileId, (value) => {
+  try {
+    if (value) {
+      localStorage.setItem(profileKey, String(value))
+    } else {
+      localStorage.removeItem(profileKey)
+    }
+  } catch {
+    // localStorage 不可用时只影响刷新恢复
+  }
+})
+
+/** 模型档案：刷新页面后尽量恢复上次选择；已删除则回落到默认档案。 */
+async function loadProfiles() {
+  loadingProfiles.value = true
+  try {
+    profiles.value = await listProfiles()
+    const saved = readStoredProfile()
+    const exists = profiles.value.some((item) => String(item.id) === saved)
+    if (exists) {
+      modelProfileId.value = saved
+      return
+    }
+    const fallback = profiles.value.find((item) => item.isDefault) ?? profiles.value[0]
+    modelProfileId.value = fallback ? String(fallback.id) : ''
+  } catch (e) {
+    error.value = errorMessage(e, '加载模型档案失败')
+  } finally {
+    loadingProfiles.value = false
+  }
+}
+
+function readStoredProfile() {
+  try {
+    return localStorage.getItem(profileKey) ?? ''
+  } catch {
+    return ''
+  }
+}
 
 watch(
   messages,
@@ -103,6 +149,7 @@ async function openSession(sessionId) {
       streaming: false,
       stopped: false,
       showCitations: false,
+      cached: false,
       error: item.error ? item.content : '',
     }))
   } catch (e) {
@@ -157,6 +204,7 @@ async function send() {
     streaming: false,
     stopped: false,
     showCitations: false,
+    cached: false,
     error: '',
   })
   messages.value.push({
@@ -168,6 +216,7 @@ async function send() {
     streaming: true,
     stopped: false,
     showCitations: false,
+    cached: false,
     error: '',
   })
   const reply = messages.value[messages.value.length - 1]
@@ -178,10 +227,12 @@ async function send() {
       kbId: selectedKbId.value,
       question,
       sessionId: activeSessionId.value,
+      modelProfileId: modelProfileId.value ? Number(modelProfileId.value) : null,
       signal: controller.signal,
       onCitations: (payload) => {
         reply.citations = payload.citations ?? []
         reply.grounded = payload.grounded
+        reply.cached = payload.cached === true
         if (payload.sessionId) rememberSession(payload.sessionId)
       },
       onDelta: (text) => {
@@ -191,6 +242,7 @@ async function send() {
         // done 里的 answer 是后端清理编号后的全文，用来兜底对齐（流式追加可能有微小差异）
         if (payload.answer) reply.content = payload.answer
         if (typeof payload.grounded === 'boolean') reply.grounded = payload.grounded
+        if (typeof payload.cached === 'boolean') reply.cached = payload.cached
         reply.messageId = payload.messageId
         if (payload.sessionId) rememberSession(payload.sessionId)
       },
@@ -289,6 +341,19 @@ function scrollToBottom() {
   <main class="chat-page">
     <aside class="chat-sidebar">
       <label class="field">
+        <span class="field-label">模型</span>
+        <select v-model="modelProfileId" :disabled="loadingProfiles || sending">
+          <option v-if="loadingProfiles" value="">加载中…</option>
+          <option v-for="item in profiles" :key="item.id" :value="String(item.id)">
+            {{ item.name }}{{ item.isDefault ? '（默认）' : '' }}
+          </option>
+        </select>
+      </label>
+      <p v-if="!loadingProfiles && profiles.length === 0" class="hint">
+        还没有模型档案，<RouterLink to="/settings" class="link-button">去「API 设置」添加</RouterLink>。
+      </p>
+
+      <label class="field">
         <span class="field-label">知识库</span>
         <select v-model="selectedKbId" :disabled="loadingKbs || sending">
           <option v-if="loadingKbs" value="">加载中…</option>
@@ -355,7 +420,10 @@ function scrollToBottom() {
           class="bubble"
           :class="msg.role"
         >
-          <div class="bubble-role">{{ msg.role === 'user' ? '我' : '助手' }}</div>
+          <div class="bubble-role">
+            {{ msg.role === 'user' ? '我' : '助手' }}
+            <span v-if="msg.cached" class="badge badge-cached">缓存命中 · 0 token</span>
+          </div>
           <p class="bubble-text">
             <template v-for="(part, j) in splitCitations(msg.content)" :key="j">
               <span

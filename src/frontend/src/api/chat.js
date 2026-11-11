@@ -33,6 +33,7 @@ export async function streamChat({
   kbId,
   question,
   sessionId,
+  modelProfileId,
   signal,
   onCitations,
   onDelta,
@@ -42,7 +43,11 @@ export async function streamChat({
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
     credentials: 'include',
-    body: JSON.stringify({ question, sessionId: sessionId ?? null }),
+    body: JSON.stringify({
+      question,
+      sessionId: sessionId ?? null,
+      modelProfileId: modelProfileId ?? null,
+    }),
     signal,
   })
 

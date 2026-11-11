@@ -1,14 +1,19 @@
 package com.kaoyan.ragqa.service.chat;
 
+import com.kaoyan.ragqa.config.CacheProperties;
 import com.kaoyan.ragqa.config.ChatProperties;
 import com.kaoyan.ragqa.entity.ChatSession;
 import com.kaoyan.ragqa.service.KnowledgeBaseAccessService;
-import com.kaoyan.ragqa.service.llm.ChatModel;
+import com.kaoyan.ragqa.service.KnowledgeBaseIndexVersionService;
+import com.kaoyan.ragqa.service.embedding.EmbeddingService;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
 import com.kaoyan.ragqa.service.llm.ChatTurn;
-import com.kaoyan.ragqa.service.llm.LlmConfig;
+import com.kaoyan.ragqa.service.llm.LlmCallContext;
+import com.kaoyan.ragqa.service.llm.LlmCallType;
 import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
+import com.kaoyan.ragqa.service.llm.LlmGateway;
+import com.kaoyan.ragqa.service.llm.ResolvedLlmConfig;
 import com.kaoyan.ragqa.service.retrieval.VectorSearchService;
 import com.kaoyan.ragqa.web.dto.CitationResponse;
 import com.kaoyan.ragqa.web.dto.RagChatRequest;
@@ -24,7 +29,7 @@ import java.util.List;
 import java.util.function.Consumer;
 
 /**
- * RAG 问答编排：检索（F5）→ 编号化 Prompt → 生成（F6）→ 引用后处理 → 落库。
+ * RAG 问答编排：缓存（F11）→ 检索（F5）→ 编号化 Prompt → 生成（F6）→ 引用后处理 → 落库。
  * 把 prepare 与 answer 拆开，是为了让 SSE 控制器在开始流之前完成所有可能失败的校验，
  * 从而返回真实的 HTTP 状态码，而不是“流里再报错”。
  */
@@ -34,43 +39,82 @@ public class RagChatService {
     private static final Logger log = LoggerFactory.getLogger(RagChatService.class);
 
     private final VectorSearchService vectorSearchService;
-    private final ChatModel chatModel;
+    private final LlmGateway llmGateway;
     private final ChatSessionService chatSessionService;
     private final ChatProperties properties;
     private final KnowledgeBaseAccessService accessService;
     private final LlmConfigResolver llmConfigResolver;
+    private final QaCacheService cacheService;
+    private final CacheProperties cacheProperties;
+    private final KnowledgeBaseIndexVersionService indexVersionService;
+    private final EmbeddingService embeddingService;
 
     public RagChatService(VectorSearchService vectorSearchService,
-                          ChatModel chatModel,
+                          LlmGateway llmGateway,
                           ChatSessionService chatSessionService,
                           ChatProperties properties,
                           KnowledgeBaseAccessService accessService,
-                          LlmConfigResolver llmConfigResolver) {
+                          LlmConfigResolver llmConfigResolver,
+                          QaCacheService cacheService,
+                          CacheProperties cacheProperties,
+                          KnowledgeBaseIndexVersionService indexVersionService,
+                          EmbeddingService embeddingService) {
         this.vectorSearchService = vectorSearchService;
-        this.chatModel = chatModel;
+        this.llmGateway = llmGateway;
         this.chatSessionService = chatSessionService;
         this.properties = properties;
         this.accessService = accessService;
         this.llmConfigResolver = llmConfigResolver;
+        this.cacheService = cacheService;
+        this.cacheProperties = cacheProperties;
+        this.indexVersionService = indexVersionService;
+        this.embeddingService = embeddingService;
     }
 
     /**
-     * 请求线程内完成：校验 → 会话归属 → 检索 → 拼 Prompt → 保存用户消息。
+     * 请求线程内完成：校验 → 会话归属 → 缓存查找 → 检索 → 拼 Prompt → 保存用户消息。
      * 检索在新建会话之前，避免知识库不存在时留下一条孤儿会话。
      */
     public RagChatPreparation prepare(Long knowledgeBaseId, RagChatRequest request, Long userId) {
         String question = validateQuestion(request);
         accessService.requireOwnedKb(knowledgeBaseId, userId);
         // 先解析用户 Key：没配置时在保存问题/建会话之前就 400，避免留下孤儿数据
-        LlmConfig llmConfig = llmConfigResolver.resolve(userId);
+        ResolvedLlmConfig llmConfig = llmConfigResolver.resolve(userId, request.modelProfileId());
 
         ChatSession existingSession = request.sessionId() == null
                 ? null : chatSessionService.requireSession(
                         request.sessionId(), knowledgeBaseId, userId);
 
-        List<SearchResultResponse> hits = vectorSearchService.search(knowledgeBaseId, question, null);
-        boolean grounded = !hits.isEmpty();
-        List<CitationResponse> citations = CitationSupport.toCitations(hits);
+        // 只缓存“无历史的首轮提问”：多轮答案依赖上文，复用会答错
+        boolean cacheEligible = existingSession == null && cacheProperties.enabled();
+        String normalized = QaCacheService.normalize(question);
+        long indexVersion = cacheEligible ? indexVersionService.current(knowledgeBaseId) : 0L;
+        CacheScope scope = cacheEligible
+                ? new CacheScope(userId, knowledgeBaseId, llmConfig.config().model(),
+                        RagPromptBuilder.PROMPT_VERSION, indexVersion)
+                : null;
+
+        CachedAnswer cached = null;
+        float[] queryVector = null;
+        if (cacheEligible) {
+            cached = cacheService.findExact(scope, normalized).orElse(null);
+            if (cached == null) {
+                // 语义缓存与后续检索共用这一份向量，避免同一问题 embed 两次
+                queryVector = embeddingService.embed(normalized);
+                cached = cacheService.findSimilar(scope, queryVector).orElse(null);
+            }
+        }
+
+        List<SearchResultResponse> hits = List.of();
+        if (cached == null) {
+            hits = queryVector == null
+                    ? vectorSearchService.search(knowledgeBaseId, question, null)
+                    : vectorSearchService.search(knowledgeBaseId, question, null, queryVector);
+        }
+
+        boolean grounded = cached != null ? cached.grounded() : !hits.isEmpty();
+        List<CitationResponse> citations =
+                cached != null ? cached.citations() : CitationSupport.toCitations(hits);
 
         Long sessionId = existingSession == null
                 ? chatSessionService.createSession(knowledgeBaseId, userId, question)
@@ -79,19 +123,27 @@ public class RagChatService {
         List<ChatTurn> history = existingSession == null
                 ? List.of() : chatSessionService.loadHistory(sessionId);
 
-        ChatRequest chatRequest = new ChatRequest(
+        ChatRequest chatRequest = cached != null ? null : new ChatRequest(
                 RagPromptBuilder.systemPrompt(grounded),
                 RagPromptBuilder.userPrompt(question, hits),
                 null,
                 history);
 
         chatSessionService.saveUserMessage(sessionId, question);
-        return new RagChatPreparation(sessionId, chatRequest, grounded, citations, llmConfig);
+        return new RagChatPreparation(
+                userId, knowledgeBaseId, sessionId, normalized, queryVector, indexVersion,
+                cacheEligible, chatRequest, grounded, citations, llmConfig, cached);
     }
 
     public RagChatResponse chat(RagChatPreparation preparation) {
+        if (preparation.cachedAnswer() != null) {
+            return completeCached(preparation, LlmCallType.CHAT_SYNC);
+        }
         try {
-            ChatResult result = chatModel.chat(preparation.chatRequest(), preparation.llmConfig());
+            ChatResult result = llmGateway.chat(
+                    chatContext(preparation, LlmCallType.CHAT_SYNC),
+                    preparation.chatRequest(),
+                    preparation.llmConfig());
             return complete(preparation, result);
         }
         catch (RuntimeException e) {
@@ -101,15 +153,30 @@ public class RagChatService {
     }
 
     public RagChatResponse streamAnswer(RagChatPreparation preparation, Consumer<String> onDelta) {
+        if (preparation.cachedAnswer() != null) {
+            onDelta.accept(preparation.cachedAnswer().answer());
+            return completeCached(preparation, LlmCallType.CHAT_STREAM);
+        }
         try {
-            ChatResult result = chatModel.chatStream(
-                    preparation.chatRequest(), preparation.llmConfig(), onDelta);
+            ChatResult result = llmGateway.chatStream(
+                    chatContext(preparation, LlmCallType.CHAT_STREAM),
+                    preparation.chatRequest(),
+                    preparation.llmConfig(),
+                    onDelta);
             return complete(preparation, result);
         }
         catch (RuntimeException e) {
             recordFailure(preparation, e);
             throw e;
         }
+    }
+
+    private static LlmCallContext chatContext(RagChatPreparation preparation, LlmCallType callType) {
+        return new LlmCallContext(
+                preparation.userId(),
+                preparation.knowledgeBaseId(),
+                preparation.sessionId(),
+                callType);
     }
 
     /**
@@ -129,13 +196,14 @@ public class RagChatService {
         }
     }
 
-    /** 同步与流式共用：清理编号 → 落 AI 消息 → 组装响应（落库在返回前完成）。 */
+    /** 同步与流式共用：清理编号 → 落 AI 消息 → 写缓存 → 组装响应（落库在返回前完成）。 */
     private RagChatResponse complete(RagChatPreparation preparation, ChatResult result) {
         CitationSupport.CleanedAnswer cleaned = CitationSupport.cleanAnswer(
                 result.content(), preparation.grounded(), preparation.citations().size());
         Long assistantMessageId = chatSessionService.saveAssistantMessage(
                 preparation.sessionId(), cleaned.content(),
                 CitationSupport.citationsJson(preparation.citations()));
+        storeCache(preparation, cleaned.content());
         return new RagChatResponse(
                 preparation.sessionId(),
                 assistantMessageId,
@@ -143,7 +211,51 @@ public class RagChatService {
                 preparation.grounded(),
                 preparation.citations(),
                 result.model(),
-                result.streamed());
+                result.streamed(),
+                false,
+                preparation.llmConfig().profileId(),
+                preparation.llmConfig().profileName());
+    }
+
+    /** 缓存命中：不调模型、不检索，仍然落一条 ASSISTANT 消息与一条 0 token 的流水。 */
+    private RagChatResponse completeCached(RagChatPreparation preparation, LlmCallType callType) {
+        CachedAnswer cached = preparation.cachedAnswer();
+        Long assistantMessageId = chatSessionService.saveAssistantMessage(
+                preparation.sessionId(), cached.answer(),
+                CitationSupport.citationsJson(cached.citations()));
+        cacheService.recordHit(cached.cacheId());
+        llmGateway.recordCached(
+                new LlmCallContext(preparation.userId(), preparation.knowledgeBaseId(),
+                        preparation.sessionId(), callType),
+                preparation.llmConfig());
+        return new RagChatResponse(
+                preparation.sessionId(),
+                assistantMessageId,
+                cached.answer(),
+                cached.grounded(),
+                cached.citations(),
+                preparation.llmConfig().config().model(),
+                callType == LlmCallType.CHAT_STREAM,
+                true,
+                preparation.llmConfig().profileId(),
+                preparation.llmConfig().profileName());
+    }
+
+    private void storeCache(RagChatPreparation preparation, String answer) {
+        if (!preparation.cacheEligible()
+                || preparation.cachedAnswer() != null
+                || preparation.questionEmbedding() == null) {
+            return;
+        }
+        cacheService.store(
+                new CacheScope(preparation.userId(), preparation.knowledgeBaseId(),
+                        preparation.llmConfig().config().model(), RagPromptBuilder.PROMPT_VERSION,
+                        preparation.indexVersion()),
+                preparation.normalizedQuestion(),
+                preparation.questionEmbedding(),
+                answer,
+                preparation.citations(),
+                preparation.grounded());
     }
 
     private String validateQuestion(RagChatRequest request) {

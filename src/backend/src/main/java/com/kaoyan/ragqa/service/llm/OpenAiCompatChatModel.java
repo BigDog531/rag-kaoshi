@@ -5,8 +5,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
@@ -19,6 +20,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -62,9 +64,17 @@ public class OpenAiCompatChatModel implements ChatModel {
         this.clientBuilder = clientBuilder;
     }
 
-    private static SimpleClientHttpRequestFactory requestFactory(long timeoutMs) {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(Duration.ofMillis(timeoutMs));
+    /**
+     * 出站 HTTP 客户端：明确禁止跟随 3xx。
+     * 否则一个恶意 baseUrl 可以先用公网域名通过校验，再 302 到 127.0.0.1:8080，
+     * 把 SSRF 校验绕过去。
+     */
+    private static JdkClientHttpRequestFactory requestFactory(long timeoutMs) {
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(timeoutMs))
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+        JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(httpClient);
         factory.setReadTimeout(Duration.ofMillis(timeoutMs));
         return factory;
     }
@@ -82,6 +92,9 @@ public class OpenAiCompatChatModel implements ChatModel {
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(requestBody(request, false, config))
                 .retrieve()
+                .onStatus(HttpStatusCode::is3xxRedirection, (req, res) -> {
+                    throw new ChatException("模型接口返回重定向，已拒绝跟随（请检查 baseUrl）");
+                })
                 .body(ChatResponse.class));
 
         String content = firstContent(response);
@@ -90,7 +103,7 @@ public class OpenAiCompatChatModel implements ChatModel {
         }
         String model = response.model() == null || response.model().isBlank()
                 ? config.model() : response.model();
-        return new ChatResult(content, model, false);
+        return new ChatResult(content, model, false, toUsage(response.usage()));
     }
 
     @Override
@@ -102,7 +115,7 @@ public class OpenAiCompatChatModel implements ChatModel {
         }
         log.info("大模型请求：provider={} model={} stream=true", config.provider(), config.model());
 
-        String content = callWithRetry("调用大模型（流式）", () -> client()
+        StreamOutcome outcome = callWithRetry("调用大模型（流式）", () -> client()
                 .post()
                 .uri(endpoint(config))
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
@@ -116,10 +129,10 @@ public class OpenAiCompatChatModel implements ChatModel {
                     return readStream(response.getBody(), onDelta);
                 }));
 
-        if (content.isBlank()) {
+        if (outcome.content().isBlank()) {
             throw new ChatException("大模型返回内容为空（可能被安全策略拦截或模型未输出）");
         }
-        return new ChatResult(content, config.model(), true);
+        return new ChatResult(outcome.content(), config.model(), true, outcome.usage());
     }
 
     @Override
@@ -135,8 +148,9 @@ public class OpenAiCompatChatModel implements ChatModel {
      * 逐行读 SSE：只认 data: 行，[DONE] 截止；忽略 role 首帧、空 delta、
      * 以及 DeepSeek reasoner 的 reasoning_content（思维链不展示给用户）。
      */
-    private String readStream(java.io.InputStream body, Consumer<String> onDelta) throws IOException {
+    private StreamOutcome readStream(java.io.InputStream body, Consumer<String> onDelta) throws IOException {
         StringBuilder aggregated = new StringBuilder();
+        ChatUsage usage = null;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(body, StandardCharsets.UTF_8))) {
             String line;
@@ -161,6 +175,11 @@ public class OpenAiCompatChatModel implements ChatModel {
                 catch (JacksonException e) {
                     throw new ChatException("大模型流式返回格式无法解析：" + e.getOriginalMessage(), e);
                 }
+                // usage 帧通常没有 choices，只保留最后一个非空值
+                ChatUsage chunkUsage = toUsage(chunk.usage());
+                if (chunkUsage != null) {
+                    usage = chunkUsage;
+                }
                 String delta = firstDelta(chunk);
                 if (delta == null || delta.isEmpty()) {
                     continue;
@@ -169,7 +188,7 @@ public class OpenAiCompatChatModel implements ChatModel {
                 onDelta.accept(delta);
             }
         }
-        return aggregated.toString();
+        return new StreamOutcome(aggregated.toString(), usage);
     }
 
     private static String firstDelta(StreamChunk chunk) {
@@ -180,9 +199,12 @@ public class OpenAiCompatChatModel implements ChatModel {
         return choice == null || choice.delta() == null ? null : choice.delta().content();
     }
 
-    /** 把 4xx/5xx 转成 RestClient 的异常类型，重试逻辑才能识别状态码。 */
+    /** 把 3xx/4xx/5xx 转成可识别的异常：3xx 明确拒绝，绝不跟随。 */
     private static void checkStatus(org.springframework.http.HttpStatusCode statusCode, String statusText,
                                     HttpHeaders headers, java.io.InputStream body) throws IOException {
+        if (statusCode.is3xxRedirection()) {
+            throw new ChatException("模型接口返回重定向，已拒绝跟随（请检查 baseUrl）");
+        }
         if (!statusCode.isError()) {
             return;
         }
@@ -223,6 +245,10 @@ public class OpenAiCompatChatModel implements ChatModel {
         body.put("max_tokens", config.maxTokens() == null
                 ? properties.maxTokens() : config.maxTokens());
         body.put("stream", stream);
+        if (stream) {
+            // OpenAI 兼容厂商默认流式不返回 usage，显式要求最后一帧带用量
+            body.put("stream_options", Map.of("include_usage", true));
+        }
         return body;
     }
 
@@ -354,8 +380,13 @@ public class OpenAiCompatChatModel implements ChatModel {
         }
     }
 
+    /** 厂商返回的 token 用量；字段名保持 snake_case 与 OpenAI 协议一致。 */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record ChatResponse(String model, List<Choice> choices) {
+    record Usage(Integer prompt_tokens, Integer completion_tokens, Integer total_tokens) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record ChatResponse(String model, List<Choice> choices, Usage usage) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -367,7 +398,7 @@ public class OpenAiCompatChatModel implements ChatModel {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record StreamChunk(List<StreamChoice> choices) {
+    record StreamChunk(List<StreamChoice> choices, Usage usage) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -376,5 +407,28 @@ public class OpenAiCompatChatModel implements ChatModel {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record StreamDelta(String role, String content, String reasoning_content) {
+    }
+
+    /** 流式聚合结果：内容 + 最后一帧 usage。 */
+    private record StreamOutcome(String content, ChatUsage usage) {
+    }
+
+    /** 把协议里的 usage 转成内部结构；字段都缺失时返回 null，交给网关估算。 */
+    private static ChatUsage toUsage(Usage usage) {
+        if (usage == null) {
+            return null;
+        }
+        Integer prompt = usage.prompt_tokens();
+        Integer completion = usage.completion_tokens();
+        Integer total = usage.total_tokens();
+        if (prompt == null && completion == null) {
+            // 厂商只给了 total 时无法拆分输入/输出，先整笔记到输入并标估算，避免记成 0
+            return total == null ? null : new ChatUsage(total, 0, true);
+        }
+        int input = prompt != null ? prompt
+                : (total != null && completion != null ? Math.max(0, total - completion) : 0);
+        int output = completion != null ? completion
+                : (total != null && prompt != null ? Math.max(0, total - prompt) : 0);
+        return new ChatUsage(input, output, false);
     }
 }

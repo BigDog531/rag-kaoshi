@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -159,6 +160,18 @@ class OpenAiCompatChatModelTest {
     }
 
     @Test
+    void rejectsRedirectWithoutFollowing() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withStatus(HttpStatus.FOUND)
+                        .location(URI.create("http://127.0.0.1:8080/internal")));
+
+        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好"), CONFIG))
+                .isInstanceOf(ChatException.class)
+                .hasMessageContaining("重定向");
+        server.verify();
+    }
+
+    @Test
     void failsAfterMaxAttempts() {
         for (int i = 0; i < 3; i++) {
             server.expect(requestTo(BASE_URL + "/chat/completions"))
@@ -240,6 +253,56 @@ class OpenAiCompatChatModelTest {
 
         assertThat(deltas).containsExactly("恢复");
         assertThat(result.streamed()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void parsesUsageFromNonStreamResponse() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess("""
+                        {"model":"deepseek-chat","choices":[{"message":{"role":"assistant","content":"回答"}}],
+                         "usage":{"prompt_tokens":12,"completion_tokens":5,"total_tokens":17}}
+                        """, MediaType.APPLICATION_JSON));
+
+        ChatResult result = model.chat(ChatRequest.of("你好"), CONFIG);
+
+        assertThat(result.usage()).isNotNull();
+        assertThat(result.usage().inputTokens()).isEqualTo(12);
+        assertThat(result.usage().outputTokens()).isEqualTo(5);
+        assertThat(result.usage().estimated()).isFalse();
+        server.verify();
+    }
+
+    @Test
+    void marksTotalOnlyUsageAsEstimated() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess(responseJson("deepseek-chat", "回答"), MediaType.APPLICATION_JSON));
+
+        ChatResult result = model.chat(ChatRequest.of("你好"), CONFIG);
+
+        assertThat(result.usage()).isNotNull();
+        assertThat(result.usage().inputTokens()).isEqualTo(10);
+        assertThat(result.usage().outputTokens()).isZero();
+        assertThat(result.usage().estimated()).isTrue();
+        server.verify();
+    }
+
+    @Test
+    void streamRequestsUsageFrameAndParsesIt() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andExpect(content().string(containsString("\"stream\":true")))
+                .andExpect(content().string(containsString("\"stream_options\":{\"include_usage\":true}")))
+                .andRespond(withSuccess(streamBody(
+                                "{\"choices\":[{\"delta\":{\"content\":\"数据链路层\"}}]}",
+                                "{\"choices\":[],\"usage\":{\"prompt_tokens\":9,\"completion_tokens\":4,\"total_tokens\":13}}"),
+                        MediaType.TEXT_EVENT_STREAM));
+
+        ChatResult result = model.chatStream(ChatRequest.of("数据链路层是什么"), CONFIG, delta -> { });
+
+        assertThat(result.usage()).isNotNull();
+        assertThat(result.usage().inputTokens()).isEqualTo(9);
+        assertThat(result.usage().outputTokens()).isEqualTo(4);
+        assertThat(result.usage().estimated()).isFalse();
         server.verify();
     }
 

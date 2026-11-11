@@ -7,13 +7,14 @@ import com.kaoyan.ragqa.repository.ChatMessageJdbcRepository;
 import com.kaoyan.ragqa.repository.ChatSessionRepository;
 import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
 import com.kaoyan.ragqa.service.llm.ChatException;
-import com.kaoyan.ragqa.service.llm.ChatModel;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
 import com.kaoyan.ragqa.service.llm.ChatTurn;
 import com.kaoyan.ragqa.service.llm.LlmConfig;
 import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
+import com.kaoyan.ragqa.service.llm.LlmGateway;
 import com.kaoyan.ragqa.service.retrieval.VectorSearchService;
+import com.kaoyan.ragqa.service.llm.ResolvedLlmConfig;
 import com.kaoyan.ragqa.web.dto.RagChatRequest;
 import com.kaoyan.ragqa.web.dto.RagChatResponse;
 import com.kaoyan.ragqa.web.dto.SearchResultResponse;
@@ -33,6 +34,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,7 +43,7 @@ import static org.mockito.Mockito.when;
  * RAG 问答编排集成测试：真实 PostgreSQL 写路径 + Mockito 替换检索/模型。
  * 只把外部依赖（向量检索、大模型）替换掉，其余（会话、消息、引用后处理）都走真实代码。
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.cache.enabled=false")
 @Transactional
 class RagChatServiceIntegrationTest {
 
@@ -66,7 +68,7 @@ class RagChatServiceIntegrationTest {
     private VectorSearchService vectorSearchService;
 
     @MockitoBean
-    private ChatModel chatModel;
+    private LlmGateway llmGateway;
 
     @MockitoBean
     private LlmConfigResolver llmConfigResolver;
@@ -74,12 +76,15 @@ class RagChatServiceIntegrationTest {
     private static final LlmConfig LLM_CONFIG = new LlmConfig(
             "deepseek", "https://api.deepseek.com", "test-key", "deepseek-chat", null, null);
 
+    private static final ResolvedLlmConfig RESOLVED_CONFIG =
+            new ResolvedLlmConfig(1L, "测试档案", LLM_CONFIG, null, null);
+
     private long knowledgeBaseId;
     private long otherKnowledgeBaseId;
 
     @BeforeEach
     void setUp() {
-        when(llmConfigResolver.resolve(1L)).thenReturn(LLM_CONFIG);
+        when(llmConfigResolver.resolve(eq(1L), any())).thenReturn(RESOLVED_CONFIG);
         knowledgeBaseId = createKnowledgeBase("F7-chat");
         otherKnowledgeBaseId = createKnowledgeBase("F7-other");
     }
@@ -87,7 +92,7 @@ class RagChatServiceIntegrationTest {
     @Test
     void createsSessionAndPersistsUserAndAssistantMessages() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("CSMA/CD 先听后发[1]", "deepseek-chat", false));
+        when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult("CSMA/CD 先听后发[1]", "deepseek-chat", false));
 
         RagChatResponse response = ragChatService.chat(
                 ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
@@ -112,7 +117,7 @@ class RagChatServiceIntegrationTest {
     @Test
     void ungroundedAnswerHasNoCitationsAndForcedDisclaimer() {
         when(vectorSearchService.search(knowledgeBaseId, QUESTION, null)).thenReturn(List.of());
-        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("红烧肉要先焯水", "deepseek-chat", false));
+        when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult("红烧肉要先焯水", "deepseek-chat", false));
 
         RagChatResponse response = ragChatService.chat(
                 ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
@@ -127,19 +132,19 @@ class RagChatServiceIntegrationTest {
     @Test
     void continuationInjectsRecentHistoryBeforeCurrentQuestion() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("第一轮回答", "deepseek-chat", false));
+        when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult("第一轮回答", "deepseek-chat", false));
         RagChatResponse first = ragChatService.chat(
                 ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
 
         String followUp = "那二进制退避呢";
         stubHits(knowledgeBaseId, followUp);
-        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("第二轮回答", "deepseek-chat", false));
+        when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult("第二轮回答", "deepseek-chat", false));
         RagChatResponse second = ragChatService.chat(
                 ragChatService.prepare(knowledgeBaseId,
                         new RagChatRequest(followUp, first.sessionId()), 1L));
 
         ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
-        verify(chatModel, times(2)).chat(captor.capture(), any());
+        verify(llmGateway, times(2)).chat(any(), captor.capture(), any());
         ChatRequest secondRequest = captor.getAllValues().get(1);
         assertThat(secondRequest.history()).extracting(ChatTurn::role)
                 .containsExactly("user", "assistant");
@@ -152,7 +157,7 @@ class RagChatServiceIntegrationTest {
     @Test
     void rejectsSessionFromAnotherKnowledgeBase() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any(), any())).thenReturn(new ChatResult("回答", "deepseek-chat", false));
+        when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult("回答", "deepseek-chat", false));
         RagChatResponse first = ragChatService.chat(
                 ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
 
@@ -187,7 +192,7 @@ class RagChatServiceIntegrationTest {
     @Test
     void modelFailureKeepsUserMessageAndPersistsErrorAssistant() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chat(any(), any())).thenThrow(new ChatException("启用大模型必须配置 LLM_API_KEY"));
+        when(llmGateway.chat(any(), any(), any())).thenThrow(new ChatException("启用大模型必须配置 LLM_API_KEY"));
 
         RagChatPreparation preparation = ragChatService.prepare(
                 knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L);
@@ -211,7 +216,7 @@ class RagChatServiceIntegrationTest {
     @Test
     void streamFailureAlsoPersistsErrorAssistant() {
         stubHits(knowledgeBaseId, QUESTION);
-        when(chatModel.chatStream(any(), any(), any()))
+        when(llmGateway.chatStream(any(), any(), any(), any()))
                 .thenThrow(new ChatException("上游流式连接中断"));
 
         RagChatPreparation preparation = ragChatService.prepare(

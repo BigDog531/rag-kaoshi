@@ -10,6 +10,12 @@ import java.util.List;
  */
 public final class RagPromptBuilder {
 
+    /**
+     * 提示词版本：进入问答缓存的键。改任何一句 Prompt 都必须手动 +1，
+     * 否则旧提示词生成的答案会继续被新问题命中。
+     */
+    public static final String PROMPT_VERSION = "1";
+
     /** 未命中时后端强制的标识；模型自己写了就不重复追加。 */
     public static final String NOT_COVERED_MARKER = "知识库未覆盖";
 

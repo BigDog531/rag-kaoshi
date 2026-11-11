@@ -1,6 +1,6 @@
 package com.kaoyan.ragqa.web;
 
-import com.kaoyan.ragqa.repository.UserLlmConfigRepository;
+import com.kaoyan.ragqa.repository.LlmModelProfileRepository;
 import com.kaoyan.ragqa.service.llm.LlmConfigResolver;
 import com.kaoyan.ragqa.service.security.ApiKeyCipher;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,7 +41,7 @@ class UserLlmSettingsTest {
     private MockMvc mockMvc;
 
     @Autowired
-    private UserLlmConfigRepository configRepository;
+    private LlmModelProfileRepository profileRepository;
 
     @Autowired
     private LlmConfigResolver resolver;
@@ -51,7 +51,7 @@ class UserLlmSettingsTest {
 
     @BeforeEach
     void clearConfig() {
-        configRepository.findById(1L).ifPresent(configRepository::delete);
+        profileRepository.findAllOfUser(1L).forEach(profileRepository::delete);
     }
 
     @Test
@@ -76,12 +76,12 @@ class UserLlmSettingsTest {
                 .andExpect(jsonPath("$.apiKeyMasked").value(MASKED))
                 .andExpect(content().string(not(containsString(PLAINTEXT))));
 
-        String stored = configRepository.findById(1L).orElseThrow().getApiKeyCipher();
+        String stored = profileRepository.findDefault(1L).orElseThrow().getApiKeyCipher();
         assertThat(stored).isNotNull().isNotEqualTo(PLAINTEXT);
         assertThat(cipher.decrypt(stored)).isEqualTo(PLAINTEXT);
 
         // 解析器返回解密后的明文给调用方，但绝不进 HTTP 响应
-        assertThat(resolver.resolve(1L).apiKey()).isEqualTo(PLAINTEXT);
+        assertThat(resolver.resolve(1L).config().apiKey()).isEqualTo(PLAINTEXT);
     }
 
     @Test
@@ -91,7 +91,7 @@ class UserLlmSettingsTest {
                         .content("{\"provider\":\"deepseek\",\"baseUrl\":\"https://api.deepseek.com\","
                                 + "\"model\":\"deepseek-chat\",\"apiKey\":\"" + PLAINTEXT + "\"}"))
                 .andExpect(status().isOk());
-        String cipherBefore = configRepository.findById(1L).orElseThrow().getApiKeyCipher();
+        String cipherBefore = profileRepository.findDefault(1L).orElseThrow().getApiKeyCipher();
 
         mockMvc.perform(put("/api/llm/settings")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -102,7 +102,7 @@ class UserLlmSettingsTest {
                 .andExpect(jsonPath("$.model").value("glm-4-flash"))
                 .andExpect(jsonPath("$.apiKeyMasked").value(MASKED));
 
-        String cipherAfter = configRepository.findById(1L).orElseThrow().getApiKeyCipher();
+        String cipherAfter = profileRepository.findDefault(1L).orElseThrow().getApiKeyCipher();
         assertThat(cipherAfter).isEqualTo(cipherBefore);
         assertThat(cipher.decrypt(cipherAfter)).isEqualTo(PLAINTEXT);
     }

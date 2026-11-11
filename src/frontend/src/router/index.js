@@ -25,6 +25,16 @@ const routes = [
     component: () => import('../views/KnowledgeBaseView.vue'),
   },
   {
+    path: '/usage',
+    name: 'usage',
+    component: () => import('../views/UsageView.vue'),
+  },
+  {
+    path: '/eval',
+    name: 'eval',
+    component: () => import('../views/EvalView.vue'),
+  },
+  {
     path: '/settings',
     name: 'settings',
     component: () => import('../views/SettingsView.vue'),
