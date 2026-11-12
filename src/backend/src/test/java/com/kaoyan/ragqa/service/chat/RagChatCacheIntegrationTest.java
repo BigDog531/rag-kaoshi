@@ -78,7 +78,7 @@ class RagChatCacheIntegrationTest {
         questionVector = new float[512];
         questionVector[0] = 1f;
         when(embeddingService.embed(anyString())).thenReturn(questionVector);
-        when(vectorSearchService.search(eq(knowledgeBaseId), anyString(), any(), any(float[].class)))
+        when(vectorSearchService.searchMulti(eq(knowledgeBaseId), anyString(), any(), any(float[].class)))
                 .thenReturn(List.of(new SearchResultResponse(1001L, 247L, "408.md",
                         "CSMA/CD 是载波监听多点接入/碰撞检测协议", 0.75)));
         when(llmGateway.chat(any(), any(), any()))

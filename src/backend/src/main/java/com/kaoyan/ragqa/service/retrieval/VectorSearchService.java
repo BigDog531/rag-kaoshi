@@ -9,7 +9,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 向量检索：问题 → 向量 → 按知识库过滤的余弦 Top-K → 相似度阈值过滤。
@@ -79,6 +82,52 @@ public class VectorSearchService {
         List<ChunkVectorRepository.VectorMatch> neighbors =
                 chunkVectorRepository.findAdjacent(knowledgeBaseId, queryVector, ranges);
         return toResults(ChunkExpansion.merge(hits, neighbors, properties.maxContextChunks()));
+    }
+
+    /**
+     * 多题连问：按题号拆分后逐题检索，再按分数合并去重。
+     * 拆不出多题（或只拆出 1 段）时完全走原 search，单题行为不变。
+     *
+     * 多题路径不做相邻块扩展：每题配额本来就少，扩展会挤占其他题的上下文。
+     * 传入的 queryVector 只代表整体语义，多题时必须对每个子问题重新 embedding。
+     */
+    public List<SearchResultResponse> searchMulti(Long knowledgeBaseId, String query, Integer topK,
+                                                  float[] queryVector) {
+        String trimmed = validateQuery(query);
+        List<String> parts = MultiQuestionSplitter.split(trimmed, properties.multiQuestionMaxParts());
+        if (parts.size() <= 1) {
+            return queryVector == null
+                    ? search(knowledgeBaseId, trimmed, topK)
+                    : search(knowledgeBaseId, trimmed, topK, queryVector);
+        }
+
+        if (knowledgeBaseId == null || !knowledgeBaseRepository.existsById(knowledgeBaseId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
+        }
+        int limit = topK == null ? properties.topK() : topK;
+        if (limit < 1 || limit > MAX_TOP_K) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "topK 必须在 1.." + MAX_TOP_K + " 之间");
+        }
+
+        Map<Long, ChunkVectorRepository.VectorMatch> merged = new LinkedHashMap<>();
+        for (String part : parts) {
+            float[] vector = embeddingService.embed(part);
+            chunkVectorRepository.search(knowledgeBaseId, vector, properties.multiQuestionTopK())
+                    .stream()
+                    .filter(match -> match.score() >= properties.minSimilarity())
+                    .forEach(match -> merged.merge(match.chunkId(), match,
+                            (existing, incoming) ->
+                                    existing.score() >= incoming.score() ? existing : incoming));
+        }
+        List<ChunkVectorRepository.VectorMatch> ordered = merged.values().stream()
+                .sorted(Comparator.comparingDouble(ChunkVectorRepository.VectorMatch::score).reversed())
+                .limit(properties.maxContextChunks())
+                .sorted(Comparator.comparing(ChunkVectorRepository.VectorMatch::documentId)
+                        .thenComparingInt(ChunkVectorRepository.VectorMatch::chunkIndex))
+                .toList();
+        return toResults(ordered);
     }
 
     private static String validateQuery(String query) {

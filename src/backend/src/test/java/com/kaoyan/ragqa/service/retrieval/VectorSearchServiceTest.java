@@ -109,7 +109,7 @@ class VectorSearchServiceTest {
     void appliesSimilarityThreshold() {
         VectorSearchService strict = new VectorSearchService(
                 knowledgeBaseRepository, embeddingService, chunkVectorRepository,
-                new RetrievalProperties(3, 0.999, false, 0, 0, 3));
+                new RetrievalProperties(3, 0.999, false, 0, 0, 3, 3, 6));
 
         assertThat(strict.search(knowledgeBaseId, "载波监听多路访问是怎么冲突检测的", 3))
                 .isEmpty();
@@ -134,7 +134,7 @@ class VectorSearchServiceTest {
     void returnsOnlyHitsWhenExpansionDisabled() {
         VectorSearchService noExpansion = new VectorSearchService(
                 knowledgeBaseRepository, embeddingService, chunkVectorRepository,
-                new RetrievalProperties(3, 0.4, false, 1, 3, 14));
+                new RetrievalProperties(3, 0.4, false, 1, 3, 14, 3, 6));
 
         assertThat(noExpansion.search(knowledgeBaseId, "载波监听多路访问是怎么冲突检测的", 3))
                 .hasSize(1);
@@ -145,5 +145,37 @@ class VectorSearchServiceTest {
         assertThatThrownBy(() -> vectorSearchService.search(999_999L, "CSMA/CD", 3))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("知识库不存在");
+    }
+
+    /** 多题连问：按题号拆分后每题独立检索，两个主题都应被召回。 */
+    @Test
+    void multiQuestionSearchCoversEachSubQuestion() {
+        String multiQuestion = """
+                1. 载波监听多路访问是怎么做冲突检测的？
+                2. 二叉树的中序遍历是什么顺序？
+                """;
+
+        List<SearchResultResponse> results =
+                vectorSearchService.searchMulti(knowledgeBaseId, multiQuestion, null, null);
+
+        assertThat(results).extracting(SearchResultResponse::text)
+                .anyMatch(text -> text.contains("CSMA/CD"))
+                .anyMatch(text -> text.contains("二叉树"));
+        assertThat(results).hasSizeLessThanOrEqualTo(14);
+    }
+
+    /** 单题输入走原 search：拆分不生效，结果与修复前完全一致。 */
+    @Test
+    void multiQuestionSearchFallsBackToSingleSearch() {
+        String singleQuestion = "载波监听多路访问是怎么冲突检测的";
+
+        List<SearchResultResponse> viaMulti =
+                vectorSearchService.searchMulti(knowledgeBaseId, singleQuestion, 3, null);
+        List<SearchResultResponse> viaSingle =
+                vectorSearchService.search(knowledgeBaseId, singleQuestion, 3);
+
+        assertThat(viaMulti).extracting(SearchResultResponse::text)
+                .containsExactlyElementsOf(viaSingle.stream()
+                        .map(SearchResultResponse::text).toList());
     }
 }

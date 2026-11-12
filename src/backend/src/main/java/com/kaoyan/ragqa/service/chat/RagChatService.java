@@ -107,9 +107,7 @@ public class RagChatService {
 
         List<SearchResultResponse> hits = List.of();
         if (cached == null) {
-            hits = queryVector == null
-                    ? vectorSearchService.search(knowledgeBaseId, question, null)
-                    : vectorSearchService.search(knowledgeBaseId, question, null, queryVector);
+            hits = vectorSearchService.searchMulti(knowledgeBaseId, question, null, queryVector);
         }
 
         boolean grounded = cached != null ? cached.grounded() : !hits.isEmpty();

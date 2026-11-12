@@ -16,7 +16,9 @@ public record RetrievalProperties(
         boolean neighborExpand,
         int neighborRadius,
         int expandTopN,
-        int maxContextChunks) {
+        int maxContextChunks,
+        int multiQuestionTopK,
+        int multiQuestionMaxParts) {
 
     public RetrievalProperties {
         if (topK < 1 || topK > 50) {
@@ -35,6 +37,14 @@ public record RetrievalProperties(
         if (maxContextChunks < topK || maxContextChunks > 50) {
             throw new IllegalArgumentException(
                     "app.retrieval.max-context-chunks 必须在 top-k..50 之间");
+        }
+        if (multiQuestionTopK < 1 || multiQuestionTopK > topK) {
+            throw new IllegalArgumentException(
+                    "app.retrieval.multi-question-top-k 必须在 1..top-k 之间");
+        }
+        if (multiQuestionMaxParts < 2 || multiQuestionMaxParts > 10) {
+            throw new IllegalArgumentException(
+                    "app.retrieval.multi-question-max-parts 必须在 2..10 之间");
         }
     }
 

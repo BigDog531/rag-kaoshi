@@ -105,6 +105,10 @@ app:
     expand-top-n: ${RETRIEVAL_EXPAND_TOP_N:3}
     # 扩展后参与编号的块数上限；命中块优先保留，超出的邻居按距离丢弃
     max-context-chunks: ${RETRIEVAL_MAX_CONTEXT_CHUNKS:14}
+    # 多题连问：按题号拆分后每题单独检索的 Top-K；多题路径不做相邻扩展，避免挤占其他题配额
+    multi-question-top-k: ${RETRIEVAL_MULTI_QUESTION_TOP_K:3}
+    # 最多拆成几段；超过上限的部分并入最后一段
+    multi-question-max-parts: ${RETRIEVAL_MULTI_QUESTION_MAX_PARTS:6}
   chat:
     # 问题长度上限；超过直接 400，避免超长文本拖慢检索与模型调用
     max-question-chars: ${CHAT_MAX_QUESTION_CHARS:2000}

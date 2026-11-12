@@ -116,7 +116,7 @@ class RagChatServiceIntegrationTest {
 
     @Test
     void ungroundedAnswerHasNoCitationsAndForcedDisclaimer() {
-        when(vectorSearchService.search(knowledgeBaseId, QUESTION, null)).thenReturn(List.of());
+        when(vectorSearchService.searchMulti(knowledgeBaseId, QUESTION, null, null)).thenReturn(List.of());
         when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult("红烧肉要先焯水", "deepseek-chat", false));
 
         RagChatResponse response = ragChatService.chat(
@@ -232,7 +232,7 @@ class RagChatServiceIntegrationTest {
     @Test
     void failedRetrievalDoesNotLeaveOrphanSession() {
         String uniqueQuestion = "F7-orphan-" + UUID.randomUUID();
-        when(vectorSearchService.search(knowledgeBaseId, uniqueQuestion, null))
+        when(vectorSearchService.searchMulti(knowledgeBaseId, uniqueQuestion, null, null))
                 .thenThrow(new IllegalStateException("向量模型不可用"));
 
         assertThatThrownBy(() -> ragChatService.prepare(knowledgeBaseId,
@@ -245,7 +245,7 @@ class RagChatServiceIntegrationTest {
     }
 
     private void stubHits(long kbId, String question) {
-        when(vectorSearchService.search(kbId, question, null)).thenReturn(List.of(
+        when(vectorSearchService.searchMulti(kbId, question, null, null)).thenReturn(List.of(
                 new SearchResultResponse(1001L, 247L, "408-计算机网络.md",
                         "CSMA/CD 是载波监听多点接入/碰撞检测协议", 0.75),
                 new SearchResultResponse(1002L, 247L, "408-计算机网络.md",
