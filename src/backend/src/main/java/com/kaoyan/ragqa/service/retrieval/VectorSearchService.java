@@ -85,6 +85,42 @@ public class VectorSearchService {
     }
 
     /**
+     * 只返回命中块本身，不做相邻块扩展。
+     * 出题需要“一段可引用的原文”，扩展出来的邻居块会稀释引用校验并把 Prompt 撑大。
+     */
+    public List<SearchResultResponse> searchCore(Long knowledgeBaseId, String query, Integer topK) {
+        String trimmed = validateQuery(query);
+        return searchCore(knowledgeBaseId, trimmed, topK, embeddingService.embed(trimmed));
+    }
+
+    public List<SearchResultResponse> searchCore(Long knowledgeBaseId, String query, Integer topK,
+                                                 float[] queryVector) {
+        if (knowledgeBaseId == null || !knowledgeBaseRepository.existsById(knowledgeBaseId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
+        }
+        validateQuery(query);
+        int limit = topK == null ? properties.topK() : topK;
+        if (limit < 1 || limit > MAX_TOP_K) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "topK 必须在 1.." + MAX_TOP_K + " 之间");
+        }
+        if (queryVector == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "检索向量不能为空");
+        }
+        if (queryVector.length != embeddingService.dimension()) {
+            throw new IllegalStateException("检索向量维度 " + queryVector.length
+                    + " 与配置 " + embeddingService.dimension() + " 不一致");
+        }
+
+        List<ChunkVectorRepository.VectorMatch> hits =
+                chunkVectorRepository.search(knowledgeBaseId, queryVector, limit).stream()
+                        .filter(match -> match.score() >= properties.minSimilarity())
+                        .toList();
+        return toResults(hits);
+    }
+
+    /**
      * 多题连问：按题号拆分后逐题检索，再按分数合并去重。
      * 拆不出多题（或只拆出 1 段）时完全走原 search，单题行为不变。
      *

@@ -15,6 +15,11 @@ const routes = [
     component: () => import('../views/ChatView.vue'),
   },
   {
+    path: '/quiz',
+    name: 'quiz',
+    component: () => import('../views/QuizView.vue'),
+  },
+  {
     path: '/upload',
     name: 'upload',
     component: () => import('../views/UploadView.vue'),

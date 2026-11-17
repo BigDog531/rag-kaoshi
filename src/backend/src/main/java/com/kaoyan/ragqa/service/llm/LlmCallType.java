@@ -7,5 +7,7 @@ public enum LlmCallType {
     DEBUG,
     EVAL,
     /** 评测结果的 LLM 自动评分（裁判调用），单独记账便于区分“跑题”和“阅卷”的花费。 */
-    EVAL_JUDGE
+    EVAL_JUDGE,
+    /** 练习模块按资料出题；单独记账，便于把“学习闭环”的成本和问答成本分开看。 */
+    QUIZ_GENERATE
 }

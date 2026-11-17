@@ -1,0 +1,542 @@
+package com.kaoyan.ragqa.repository;
+
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 学习闭环读写：题目、答题流水、薄弱点、出题任务。
+ *
+ * 口径：
+ *  1) 所有用户数据查询都带 user_id，越权返回空由上层统一转 404；
+ *  2) 题目在生成时写入 source_* 快照，文档/知识库删除后仍可展示；
+ *  3) 题目去重靠 stem_hash；知识库删除后 kb_id 为空，不参与唯一索引。
+ */
+@Repository
+public class QuizRepository {
+
+    public record QuestionRow(
+            Long id, Long userId, Long knowledgeBaseId,
+            Long sourceDocumentId, Long sourceChunkId,
+            String sourceFileName, String sourceExcerpt, String sourceQuote,
+            String questionType, String stem, String stemHash, String optionsJson,
+            String correctOption, String answerText, String explanation,
+            String tag, String chapterPath, String promptVersion,
+            Long profileId, String model, Instant createdAt, String knowledgeBaseName) {
+    }
+
+    public record NewQuestion(
+            Long userId, Long knowledgeBaseId,
+            Long sourceDocumentId, Long sourceChunkId,
+            String sourceFileName, String sourceExcerpt, String sourceQuote,
+            String questionType, String stem, String stemHash, String optionsJson,
+            String correctOption, String answerText, String explanation,
+            String tag, String chapterPath, String promptVersion,
+            Long profileId, String model) {
+    }
+
+    public record SourceChunkRow(
+            Long chunkId, Long documentId, Long knowledgeBaseId,
+            String fileName, int chunkIndex, String rawText) {
+    }
+
+    public record WeakPointRow(
+            Long id, Long userId, Long knowledgeBaseId, String tag, String chapterPath,
+            int mastery, int correctCount, int wrongCount,
+            Instant lastAnsweredAt, Instant nextReviewAt, Instant updatedAt,
+            String knowledgeBaseName) {
+    }
+
+    public record WeakPointValues(
+            Long userId, Long knowledgeBaseId, String tag, String chapterPath,
+            int mastery, int correctCount, int wrongCount,
+            Instant lastAnsweredAt, Instant nextReviewAt) {
+    }
+
+    public record JobRow(
+            Long id, Long userId, Long knowledgeBaseId, String status,
+            int requestedCount, int generatedCount, int failedCount,
+            String errorMessage, Instant startedAt, Instant finishedAt) {
+    }
+
+    public record OverviewRow(
+            int dueCount, int unmasteredCount, int masteredCount,
+            int unansweredCount, int totalQuestions) {
+    }
+
+    private static final String QUESTION_SELECT = """
+            SELECT q.id, q.user_id, q.knowledge_base_id, q.source_document_id, q.source_chunk_id,
+                   q.source_file_name, q.source_excerpt, q.source_quote, q.question_type,
+                   q.stem, q.stem_hash, q.options::text AS options_json, q.correct_option,
+                   q.answer_text, q.explanation, q.tag, q.chapter_path, q.prompt_version,
+                   q.profile_id, q.model, q.created_at, kb.name AS kb_name
+            FROM quiz_question q
+            LEFT JOIN knowledge_base kb ON kb.id = q.knowledge_base_id
+            """;
+
+    private static final RowMapper<QuestionRow> QUESTION_MAPPER = (rs, rowNum) -> new QuestionRow(
+            rs.getLong("id"),
+            rs.getLong("user_id"),
+            rs.getObject("knowledge_base_id", Long.class),
+            rs.getObject("source_document_id", Long.class),
+            rs.getObject("source_chunk_id", Long.class),
+            rs.getString("source_file_name"),
+            rs.getString("source_excerpt"),
+            rs.getString("source_quote"),
+            rs.getString("question_type"),
+            rs.getString("stem"),
+            rs.getString("stem_hash"),
+            rs.getString("options_json"),
+            rs.getString("correct_option"),
+            rs.getString("answer_text"),
+            rs.getString("explanation"),
+            rs.getString("tag"),
+            rs.getString("chapter_path"),
+            rs.getString("prompt_version"),
+            rs.getObject("profile_id", Long.class),
+            rs.getString("model"),
+            toInstant(rs.getTimestamp("created_at")),
+            rs.getString("kb_name"));
+
+    private static final String WEAK_POINT_SELECT = """
+            SELECT w.id, w.user_id, w.knowledge_base_id, w.tag, w.chapter_path, w.mastery,
+                   w.correct_count, w.wrong_count, w.last_answered_at, w.next_review_at,
+                   w.updated_at, kb.name AS kb_name
+            FROM weak_point w
+            LEFT JOIN knowledge_base kb ON kb.id = w.knowledge_base_id
+            """;
+
+    private static final RowMapper<WeakPointRow> WEAK_POINT_MAPPER = (rs, rowNum) -> new WeakPointRow(
+            rs.getLong("id"),
+            rs.getLong("user_id"),
+            rs.getObject("knowledge_base_id", Long.class),
+            rs.getString("tag"),
+            rs.getString("chapter_path"),
+            rs.getInt("mastery"),
+            rs.getInt("correct_count"),
+            rs.getInt("wrong_count"),
+            toInstant(rs.getTimestamp("last_answered_at")),
+            toInstant(rs.getTimestamp("next_review_at")),
+            toInstant(rs.getTimestamp("updated_at")),
+            rs.getString("kb_name"));
+
+    private static final String JOB_SELECT = """
+            SELECT id, user_id, knowledge_base_id, status, requested_count,
+                   generated_count, failed_count, error_message, started_at, finished_at
+            FROM quiz_generation_job
+            """;
+
+    private static final RowMapper<JobRow> JOB_MAPPER = (rs, rowNum) -> new JobRow(
+            rs.getLong("id"),
+            rs.getLong("user_id"),
+            rs.getLong("knowledge_base_id"),
+            rs.getString("status"),
+            rs.getInt("requested_count"),
+            rs.getInt("generated_count"),
+            rs.getInt("failed_count"),
+            rs.getString("error_message"),
+            toInstant(rs.getTimestamp("started_at")),
+            toInstant(rs.getTimestamp("finished_at")));
+
+    private final JdbcTemplate jdbcTemplate;
+
+    public QuizRepository(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    // ---------- 题目 ----------
+
+    public Long insertQuestion(NewQuestion q) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO quiz_question(
+                    user_id, knowledge_base_id, source_document_id, source_chunk_id,
+                    source_file_name, source_excerpt, source_quote, question_type,
+                    stem, stem_hash, options, correct_option, answer_text,
+                    explanation, tag, chapter_path, prompt_version, profile_id, model)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?)
+                RETURNING id
+                """, Long.class,
+                q.userId(), q.knowledgeBaseId(), q.sourceDocumentId(), q.sourceChunkId(),
+                q.sourceFileName(), q.sourceExcerpt(), q.sourceQuote(), q.questionType(),
+                q.stem(), q.stemHash(), q.optionsJson(), q.correctOption(), q.answerText(),
+                q.explanation(), q.tag(), q.chapterPath(), q.promptVersion(), q.profileId(), q.model());
+    }
+
+    public Optional<QuestionRow> findQuestion(Long questionId, Long userId) {
+        return jdbcTemplate.query(QUESTION_SELECT + " WHERE q.id = ? AND q.user_id = ?",
+                QUESTION_MAPPER, questionId, userId).stream().findFirst();
+    }
+
+    public boolean existsStemHash(Long userId, Long knowledgeBaseId, String stemHash) {
+        Boolean exists = jdbcTemplate.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM quiz_question
+                    WHERE user_id = ? AND knowledge_base_id IS NOT DISTINCT FROM ? AND stem_hash = ?
+                )
+                """, Boolean.class, userId, knowledgeBaseId, stemHash);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    public Optional<QuestionRow> findLatestQuestionForTag(Long userId, Long knowledgeBaseId, String tag) {
+        return jdbcTemplate.query(QUESTION_SELECT + """
+                        WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ? AND q.tag = ?
+                        ORDER BY q.created_at DESC, q.id DESC
+                        LIMIT 1
+                        """,
+                QUESTION_MAPPER, userId, knowledgeBaseId, tag).stream().findFirst();
+    }
+
+    public List<QuestionRow> listUnansweredQuestions(Long userId, Long knowledgeBaseId, int limit) {
+        return jdbcTemplate.query(QUESTION_SELECT + """
+                        WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ?
+                          AND NOT EXISTS (
+                              SELECT 1 FROM quiz_record r
+                              WHERE r.question_id = q.id AND r.user_id = ?
+                          )
+                        ORDER BY q.created_at DESC, q.id DESC
+                        LIMIT ?
+                        """,
+                QUESTION_MAPPER, userId, knowledgeBaseId, userId, limit);
+    }
+
+    public int countQuestions(Long userId, Long knowledgeBaseId) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM quiz_question
+                WHERE user_id = ? AND knowledge_base_id IS NOT DISTINCT FROM ?
+                """, Integer.class, userId, knowledgeBaseId);
+        return count == null ? 0 : count;
+    }
+
+    public int countUnansweredQuestions(Long userId, Long knowledgeBaseId) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM quiz_question q
+                WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ?
+                  AND NOT EXISTS (
+                      SELECT 1 FROM quiz_record r
+                      WHERE r.question_id = q.id AND r.user_id = ?
+                  )
+                """, Integer.class, userId, knowledgeBaseId, userId);
+        return count == null ? 0 : count;
+    }
+
+    public List<String> listKnownTags(Long userId, Long knowledgeBaseId, int limit) {
+        return jdbcTemplate.query("""
+                SELECT tag FROM (
+                    SELECT tag, COUNT(*) AS c FROM quiz_question
+                    WHERE user_id = ? AND knowledge_base_id IS NOT DISTINCT FROM ?
+                    GROUP BY tag
+                    UNION ALL
+                    SELECT tag, COUNT(*) AS c FROM weak_point
+                    WHERE user_id = ? AND knowledge_base_id IS NOT DISTINCT FROM ?
+                    GROUP BY tag
+                ) t
+                GROUP BY tag
+                ORDER BY SUM(c) DESC, tag ASC
+                LIMIT ?
+                """, (rs, rowNum) -> rs.getString("tag"),
+                userId, knowledgeBaseId, userId, knowledgeBaseId, limit);
+    }
+
+    // ---------- 出题原文 ----------
+
+    public int countIndexedChunks(Long knowledgeBaseId) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM chunk c
+                JOIN document d ON d.id = c.document_id
+                WHERE c.knowledge_base_id = ? AND d.status = 'INDEXED' AND c.embedding IS NOT NULL
+                """, Integer.class, knowledgeBaseId);
+        return count == null ? 0 : count;
+    }
+
+    public List<SourceChunkRow> findChunksByKeyword(Long knowledgeBaseId, String keyword, int limit) {
+        return jdbcTemplate.query("""
+                        SELECT c.id, c.document_id, c.knowledge_base_id, d.file_name,
+                               c.chunk_index, c.raw_text
+                        FROM chunk c
+                        JOIN document d ON d.id = c.document_id
+                        WHERE c.knowledge_base_id = ? AND d.status = 'INDEXED' AND c.embedding IS NOT NULL
+                          AND c.raw_text ILIKE ?
+                        ORDER BY c.id ASC
+                        LIMIT ?
+                        """,
+                SOURCE_CHUNK_MAPPER, knowledgeBaseId, "%" + keyword + "%", limit);
+    }
+
+    /**
+     * 随机抽样已入库片段，用于“没有薄弱标签时补新章节”。
+     * 只在用户点“生成题目”时执行一次，数据量小、频率低；不用于在线检索热路径。
+     */
+    public List<SourceChunkRow> sampleIndexedChunks(Long knowledgeBaseId, int limit) {
+        return jdbcTemplate.query("""
+                        SELECT c.id, c.document_id, c.knowledge_base_id, d.file_name,
+                               c.chunk_index, c.raw_text
+                        FROM chunk c
+                        JOIN document d ON d.id = c.document_id
+                        WHERE c.knowledge_base_id = ? AND d.status = 'INDEXED' AND c.embedding IS NOT NULL
+                          AND char_length(c.raw_text) BETWEEN 120 AND 2000
+                        ORDER BY random()
+                        LIMIT ?
+                        """,
+                SOURCE_CHUNK_MAPPER, knowledgeBaseId, limit);
+    }
+
+    private static final RowMapper<SourceChunkRow> SOURCE_CHUNK_MAPPER = (rs, rowNum) -> new SourceChunkRow(
+            rs.getLong("id"),
+            rs.getLong("document_id"),
+            rs.getLong("knowledge_base_id"),
+            rs.getString("file_name"),
+            rs.getInt("chunk_index"),
+            rs.getString("raw_text"));
+
+    // ---------- 答题流水 ----------
+
+    public Long insertRecord(Long userId, Long questionId, Long knowledgeBaseId,
+                             String selectedOption, boolean correct, String gradeSource, String source) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO quiz_record(
+                    user_id, question_id, knowledge_base_id, selected_option,
+                    is_correct, grade_source, source)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                RETURNING id
+                """, Long.class,
+                userId, questionId, knowledgeBaseId, selectedOption, correct, gradeSource, source);
+    }
+
+    // ---------- 薄弱点 ----------
+
+    public List<WeakPointRow> listDueWeakPoints(Long userId, Long knowledgeBaseId, int limit) {
+        return jdbcTemplate.query(WEAK_POINT_SELECT + """
+                        WHERE w.user_id = ? AND w.knowledge_base_id = ?
+                          AND w.mastery < 5
+                          AND w.next_review_at IS NOT NULL
+                          AND w.next_review_at <= NOW()
+                        ORDER BY w.next_review_at ASC, w.id ASC
+                        LIMIT ?
+                        """,
+                WEAK_POINT_MAPPER, userId, knowledgeBaseId, limit);
+    }
+
+    public List<WeakPointRow> listWeakPoints(Long userId, Long knowledgeBaseId) {
+        if (knowledgeBaseId == null) {
+            return jdbcTemplate.query(WEAK_POINT_SELECT + """
+                            WHERE w.user_id = ?
+                            ORDER BY w.mastery ASC, w.next_review_at ASC NULLS LAST, w.updated_at DESC
+                            """,
+                    WEAK_POINT_MAPPER, userId);
+        }
+        return jdbcTemplate.query(WEAK_POINT_SELECT + """
+                        WHERE w.user_id = ? AND w.knowledge_base_id = ?
+                        ORDER BY w.mastery ASC, w.next_review_at ASC NULLS LAST, w.updated_at DESC
+                        """,
+                WEAK_POINT_MAPPER, userId, knowledgeBaseId);
+    }
+
+    public Optional<WeakPointRow> findWeakPoint(Long userId, Long knowledgeBaseId, String tag) {
+        return jdbcTemplate.query(WEAK_POINT_SELECT + """
+                        WHERE w.user_id = ? AND w.knowledge_base_id IS NOT DISTINCT FROM ? AND w.tag = ?
+                        """,
+                WEAK_POINT_MAPPER, userId, knowledgeBaseId, tag).stream().findFirst();
+    }
+
+    /**
+     * 答题前锁行：同一标签并发答题时，掌握度推进不会丢更新。
+     * 行不存在时由调用方插入；插入冲突（另一个请求刚建好）由上层重试一次。
+     */
+    public Optional<WeakPointRow> findWeakPointForUpdate(Long userId, Long knowledgeBaseId, String tag) {
+        return jdbcTemplate.query(WEAK_POINT_SELECT + """
+                        WHERE w.user_id = ? AND w.knowledge_base_id IS NOT DISTINCT FROM ? AND w.tag = ?
+                        FOR UPDATE OF w
+                        """,
+                WEAK_POINT_MAPPER, userId, knowledgeBaseId, tag).stream().findFirst();
+    }
+
+    public void insertWeakPoint(WeakPointValues values) {
+        jdbcTemplate.update("""
+                INSERT INTO weak_point(
+                    user_id, knowledge_base_id, tag, chapter_path, mastery,
+                    correct_count, wrong_count, last_answered_at, next_review_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW())
+                """,
+                values.userId(), values.knowledgeBaseId(), values.tag(), values.chapterPath(),
+                values.mastery(), values.correctCount(), values.wrongCount(),
+                timestamp(values.lastAnsweredAt()), timestamp(values.nextReviewAt()));
+    }
+
+    /**
+     * 答题写路径的第一步：保证同一 (user, kb, tag) 只有一行。
+     * 未删库的行由唯一约束兜底；已删库（kb 为 NULL）的归档行在 NULLS DISTINCT 下不参与冲突，
+     * 先用 NOT EXISTS 挡一次，避免每次作答归档题都插一条重复行。
+     * ON CONFLICT DO NOTHING 不抛错，PostgreSQL 事务不会被中止；
+     * 随后 {@link #findWeakPointForUpdate} 锁行，掌握度在锁内推进，避免并发丢更新。
+     */
+    public void insertWeakPointIfAbsent(WeakPointValues values) {
+        jdbcTemplate.update("""
+                INSERT INTO weak_point(
+                    user_id, knowledge_base_id, tag, chapter_path, mastery,
+                    correct_count, wrong_count, last_answered_at, next_review_at, updated_at)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW()
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM weak_point
+                    WHERE user_id = ?
+                      AND knowledge_base_id IS NOT DISTINCT FROM ?
+                      AND tag = ?
+                )
+                ON CONFLICT DO NOTHING
+                """,
+                values.userId(), values.knowledgeBaseId(), values.tag(), values.chapterPath(),
+                values.mastery(), values.correctCount(), values.wrongCount(),
+                timestamp(values.lastAnsweredAt()), timestamp(values.nextReviewAt()),
+                values.userId(), values.knowledgeBaseId(), values.tag());
+    }
+
+    public void updateWeakPoint(Long id, String chapterPath, int mastery,
+                                int correctCount, int wrongCount,
+                                Instant lastAnsweredAt, Instant nextReviewAt) {
+        jdbcTemplate.update("""
+                UPDATE weak_point
+                SET chapter_path = ?, mastery = ?, correct_count = ?, wrong_count = ?,
+                    last_answered_at = ?, next_review_at = ?, updated_at = NOW()
+                WHERE id = ?
+                """,
+                chapterPath, mastery, correctCount, wrongCount,
+                timestamp(lastAnsweredAt), timestamp(nextReviewAt), id);
+    }
+
+    public int countDueWeakPoints(Long userId, Long knowledgeBaseId) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM weak_point
+                WHERE user_id = ? AND knowledge_base_id = ?
+                  AND mastery < 5 AND next_review_at IS NOT NULL AND next_review_at <= NOW()
+                """, Integer.class, userId, knowledgeBaseId);
+        return count == null ? 0 : count;
+    }
+
+    public int countWeakPointsByMastery(Long userId, Long knowledgeBaseId, int mastery) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM weak_point
+                WHERE user_id = ? AND knowledge_base_id = ? AND mastery = ?
+                """, Integer.class, userId, knowledgeBaseId, mastery);
+        return count == null ? 0 : count;
+    }
+
+    public int countUnmasteredWeakPoints(Long userId, Long knowledgeBaseId) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM weak_point
+                WHERE user_id = ? AND knowledge_base_id = ? AND mastery < 5
+                """, Integer.class, userId, knowledgeBaseId);
+        return count == null ? 0 : count;
+    }
+
+    /** 概览：一次查询拿全五个计数，避免概览页连打五次库。 */
+    public OverviewRow overview(Long userId, Long knowledgeBaseId) {
+        return jdbcTemplate.queryForObject("""
+                SELECT
+                    (SELECT COUNT(*) FROM weak_point
+                     WHERE user_id = ? AND knowledge_base_id = ?
+                       AND mastery < 5 AND next_review_at IS NOT NULL AND next_review_at <= NOW())
+                        AS due_count,
+                    (SELECT COUNT(*) FROM weak_point
+                     WHERE user_id = ? AND knowledge_base_id = ? AND mastery < 5)
+                        AS unmastered_count,
+                    (SELECT COUNT(*) FROM weak_point
+                     WHERE user_id = ? AND knowledge_base_id = ? AND mastery = 5)
+                        AS mastered_count,
+                    (SELECT COUNT(*) FROM quiz_question q
+                     WHERE q.user_id = ? AND q.knowledge_base_id = ?
+                       AND NOT EXISTS (
+                           SELECT 1 FROM quiz_record r
+                           WHERE r.question_id = q.id AND r.user_id = ?
+                       )) AS unanswered_count,
+                    (SELECT COUNT(*) FROM quiz_question
+                     WHERE user_id = ? AND knowledge_base_id = ?)
+                        AS total_questions
+                """,
+                (rs, rowNum) -> new OverviewRow(
+                        rs.getInt("due_count"),
+                        rs.getInt("unmastered_count"),
+                        rs.getInt("mastered_count"),
+                        rs.getInt("unanswered_count"),
+                        rs.getInt("total_questions")),
+                userId, knowledgeBaseId,
+                userId, knowledgeBaseId,
+                userId, knowledgeBaseId,
+                userId, knowledgeBaseId, userId,
+                userId, knowledgeBaseId);
+    }
+
+    // ---------- 出题任务 ----------
+
+    public Long insertJob(Long userId, Long knowledgeBaseId, int requestedCount) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO quiz_generation_job(user_id, knowledge_base_id, status, requested_count)
+                VALUES (?, ?, 'RUNNING', ?)
+                RETURNING id
+                """, Long.class, userId, knowledgeBaseId, requestedCount);
+    }
+
+    public Optional<JobRow> findJob(Long jobId) {
+        return jdbcTemplate.query(JOB_SELECT + " WHERE id = ?",
+                JOB_MAPPER, jobId).stream().findFirst();
+    }
+
+    public Optional<JobRow> findJobForUser(Long jobId, Long userId) {
+        return jdbcTemplate.query(JOB_SELECT + " WHERE id = ? AND user_id = ?",
+                JOB_MAPPER, jobId, userId).stream().findFirst();
+    }
+
+    public boolean hasRunningJob(Long userId) {
+        Boolean exists = jdbcTemplate.queryForObject("""
+                SELECT EXISTS(
+                    SELECT 1 FROM quiz_generation_job WHERE user_id = ? AND status = 'RUNNING'
+                )
+                """, Boolean.class, userId);
+        return Boolean.TRUE.equals(exists);
+    }
+
+    public void updateJobCounts(Long jobId, int generatedCount, int failedCount) {
+        jdbcTemplate.update("""
+                UPDATE quiz_generation_job
+                SET generated_count = ?, failed_count = ?
+                WHERE id = ?
+                """, generatedCount, failedCount, jobId);
+    }
+
+    public void finishJob(Long jobId, String status, String errorMessage) {
+        jdbcTemplate.update("""
+                UPDATE quiz_generation_job
+                SET status = ?, error_message = ?, finished_at = NOW()
+                WHERE id = ?
+                """, status, errorMessage, jobId);
+    }
+
+    public int markStaleRunningFailed(String message) {
+        return jdbcTemplate.update("""
+                UPDATE quiz_generation_job
+                SET status = 'FAILED', error_message = ?, finished_at = NOW()
+                WHERE status = 'RUNNING'
+                """, message);
+    }
+
+    /** 测试与局部清理专用：只处理指定用户残留的 RUNNING，避免误杀别人正在跑的任务。 */
+    public int markRunningFailedForUser(Long userId, String message) {
+        return jdbcTemplate.update("""
+                UPDATE quiz_generation_job
+                SET status = 'FAILED', error_message = ?, finished_at = NOW()
+                WHERE status = 'RUNNING' AND user_id = ?
+                """, message, userId);
+    }
+
+    private static Instant toInstant(Timestamp timestamp) {
+        return timestamp == null ? null : timestamp.toInstant();
+    }
+
+    private static Timestamp timestamp(Instant instant) {
+        return instant == null ? null : Timestamp.from(instant);
+    }
+}

@@ -1,0 +1,76 @@
+package com.kaoyan.ragqa.web;
+
+import com.kaoyan.ragqa.service.quiz.QuizGenerationService;
+import com.kaoyan.ragqa.service.quiz.QuizService;
+import com.kaoyan.ragqa.web.auth.AuthUser;
+import com.kaoyan.ragqa.web.auth.CurrentUser;
+import com.kaoyan.ragqa.web.dto.QuizAnswerRequest;
+import com.kaoyan.ragqa.web.dto.QuizAnswerResponse;
+import com.kaoyan.ragqa.web.dto.QuizGenerateRequest;
+import com.kaoyan.ragqa.web.dto.QuizGenerationJobResponse;
+import com.kaoyan.ragqa.web.dto.QuizOverviewResponse;
+import com.kaoyan.ragqa.web.dto.QuizPracticeResponse;
+import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/** 学习闭环接口：出题任务、练习列表、作答判分、概览与薄弱点。 */
+@RestController
+@RequestMapping("/api/quiz")
+public class QuizController {
+
+    private final QuizGenerationService generationService;
+    private final QuizService quizService;
+
+    public QuizController(QuizGenerationService generationService, QuizService quizService) {
+        this.generationService = generationService;
+        this.quizService = quizService;
+    }
+
+    @PostMapping("/generate")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    public QuizGenerationJobResponse generate(@CurrentUser AuthUser user,
+                                              @RequestBody QuizGenerateRequest request) {
+        return generationService.start(user.id(), request);
+    }
+
+    @GetMapping("/generate/{jobId}")
+    public QuizGenerationJobResponse job(@CurrentUser AuthUser user, @PathVariable Long jobId) {
+        return generationService.getJob(user.id(), jobId);
+    }
+
+    @GetMapping("/overview")
+    public QuizOverviewResponse overview(@CurrentUser AuthUser user,
+                                         @RequestParam Long knowledgeBaseId) {
+        return quizService.overview(user.id(), knowledgeBaseId);
+    }
+
+    @GetMapping("/practice")
+    public QuizPracticeResponse practice(@CurrentUser AuthUser user,
+                                         @RequestParam Long knowledgeBaseId,
+                                         @RequestParam(required = false) Integer limit) {
+        return quizService.practice(user.id(), knowledgeBaseId, limit);
+    }
+
+    @PostMapping("/questions/{questionId}/answer")
+    public QuizAnswerResponse answer(@CurrentUser AuthUser user,
+                                     @PathVariable Long questionId,
+                                     @RequestBody QuizAnswerRequest request) {
+        return quizService.answer(user.id(), questionId, request);
+    }
+
+    @GetMapping("/weak-points")
+    public List<QuizWeakPointResponse> weakPoints(@CurrentUser AuthUser user,
+                                                  @RequestParam(required = false) Long knowledgeBaseId) {
+        return quizService.weakPoints(user.id(), knowledgeBaseId);
+    }
+}

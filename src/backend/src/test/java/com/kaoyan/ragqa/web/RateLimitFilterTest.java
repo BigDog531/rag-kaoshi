@@ -54,6 +54,17 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void quizGenerateUsesAiBucketButPollingDoesNot() throws Exception {
+        RateLimitFilter filter = filter(true, 100, 1);
+
+        assertThat(call(filter, "POST", "/api/quiz/generate", "10.0.0.6").getStatus()).isEqualTo(200);
+        assertThat(call(filter, "POST", "/api/quiz/generate", "10.0.0.6").getStatus()).isEqualTo(429);
+        // 轮询只是读任务状态，不烧模型，走普通桶
+        assertThat(call(filter, "GET", "/api/quiz/generate/1", "10.0.0.6").getStatus()).isEqualTo(200);
+        assertThat(call(filter, "GET", "/api/quiz/practice", "10.0.0.6").getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void disabledAllowsEverything() throws Exception {
         RateLimitFilter filter = filter(false, 1, 1);
 

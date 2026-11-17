@@ -21,6 +21,7 @@ public class AsyncConfig {
     public static final String DOCUMENT_PARSE_EXECUTOR = "documentParseExecutor";
     public static final String LLM_STREAM_EXECUTOR = "llmStreamExecutor";
     public static final String EVAL_EXECUTOR = "evalExecutor";
+    public static final String QUIZ_EXECUTOR = "quizExecutor";
 
     @Bean(name = DOCUMENT_PARSE_EXECUTOR)
     public ThreadPoolTaskExecutor documentParseExecutor(ParseProperties properties) {
@@ -64,6 +65,23 @@ public class AsyncConfig {
         executor.setMaxPoolSize(2);
         executor.setQueueCapacity(5);
         executor.setThreadNamePrefix("eval-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setTaskDecorator(mdcPropagating());
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * 练习出题线程池：一次 10 题逐题调用大模型，单并发 + 小队列；
+     * 与评测分开，避免“跑评测”把“出题”堵在队列里。
+     */
+    @Bean(name = QUIZ_EXECUTOR)
+    public ThreadPoolTaskExecutor quizExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(5);
+        executor.setThreadNamePrefix("quiz-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setTaskDecorator(mdcPropagating());
         executor.initialize();
