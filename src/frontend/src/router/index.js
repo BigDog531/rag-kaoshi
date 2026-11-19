@@ -20,6 +20,11 @@ const routes = [
     component: () => import('../views/QuizView.vue'),
   },
   {
+    path: '/analysis',
+    name: 'analysis',
+    component: () => import('../views/AnalysisView.vue'),
+  },
+  {
     path: '/upload',
     name: 'upload',
     component: () => import('../views/UploadView.vue'),

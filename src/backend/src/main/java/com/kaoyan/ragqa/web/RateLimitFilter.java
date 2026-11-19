@@ -32,9 +32,9 @@ import java.util.regex.Pattern;
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    /** 只有真正消耗 LLM 额度的接口单独给更小的配额；出题轮询不在此列。 */
+    /** 只有真正消耗 LLM 额度的接口单独给更小的配额；出题轮询、拆分、确认都不在此列。 */
     private static final Pattern AI_PATH = Pattern.compile(
-            "^/api/knowledge-bases/\\d+/chat(?:/stream)?$|^/api/quiz/generate$");
+            "^/api/knowledge-bases/\\d+/chat(?:/stream)?$|^/api/quiz/generate$|^/api/analysis$");
     /** 登录接口单独更小的配额，防暴力猜密码。 */
     private static final Pattern AUTH_PATH = Pattern.compile("^/api/auth/login$");
     private static final long IDLE_EVICT_MILLIS = Duration.ofMinutes(30).toMillis();

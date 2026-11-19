@@ -65,6 +65,17 @@ class RateLimitFilterTest {
     }
 
     @Test
+    void analysisUsesAiBucketButSplitAndConfirmDoNot() throws Exception {
+        RateLimitFilter filter = filter(true, 100, 1);
+
+        assertThat(call(filter, "POST", "/api/analysis", "10.0.0.7").getStatus()).isEqualTo(200);
+        assertThat(call(filter, "POST", "/api/analysis", "10.0.0.7").getStatus()).isEqualTo(429);
+        // 拆分与确认不烧模型，走普通桶
+        assertThat(call(filter, "POST", "/api/analysis/split", "10.0.0.7").getStatus()).isEqualTo(200);
+        assertThat(call(filter, "POST", "/api/analysis/1/confirm", "10.0.0.7").getStatus()).isEqualTo(200);
+    }
+
+    @Test
     void disabledAllowsEverything() throws Exception {
         RateLimitFilter filter = filter(false, 1, 1);
 

@@ -78,6 +78,7 @@ function callTypeLabel(value) {
       EVAL: '评测',
       EVAL_JUDGE: '自动评分',
       QUIZ_GENERATE: '出题',
+      ANALYSIS: '外部分析',
     }[value] || value
   )
 }

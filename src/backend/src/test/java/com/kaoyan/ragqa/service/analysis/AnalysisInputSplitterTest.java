@@ -1,0 +1,141 @@
+package com.kaoyan.ragqa.service.analysis;
+
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class AnalysisInputSplitterTest {
+
+    @Test
+    void splitsByRoleMarkers() {
+        String text = """
+                题目：为什么 CSMA/CD 不能用于全双工交换式以太网？
+                回答：因为全双工没有冲突，CSMA/CD 的冲突检测没有意义。
+                我的作答：冲突检测依赖共享介质。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("为什么 CSMA/CD 不能用于全双工交换式以太网？");
+        assertThat(result.externalAnswer()).isEqualTo("因为全双工没有冲突，CSMA/CD 的冲突检测没有意义。");
+        assertThat(result.userAnswer()).isEqualTo("冲突检测依赖共享介质。");
+    }
+
+    @Test
+    void supportsMarkdownBoldAndHeadingMarkers() {
+        String text = """
+                ## 题目：PPP 帧的透明传输怎么做？
+                **答**：PPP 使用字节填充，遇到 0x7E 转义。
+                **我的答案**：插入转义字节。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("PPP 帧的透明传输怎么做？");
+        assertThat(result.externalAnswer()).isEqualTo("PPP 使用字节填充，遇到 0x7E 转义。");
+        assertThat(result.userAnswer()).isEqualTo("插入转义字节。");
+    }
+
+    @Test
+    void splitsBySeparatorLines() {
+        String text = """
+                滑动窗口协议的核心是什么？
+                ---
+                核心是发送窗口和接收窗口共同限制未确认帧的数量。
+                ---
+                我写的是窗口大小固定不变。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_SEPARATORS);
+        assertThat(result.question()).isEqualTo("滑动窗口协议的核心是什么？");
+        assertThat(result.externalAnswer()).contains("发送窗口和接收窗口");
+        assertThat(result.userAnswer()).contains("窗口大小固定不变");
+    }
+
+    @Test
+    void fallsBackToParagraphs() {
+        String text = """
+                什么是 CSMA/CA 的退避算法？
+                
+                它使用二进制指数退避，竞争窗口随重传次数翻倍。
+                
+                还需要在发送前先监听信道。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_PARAGRAPHS);
+        assertThat(result.question()).isEqualTo("什么是 CSMA/CA 的退避算法？");
+        assertThat(result.externalAnswer()).contains("二进制指数退避").contains("先监听信道");
+        assertThat(result.userAnswer()).isEmpty();
+    }
+
+    @Test
+    void keepsQuestionWhenMarkersOutOfOrder() {
+        String text = """
+                我的作答：先监听再发送。
+                题目：CSMA/CA 为什么不能完全避免冲突？
+                答：因为无线信道存在隐藏站问题。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.question()).isEqualTo("CSMA/CA 为什么不能完全避免冲突？");
+        assertThat(result.externalAnswer()).isEqualTo("因为无线信道存在隐藏站问题。");
+        assertThat(result.userAnswer()).isEqualTo("先监听再发送。");
+    }
+
+    @Test
+    void usesLeadingTextAsQuestionWhenQuestionMarkerMissing() {
+        String text = """
+                请判断下面这段回答：
+                回答：TCP 和 UDP 都是可靠传输协议。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.question()).isEqualTo("请判断下面这段回答：");
+        assertThat(result.externalAnswer()).isEqualTo("TCP 和 UDP 都是可靠传输协议。");
+    }
+
+    @Test
+    void doesNotTreatProseColonAsMarker() {
+        String text = "答案是：A 和 B 都正确，因为两者描述的是同一机制。";
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_PARAGRAPHS);
+        assertThat(result.question()).isEqualTo(text);
+        assertThat(result.externalAnswer()).isEmpty();
+    }
+
+    @Test
+    void handlesEmptyInput() {
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split("   ");
+
+        assertThat(result.question()).isEmpty();
+        assertThat(result.externalAnswer()).isEmpty();
+        assertThat(result.userAnswer()).isEmpty();
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_PARAGRAPHS);
+    }
+
+    @Test
+    void singleSeparatorYieldsTwoSections() {
+        String text = """
+                以太网最小帧长是多少？
+                ===
+                64 字节，由冲突检测的最远往返时延决定。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_SEPARATORS);
+        assertThat(result.question()).isEqualTo("以太网最小帧长是多少？");
+        assertThat(result.externalAnswer()).contains("64 字节");
+        assertThat(result.userAnswer()).isEmpty();
+    }
+}
