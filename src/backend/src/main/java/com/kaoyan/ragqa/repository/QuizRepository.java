@@ -182,6 +182,16 @@ public class QuizRepository {
         return Boolean.TRUE.equals(exists);
     }
 
+    /** 近似去重的比对基线：最近生成的题干，按新到旧。 */
+    public List<String> listRecentStems(Long userId, Long knowledgeBaseId, int limit) {
+        return jdbcTemplate.query("""
+                SELECT stem FROM quiz_question
+                WHERE user_id = ? AND knowledge_base_id IS NOT DISTINCT FROM ?
+                ORDER BY created_at DESC, id DESC
+                LIMIT ?
+                """, (rs, rowNum) -> rs.getString("stem"), userId, knowledgeBaseId, limit);
+    }
+
     public Optional<QuestionRow> findLatestQuestionForTag(Long userId, Long knowledgeBaseId, String tag) {
         return jdbcTemplate.query(QUESTION_SELECT + """
                         WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ? AND q.tag = ?
@@ -192,6 +202,18 @@ public class QuizRepository {
     }
 
     public List<QuestionRow> listUnansweredQuestions(Long userId, Long knowledgeBaseId, int limit) {
+        if (knowledgeBaseId == null) {
+            return jdbcTemplate.query(QUESTION_SELECT + """
+                            WHERE q.user_id = ?
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM quiz_record r
+                                  WHERE r.question_id = q.id AND r.user_id = ?
+                              )
+                            ORDER BY q.created_at DESC, q.id DESC
+                            LIMIT ?
+                            """,
+                    QUESTION_MAPPER, userId, userId, limit);
+        }
         return jdbcTemplate.query(QUESTION_SELECT + """
                         WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ?
                           AND NOT EXISTS (
@@ -205,6 +227,12 @@ public class QuizRepository {
     }
 
     public int countQuestions(Long userId, Long knowledgeBaseId) {
+        if (knowledgeBaseId == null) {
+            Integer count = jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM quiz_question WHERE user_id = ?
+                    """, Integer.class, userId);
+            return count == null ? 0 : count;
+        }
         Integer count = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM quiz_question
                 WHERE user_id = ? AND knowledge_base_id IS NOT DISTINCT FROM ?
@@ -213,6 +241,17 @@ public class QuizRepository {
     }
 
     public int countUnansweredQuestions(Long userId, Long knowledgeBaseId) {
+        if (knowledgeBaseId == null) {
+            Integer count = jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM quiz_question q
+                    WHERE q.user_id = ?
+                      AND NOT EXISTS (
+                          SELECT 1 FROM quiz_record r
+                          WHERE r.question_id = q.id AND r.user_id = ?
+                      )
+                    """, Integer.class, userId, userId);
+            return count == null ? 0 : count;
+        }
         Integer count = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM quiz_question q
                 WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ?
@@ -311,6 +350,17 @@ public class QuizRepository {
     // ---------- 薄弱点 ----------
 
     public List<WeakPointRow> listDueWeakPoints(Long userId, Long knowledgeBaseId, int limit) {
+        if (knowledgeBaseId == null) {
+            return jdbcTemplate.query(WEAK_POINT_SELECT + """
+                            WHERE w.user_id = ?
+                              AND w.mastery < 5
+                              AND w.next_review_at IS NOT NULL
+                              AND w.next_review_at <= NOW()
+                            ORDER BY w.next_review_at ASC, w.id ASC
+                            LIMIT ?
+                            """,
+                    WEAK_POINT_MAPPER, userId, limit);
+        }
         return jdbcTemplate.query(WEAK_POINT_SELECT + """
                         WHERE w.user_id = ? AND w.knowledge_base_id = ?
                           AND w.mastery < 5
@@ -409,6 +459,14 @@ public class QuizRepository {
     }
 
     public int countDueWeakPoints(Long userId, Long knowledgeBaseId) {
+        if (knowledgeBaseId == null) {
+            Integer count = jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM weak_point
+                    WHERE user_id = ?
+                      AND mastery < 5 AND next_review_at IS NOT NULL AND next_review_at <= NOW()
+                    """, Integer.class, userId);
+            return count == null ? 0 : count;
+        }
         Integer count = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM weak_point
                 WHERE user_id = ? AND knowledge_base_id = ?
@@ -418,6 +476,13 @@ public class QuizRepository {
     }
 
     public int countWeakPointsByMastery(Long userId, Long knowledgeBaseId, int mastery) {
+        if (knowledgeBaseId == null) {
+            Integer count = jdbcTemplate.queryForObject("""
+                    SELECT COUNT(*) FROM weak_point
+                    WHERE user_id = ? AND mastery = ?
+                    """, Integer.class, userId, mastery);
+            return count == null ? 0 : count;
+        }
         Integer count = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM weak_point
                 WHERE user_id = ? AND knowledge_base_id = ? AND mastery = ?
@@ -433,8 +498,39 @@ public class QuizRepository {
         return count == null ? 0 : count;
     }
 
-    /** 概览：一次查询拿全五个计数，避免概览页连打五次库。 */
+    /** 概览：一次查询拿全五个计数，避免概览页连打五次库。knowledgeBaseId 为空表示全库（含归档）。 */
     public OverviewRow overview(Long userId, Long knowledgeBaseId) {
+        if (knowledgeBaseId == null) {
+            return jdbcTemplate.queryForObject("""
+                    SELECT
+                        (SELECT COUNT(*) FROM weak_point
+                         WHERE user_id = ? AND mastery < 5
+                           AND next_review_at IS NOT NULL AND next_review_at <= NOW())
+                            AS due_count,
+                        (SELECT COUNT(*) FROM weak_point
+                         WHERE user_id = ? AND mastery < 5)
+                            AS unmastered_count,
+                        (SELECT COUNT(*) FROM weak_point
+                         WHERE user_id = ? AND mastery = 5)
+                            AS mastered_count,
+                        (SELECT COUNT(*) FROM quiz_question q
+                         WHERE q.user_id = ?
+                           AND NOT EXISTS (
+                               SELECT 1 FROM quiz_record r
+                               WHERE r.question_id = q.id AND r.user_id = ?
+                           )) AS unanswered_count,
+                        (SELECT COUNT(*) FROM quiz_question
+                         WHERE user_id = ?)
+                            AS total_questions
+                    """,
+                    (rs, rowNum) -> new OverviewRow(
+                            rs.getInt("due_count"),
+                            rs.getInt("unmastered_count"),
+                            rs.getInt("mastered_count"),
+                            rs.getInt("unanswered_count"),
+                            rs.getInt("total_questions")),
+                    userId, userId, userId, userId, userId, userId);
+        }
         return jdbcTemplate.queryForObject("""
                 SELECT
                     (SELECT COUNT(*) FROM weak_point
@@ -488,6 +584,16 @@ public class QuizRepository {
     public Optional<JobRow> findJobForUser(Long jobId, Long userId) {
         return jdbcTemplate.query(JOB_SELECT + " WHERE id = ? AND user_id = ?",
                 JOB_MAPPER, jobId, userId).stream().findFirst();
+    }
+
+    /** 刷新页面后恢复轮询：该用户最近一条仍在运行的任务。 */
+    public Optional<JobRow> findRunningJobForUser(Long userId) {
+        return jdbcTemplate.query(JOB_SELECT + """
+                        WHERE user_id = ? AND status = 'RUNNING'
+                        ORDER BY id DESC
+                        LIMIT 1
+                        """,
+                JOB_MAPPER, userId).stream().findFirst();
     }
 
     public boolean hasRunningJob(Long userId) {

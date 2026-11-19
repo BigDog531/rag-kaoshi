@@ -12,6 +12,7 @@ import com.kaoyan.ragqa.web.dto.QuizOverviewResponse;
 import com.kaoyan.ragqa.web.dto.QuizPracticeResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -48,15 +49,22 @@ public class QuizController {
         return generationService.getJob(user.id(), jobId);
     }
 
+    /** 刷新页面后恢复轮询：有运行中任务返回 200，没有返回 204。 */
+    @GetMapping("/generate/running")
+    public ResponseEntity<QuizGenerationJobResponse> running(@CurrentUser AuthUser user) {
+        QuizGenerationJobResponse job = generationService.findRunningJob(user.id()).orElse(null);
+        return job == null ? ResponseEntity.noContent().build() : ResponseEntity.ok(job);
+    }
+
     @GetMapping("/overview")
     public QuizOverviewResponse overview(@CurrentUser AuthUser user,
-                                         @RequestParam Long knowledgeBaseId) {
+                                         @RequestParam(required = false) Long knowledgeBaseId) {
         return quizService.overview(user.id(), knowledgeBaseId);
     }
 
     @GetMapping("/practice")
     public QuizPracticeResponse practice(@CurrentUser AuthUser user,
-                                         @RequestParam Long knowledgeBaseId,
+                                         @RequestParam(required = false) Long knowledgeBaseId,
                                          @RequestParam(required = false) Integer limit) {
         return quizService.practice(user.id(), knowledgeBaseId, limit);
     }

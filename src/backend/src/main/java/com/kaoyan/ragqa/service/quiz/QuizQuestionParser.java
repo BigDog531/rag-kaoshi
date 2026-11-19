@@ -38,6 +38,14 @@ public class QuizQuestionParser {
      */
     public ParsedQuestion parse(String content, List<QuizRepository.SourceChunkRow> candidates,
                                 String fileName) {
+        return parse(content, candidates, fileName, null);
+    }
+
+    /**
+     * @param expectedAnswer 目标答案位置（A–D）；非空时校验模型是否把正确答案放在指定项
+     */
+    public ParsedQuestion parse(String content, List<QuizRepository.SourceChunkRow> candidates,
+                                String fileName, String expectedAnswer) {
         if (content == null || content.isBlank()) {
             throw new QuizQuestionParseException("模型返回为空");
         }
@@ -53,6 +61,10 @@ public class QuizQuestionParser {
         String answer = text(raw.answer()).toUpperCase(Locale.ROOT);
         if (!KEYS.contains(answer)) {
             throw new QuizQuestionParseException("answer 必须是 A–D 之一");
+        }
+        if (expectedAnswer != null && !expectedAnswer.isBlank()
+                && !answer.equals(expectedAnswer.strip().toUpperCase(Locale.ROOT))) {
+            throw new QuizQuestionParseException("正确答案必须放在 " + expectedAnswer.strip().toUpperCase(Locale.ROOT) + " 项");
         }
 
         String explanation = text(raw.explanation());
@@ -86,10 +98,7 @@ public class QuizQuestionParser {
         else {
             chapterPath = truncate(chapterPath, QuizSourceSupport.MAX_CHAPTER_PATH);
         }
-        String tag = truncate(text(raw.tag()), QuizSourceSupport.MAX_TAG);
-        if (tag.isEmpty()) {
-            tag = QuizSourceSupport.tag(chapterPath, sourceFileName);
-        }
+        String tag = QuizTagNormalizer.normalize(text(raw.tag()), chapterPath, sourceFileName);
 
         QuizQuestionDraft draft = new QuizQuestionDraft(
                 stem, options, answer, explanation, sourceQuote, tag, chapterPath);

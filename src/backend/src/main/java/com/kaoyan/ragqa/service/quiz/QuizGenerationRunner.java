@@ -37,6 +37,8 @@ public class QuizGenerationRunner {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final int MAX_ERROR_MESSAGE = 1000;
     private static final int MAX_FAILURE_BRIEF = 120;
+    private static final List<String> ANSWER_KEYS = List.of("A", "B", "C", "D");
+    private static final int RECENT_STEM_LIMIT = 200;
 
     private final QuizRepository quizRepository;
     private final VectorSearchService vectorSearchService;
@@ -68,6 +70,8 @@ public class QuizGenerationRunner {
         try {
             List<String> knownTags = quizRepository.listKnownTags(
                     userId, knowledgeBaseId, QuizPromptBuilder.MAX_KNOWN_TAGS);
+            List<String> recentStems = new ArrayList<>(quizRepository.listRecentStems(
+                    userId, knowledgeBaseId, RECENT_STEM_LIMIT));
             LlmCallContext context = new LlmCallContext(
                     userId, knowledgeBaseId, null, LlmCallType.QUIZ_GENERATE);
 
@@ -75,11 +79,13 @@ public class QuizGenerationRunner {
                 if (generated >= count) {
                     break;
                 }
+                // 正确答案位置按尝试序号轮换，避免历史数据集中在 B。
+                String targetOption = ANSWER_KEYS.get((generated + failed) % ANSWER_KEYS.size());
                 String userPrompt = QuizPromptBuilder.userPrompt(
-                        topic.chunks(), knownTags, topic.chapterPath());
+                        topic.chunks(), knownTags, topic.chapterPath(), targetOption);
                 QuizQuestionParser.ParsedQuestion parsed;
                 try {
-                    parsed = generateWithOneRepair(context, config, topic, userPrompt);
+                    parsed = generateWithOneRepair(context, config, topic, userPrompt, targetOption);
                 }
                 catch (QuizQuestionParseException ex) {
                     failed++;
@@ -101,9 +107,16 @@ public class QuizGenerationRunner {
                     quizRepository.updateJobCounts(jobId, generated, failed);
                     continue;
                 }
+                if (findNearDuplicate(parsed.draft().stem(), recentStems) != null) {
+                    failed++;
+                    failures.add("题干与已有题目过于相似：" + brief(parsed.draft().stem()));
+                    quizRepository.updateJobCounts(jobId, generated, failed);
+                    continue;
+                }
                 try {
                     quizRepository.insertQuestion(toNewQuestion(userId, knowledgeBaseId, parsed, config));
                     generated++;
+                    recentStems.add(parsed.draft().stem());
                 }
                 catch (RuntimeException ex) {
                     failed++;
@@ -127,19 +140,31 @@ public class QuizGenerationRunner {
     }
 
     private QuizQuestionParser.ParsedQuestion generateWithOneRepair(
-            LlmCallContext context, ResolvedLlmConfig config, Topic topic, String userPrompt) {
+            LlmCallContext context, ResolvedLlmConfig config, Topic topic,
+            String userPrompt, String targetOption) {
         String systemPrompt = QuizPromptBuilder.systemPrompt();
         ChatResult first = llmGateway.chat(
                 context, new ChatRequest(systemPrompt, userPrompt, null), config);
         try {
-            return questionParser.parse(first.content(), topic.chunks(), topic.primaryFileName());
+            return questionParser.parse(
+                    first.content(), topic.chunks(), topic.primaryFileName(), targetOption);
         }
         catch (QuizQuestionParseException firstFailure) {
             String repairPrompt = QuizPromptBuilder.repairPrompt(userPrompt, firstFailure.getMessage());
             ChatResult repaired = llmGateway.chat(
                     context, new ChatRequest(systemPrompt, repairPrompt, null), config);
-            return questionParser.parse(repaired.content(), topic.chunks(), topic.primaryFileName());
+            return questionParser.parse(
+                    repaired.content(), topic.chunks(), topic.primaryFileName(), targetOption);
         }
+    }
+
+    private static String findNearDuplicate(String stem, List<String> recentStems) {
+        for (String existing : recentStems) {
+            if (QuizStemSimilarity.isNearDuplicate(stem, existing)) {
+                return existing;
+            }
+        }
+        return null;
     }
 
     /**

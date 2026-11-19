@@ -6,6 +6,7 @@ import com.kaoyan.ragqa.repository.QuizRepository;
 import com.kaoyan.ragqa.web.dto.QuizAnswerRequest;
 import com.kaoyan.ragqa.web.dto.QuizAnswerResponse;
 import com.kaoyan.ragqa.web.dto.QuizOverviewResponse;
+import com.kaoyan.ragqa.web.dto.QuizPracticeItemResponse;
 import com.kaoyan.ragqa.web.dto.QuizPracticeResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -115,7 +116,7 @@ class QuizServiceIntegrationTest {
     }
 
     @Test
-    void fiveConsecutiveCorrectAnswersMarkWeakPointMastered() {
+    void repeatedCorrectBeforeDueOnlyRecordsWithoutAdvancingMastery() {
         long questionId = insertQuestion("进程管理", "A", "CHOICE", "进程和线程在资源分配上的区别是什么？");
 
         QuizAnswerResponse last = null;
@@ -124,15 +125,38 @@ class QuizServiceIntegrationTest {
         }
 
         assertThat(last).isNotNull();
-        assertThat(last.mastery()).isEqualTo(5);
-        assertThat(last.mastered()).isTrue();
+        assertThat(last.mastery()).isEqualTo(1);
+        assertThat(last.mastered()).isFalse();
         assertThat(last.nextReviewAt())
-                .isBetween(Instant.now().plus(30, ChronoUnit.DAYS).minusSeconds(60),
-                        Instant.now().plus(30, ChronoUnit.DAYS).plusSeconds(60));
+                .isBetween(Instant.now().plus(1, ChronoUnit.DAYS).minusSeconds(60),
+                        Instant.now().plus(1, ChronoUnit.DAYS).plusSeconds(60));
         QuizRepository.WeakPointRow weakPoint =
                 quizRepository.findWeakPoint(USER_ID, knowledgeBaseId, "进程管理").orElseThrow();
-        assertThat(weakPoint.mastery()).isEqualTo(5);
+        assertThat(weakPoint.mastery()).isEqualTo(1);
         assertThat(weakPoint.correctCount()).isEqualTo(5);
+    }
+
+    @Test
+    void correctAnswerAfterDueAdvancesMasteryAndStretchesInterval() {
+        long questionId = insertQuestion("进程管理", "A", "CHOICE", "进程和线程在资源分配上的区别是什么？");
+        quizService.answer(USER_ID, questionId, new QuizAnswerRequest("A"));
+        jdbcTemplate.update("""
+                UPDATE weak_point SET next_review_at = NOW() - INTERVAL '1 hour'
+                WHERE user_id = ? AND knowledge_base_id = ? AND tag = ?
+                """, USER_ID, knowledgeBaseId, "进程管理");
+
+        QuizAnswerResponse response = quizService.answer(
+                USER_ID, questionId, new QuizAnswerRequest("A"));
+
+        assertThat(response.mastery()).isEqualTo(2);
+        assertThat(response.mastered()).isFalse();
+        assertThat(response.nextReviewAt())
+                .isBetween(Instant.now().plus(3, ChronoUnit.DAYS).minusSeconds(60),
+                        Instant.now().plus(3, ChronoUnit.DAYS).plusSeconds(60));
+        QuizRepository.WeakPointRow weakPoint =
+                quizRepository.findWeakPoint(USER_ID, knowledgeBaseId, "进程管理").orElseThrow();
+        assertThat(weakPoint.mastery()).isEqualTo(2);
+        assertThat(weakPoint.correctCount()).isEqualTo(2);
     }
 
     @Test
@@ -253,6 +277,32 @@ class QuizServiceIntegrationTest {
             assertThat(point.knowledgeBaseName()).isNull();
             assertThat(point.mastery()).isEqualTo(1);
         });
+    }
+
+    @Test
+    void allScopeStillShowsArchivedRecordsAfterKnowledgeBaseDeletion() {
+        // 共享开发库里可能还有其他到期行，先全部推到未来，只留本题造的到期标签。
+        jdbcTemplate.update("""
+                UPDATE weak_point SET next_review_at = NOW() + INTERVAL '30 days'
+                WHERE user_id = ? AND knowledge_base_id IS NOT NULL
+                """, USER_ID);
+        String tag = "归档全库" + UUID.randomUUID().toString().substring(0, 8);
+        insertWeakPoint(tag, 0, Instant.now().minus(1, ChronoUnit.HOURS));
+        long questionId = insertQuestion(tag, "A", "CHOICE", "归档后全库视图仍应看到这道题吗？");
+
+        jdbcTemplate.update("DELETE FROM knowledge_base WHERE id = ?", knowledgeBaseId);
+
+        QuizOverviewResponse overview = quizService.overview(USER_ID, null);
+        assertThat(overview.dueCount()).isEqualTo(1);
+        assertThat(overview.unmasteredCount()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.unansweredCount()).isGreaterThanOrEqualTo(1);
+        assertThat(overview.totalQuestions()).isGreaterThanOrEqualTo(1);
+
+        QuizPracticeResponse practice = quizService.practice(USER_ID, null, 10);
+        assertThat(practice.dueCount()).isEqualTo(1);
+        assertThat(practice.items())
+                .extracting(QuizPracticeItemResponse::questionId)
+                .contains(questionId);
     }
 
     @Test

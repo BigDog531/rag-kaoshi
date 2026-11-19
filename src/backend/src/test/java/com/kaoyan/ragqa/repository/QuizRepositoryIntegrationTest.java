@@ -165,7 +165,12 @@ class QuizRepositoryIntegrationTest {
 
         assertThat(repository.findWeakPoint(USER_ID, null, "进程管理"))
                 .get().extracting(QuizRepository.WeakPointRow::knowledgeBaseId).isNull();
-        assertThat(repository.countQuestions(USER_ID, null)).isEqualTo(1);
+        // countQuestions(user, null) 现在是「全库」语义；这里只核对本题确实被归档保留。
+        Integer archived = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM quiz_question
+                WHERE user_id = ? AND knowledge_base_id IS NULL AND id = ?
+                """, Integer.class, USER_ID, questionId);
+        assertThat(archived).isEqualTo(1);
     }
 
     @Test

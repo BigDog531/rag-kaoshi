@@ -7,13 +7,21 @@ import {
   getGenerationJob,
   getOverview,
   getPractice,
+  getRunningJob,
   listWeakPoints,
 } from '../api/quiz'
 import { errorMessage } from '../api/http'
 import { useKnowledgeBaseStore } from '../stores/knowledgeBase'
 
+const ALL_SCOPE = 'ALL'
+const SCOPE_KEY = 'kaoyan-rag-quiz-scope'
+
 const store = useKnowledgeBaseStore()
-const { knowledgeBases, selectedKbId, loading: loadingKbs } = store
+const { knowledgeBases, loading: loadingKbs } = store
+
+// 刷题页有自己的范围：除了具体知识库，还允许「全部知识库（含已删除）」。
+// 不复用全局 selectedKbId，避免其他页面拿到 'ALL'。
+const scope = ref(readScope())
 
 const overview = ref(null)
 const weakPoints = ref([])
@@ -25,12 +33,24 @@ const notice = ref('')
 
 const generateCount = ref(10)
 const generating = ref(false)
+const pollTimedOut = ref(false)
 const job = ref(null)
 let pollTimer = null
 let pollCount = 0
+// 每次开始/停止轮询都递增；在途请求回来时序号不一致就丢弃，避免切库后回填旧任务。
+let pollSeq = 0
+// 恢复运行中任务时会把范围切到该任务所属知识库，临时压制 watcher 的清理逻辑。
+let suppressScopeReset = false
 
 const countOptions = [5, 10]
-const canGenerate = computed(() => !!selectedKbId.value && !generating.value)
+const scopeKbId = computed(() => {
+  if (scope.value === ALL_SCOPE) return null
+  const id = Number(scope.value)
+  return Number.isFinite(id) && id > 0 ? id : null
+})
+const hasScope = computed(() => scope.value === ALL_SCOPE || scopeKbId.value !== null)
+const isAllScope = computed(() => scope.value === ALL_SCOPE)
+const canGenerate = computed(() => scopeKbId.value !== null && !generating.value)
 const noKnowledgeBase = computed(() => !loadingKbs.value && knowledgeBases.value.length === 0)
 
 const answeredCount = computed(
@@ -64,13 +84,22 @@ const jobPercent = computed(() => {
 
 onMounted(async () => {
   await store.load()
-  await refreshAll()
+  const changed = initScope()
+  if (!changed) {
+    await refreshAll()
+  }
+  await resumeRunningJob()
 })
 
 onBeforeUnmount(stopPolling)
 
-watch(selectedKbId, async () => {
+watch(scope, async () => {
+  if (suppressScopeReset) {
+    suppressScopeReset = false
+    return
+  }
   stopPolling()
+  pollTimedOut.value = false
   generating.value = false
   job.value = null
   answers.value = {}
@@ -80,8 +109,37 @@ watch(selectedKbId, async () => {
   await refreshAll()
 })
 
+watch(scope, persistScope)
+
+/** 让上次选择的范围继续有效；知识库被删或首次进入时退回第一个库，全删则退到全库视图。 */
+function initScope() {
+  if (scope.value === ALL_SCOPE) return false
+  const exists = knowledgeBases.value.some((kb) => String(kb.id) === scope.value)
+  if (exists) return false
+  // 库全被删时退到全库视图，归档的学习记录仍可复习。
+  scope.value = knowledgeBases.value.length ? String(knowledgeBases.value[0].id) : ALL_SCOPE
+  return true
+}
+
+function readScope() {
+  try {
+    return localStorage.getItem(SCOPE_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}
+
+function persistScope(value) {
+  try {
+    if (value) localStorage.setItem(SCOPE_KEY, value)
+    else localStorage.removeItem(SCOPE_KEY)
+  } catch {
+    // localStorage 不可用时只影响下次默认选中
+  }
+}
+
 async function refreshAll() {
-  if (!selectedKbId.value) {
+  if (!hasScope.value) {
     overview.value = null
     weakPoints.value = []
     practice.value = { dueCount: 0, items: [] }
@@ -98,86 +156,138 @@ async function refreshAll() {
 }
 
 async function loadOverview() {
-  if (!selectedKbId.value) return
-  overview.value = await getOverview(selectedKbId.value)
+  if (!hasScope.value) return
+  overview.value = await getOverview(scopeKbId.value)
 }
 
 async function loadWeakPoints() {
-  if (!selectedKbId.value) return
-  weakPoints.value = await listWeakPoints(selectedKbId.value)
+  if (!hasScope.value) return
+  weakPoints.value = await listWeakPoints(scopeKbId.value)
 }
 
 async function loadPractice() {
-  if (!selectedKbId.value) return
+  if (!hasScope.value) return
   answers.value = {}
-  practice.value = await getPractice(selectedKbId.value, 10)
+  practice.value = await getPractice(scopeKbId.value, 10)
 }
 
 async function generate() {
   if (!canGenerate.value) return
   error.value = ''
   notice.value = ''
+  pollTimedOut.value = false
   generating.value = true
   job.value = null
   try {
     job.value = await generateQuestions({
-      knowledgeBaseId: Number(selectedKbId.value),
+      knowledgeBaseId: scopeKbId.value,
       count: generateCount.value,
     })
     startPolling()
   } catch (e) {
+    if (e?.response?.status === 409 && (await resumeRunningJob())) {
+      return
+    }
     generating.value = false
     error.value = errorMessage(e, '提交出题任务失败')
   }
 }
 
+/** 页面刷新或 409 后接管仍在运行的任务；没有任务返回 false。 */
+async function resumeRunningJob() {
+  let running
+  try {
+    running = await getRunningJob()
+  } catch {
+    return false
+  }
+  if (!running) return false
+  const runningKbId = running.knowledgeBaseId == null ? null : String(running.knowledgeBaseId)
+  if (runningKbId && runningKbId !== scope.value) {
+    const exists = knowledgeBases.value.some((kb) => String(kb.id) === runningKbId)
+    if (!exists) {
+      notice.value = `出题任务 #${running.jobId} 所属知识库已删除，无法继续查看进度。`
+      return false
+    }
+    // 任务归属另一个库：把范围切过去一起刷新，避免任务卡片与下方学习数据对不上。
+    suppressScopeReset = true
+    scope.value = runningKbId
+    answers.value = {}
+    practice.value = { dueCount: 0, items: [] }
+    error.value = ''
+    notice.value = ''
+    await refreshAll()
+  }
+  job.value = running
+  generating.value = true
+  pollTimedOut.value = false
+  startPolling()
+  return true
+}
+
+function continuePolling() {
+  if (!job.value || job.value.status !== 'RUNNING') return
+  pollTimedOut.value = false
+  notice.value = ''
+  startPolling()
+}
+
 function startPolling() {
   stopPolling()
   pollCount = 0
-  pollTimer = setInterval(pollJob, 2000)
+  const seq = ++pollSeq
+  pollTimer = setInterval(() => pollJob(seq), 2000)
 }
 
 function stopPolling() {
+  // 序号先失效，再清定时器；在途请求返回时会因序号不一致被丢弃。
+  pollSeq += 1
   if (pollTimer) {
     clearInterval(pollTimer)
     pollTimer = null
   }
 }
 
-async function pollJob() {
-  if (!job.value) {
+async function pollJob(seq) {
+  const jobId = job.value?.jobId
+  if (!jobId) {
     stopPolling()
     return
   }
   pollCount += 1
+  let next
   try {
-    job.value = await getGenerationJob(job.value.jobId)
-    if (job.value.status !== 'RUNNING') {
-      stopPolling()
-      generating.value = false
-      if (job.value.status === 'SUCCEEDED') {
-        notice.value = `已生成 ${job.value.generatedCount} 道题。`
-      } else if (job.value.status === 'PARTIAL') {
-        notice.value = job.value.failedCount > 0
-          ? `生成 ${job.value.generatedCount} 道，失败 ${job.value.failedCount} 道。${
-              job.value.errorMessage || ''
-            }`
-          : `已生成 ${job.value.generatedCount} 道，未达到目标数量。${job.value.errorMessage || ''}`
-      } else {
-        notice.value = `生成失败：${job.value.errorMessage || '请检查模型配置与资料是否已入库。'}`
-      }
-      await refreshAll()
-      return
-    }
-    if (pollCount >= 150) {
-      stopPolling()
-      generating.value = false
-      notice.value = '出题仍在后台运行，可稍后刷新页面查看结果。'
-    }
+    next = await getGenerationJob(jobId)
   } catch (e) {
+    if (seq !== pollSeq) return
     stopPolling()
     generating.value = false
     error.value = errorMessage(e, '查询出题进度失败')
+    return
+  }
+  if (seq !== pollSeq) return
+  job.value = next
+  if (next.status !== 'RUNNING') {
+    stopPolling()
+    generating.value = false
+    pollTimedOut.value = false
+    if (next.status === 'SUCCEEDED') {
+      notice.value = `已生成 ${next.generatedCount} 道题。`
+    } else if (next.status === 'PARTIAL') {
+      notice.value = next.failedCount > 0
+        ? `生成 ${next.generatedCount} 道，失败 ${next.failedCount} 道。${next.errorMessage || ''}`
+        : `已生成 ${next.generatedCount} 道，未达到目标数量。${next.errorMessage || ''}`
+    } else {
+      notice.value = `生成失败：${next.errorMessage || '请检查模型配置与资料是否已入库。'}`
+    }
+    await refreshAll()
+    return
+  }
+  if (pollCount >= 150) {
+    stopPolling()
+    generating.value = false
+    pollTimedOut.value = true
+    notice.value = '出题仍在后台执行，可点「继续等待」或稍后刷新页面查看结果。'
   }
 }
 
@@ -231,15 +341,16 @@ function formatTime(value) {
     <header class="page-header">
       <h2>刷题与复习</h2>
       <p class="subtitle">
-        题目只从你上传的资料原文出，作答后才给出答案与原文引用；连续答对 5 次才算掌握。
+        题目只从你上传的资料原文出，作答后才给出答案与原文引用；按到期复习逐步推进，5 次才算掌握。
       </p>
     </header>
 
     <section class="card quiz-card quiz-toolbar">
       <div class="field">
         <label class="field-label" for="quiz-kb">知识库</label>
-        <select id="quiz-kb" v-model="selectedKbId" :disabled="loadingKbs || generating">
-          <option v-if="!knowledgeBases.length" value="">暂无知识库</option>
+        <select id="quiz-kb" v-model="scope" :disabled="loadingKbs || generating">
+          <option :value="ALL_SCOPE">全部知识库（含已删除）</option>
+          <option v-if="!knowledgeBases.length" value="" disabled>暂无知识库</option>
           <option v-for="kb in knowledgeBases" :key="kb.id" :value="String(kb.id)">
             {{ kb.name }}
           </option>
@@ -262,6 +373,10 @@ function formatTime(value) {
       建库并上传资料，再回来出题。
     </p>
 
+    <p v-if="isAllScope" class="hint">
+      「全部知识库」用于查看和复习已归档记录；出题需先选择具体知识库。
+    </p>
+
     <p v-if="error" class="message error">{{ error }}</p>
     <p v-if="notice" class="message success">{{ notice }}</p>
 
@@ -280,10 +395,18 @@ function formatTime(value) {
           </div>
         </div>
         <p v-if="job.errorMessage" class="hint">{{ job.errorMessage }}</p>
+        <button
+          v-if="pollTimedOut"
+          class="ghost-button"
+          type="button"
+          @click="continuePolling"
+        >
+          继续等待
+        </button>
       </template>
     </section>
 
-    <section v-if="selectedKbId" class="card quiz-card">
+    <section v-if="hasScope" class="card quiz-card">
       <div class="section-header">
         <h3>学习概览</h3>
         <button class="ghost-button" :disabled="loading" @click="refreshAll">刷新</button>
@@ -314,7 +437,7 @@ function formatTime(value) {
       <p v-else class="hint">加载中…</p>
     </section>
 
-    <section v-if="selectedKbId" class="card quiz-card">
+    <section v-if="hasScope" class="card quiz-card">
       <div class="section-header">
         <div>
           <h3>今日练习</h3>
@@ -400,10 +523,10 @@ function formatTime(value) {
           </details>
           <p class="quiz-mastery">
             <template v-if="answers[item.questionId].result.mastered">
-              已掌握：连续答对 5 次，退出待复习队列。
+              已掌握：完成 5 个复习间隔，退出待复习队列。
             </template>
             <template v-else-if="answers[item.questionId].result.correct">
-              连续答对 {{ answers[item.questionId].result.mastery }} 次，下次复习
+              当前掌握度 {{ answers[item.questionId].result.mastery }}/5，下次复习
               {{ formatTime(answers[item.questionId].result.nextReviewAt) }}。
             </template>
             <template v-else>
@@ -414,7 +537,7 @@ function formatTime(value) {
       </article>
     </section>
 
-    <section v-if="selectedKbId" class="card quiz-card">
+    <section v-if="hasScope" class="card quiz-card">
       <div class="section-header">
         <h3>薄弱点</h3>
         <button class="ghost-button" :disabled="loading" @click="loadWeakPoints">刷新</button>
@@ -435,6 +558,8 @@ function formatTime(value) {
             <tr v-for="point in weakPoints" :key="point.id">
               <td>
                 <span class="user-name">{{ point.tag }}</span>
+                <div v-if="point.knowledgeBaseName" class="hint">{{ point.knowledgeBaseName }}</div>
+                <div v-else-if="!point.knowledgeBaseId" class="hint">已删除的知识库</div>
                 <div v-if="point.chapterPath" class="hint">{{ point.chapterPath }}</div>
               </td>
               <td>

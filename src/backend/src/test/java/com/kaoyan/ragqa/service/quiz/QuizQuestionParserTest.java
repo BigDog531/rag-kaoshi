@@ -168,7 +168,36 @@ class QuizQuestionParserTest {
         QuizQuestionParser.ParsedQuestion parsed = parser.parse(content, List.of(CHUNK), null);
 
         assertThat(parsed.draft().chapterPath()).isEqualTo("第2章 进程管理 > 2.3 线程");
-        assertThat(parsed.draft().tag()).isEqualTo("2.3 线程");
+        assertThat(parsed.draft().tag()).isEqualTo("线程");
+    }
+
+    @Test
+    void acceptsAnswerMatchingTargetOption() {
+        String content = validJson("线程是 CPU 调度的基本单位")
+                .replace("\"answer\":\"A\"", "\"answer\":\"C\"");
+
+        QuizQuestionParser.ParsedQuestion parsed =
+                parser.parse(content, List.of(CHUNK), null, "c");
+
+        assertThat(parsed.draft().answer()).isEqualTo("C");
+    }
+
+    @Test
+    void rejectsAnswerThatIgnoresTargetOption() {
+        String content = validJson("线程是 CPU 调度的基本单位");
+
+        assertThatThrownBy(() -> parser.parse(content, List.of(CHUNK), null, "B"))
+                .isInstanceOf(QuizQuestionParseException.class)
+                .hasMessageContaining("正确答案必须放在 B 项");
+    }
+
+    @Test
+    void normalizesChapterNumberInTag() {
+        String content = validJson("线程是 CPU 调度的基本单位")
+                .replace("\"tag\":\"进程与线程\"", "\"tag\":\"2.3 进程与线程\"");
+
+        assertThat(parser.parse(content, List.of(CHUNK), null).draft().tag())
+                .isEqualTo("进程与线程");
     }
 
     @Test

@@ -15,15 +15,25 @@ export async function getGenerationJob(jobId) {
   return data
 }
 
+/** 刷新后恢复轮询：200 返回运行中的任务，204 表示当前没有任务。 */
+export async function getRunningJob() {
+  const response = await http.get('/quiz/generate/running', {
+    validateStatus: (status) => status === 200 || status === 204,
+  })
+  return response.status === 204 ? null : response.data
+}
+
 export async function getOverview(knowledgeBaseId) {
-  const { data } = await http.get('/quiz/overview', { params: { knowledgeBaseId } })
+  const { data } = await http.get('/quiz/overview', {
+    params: knowledgeBaseId ? { knowledgeBaseId } : {},
+  })
   return data
 }
 
 /** 到期复习优先，不足补未作答新题；响应刻意不含答案。 */
 export async function getPractice(knowledgeBaseId, limit = 10) {
   const { data } = await http.get('/quiz/practice', {
-    params: { knowledgeBaseId, limit },
+    params: knowledgeBaseId ? { knowledgeBaseId, limit } : { limit },
   })
   return data
 }

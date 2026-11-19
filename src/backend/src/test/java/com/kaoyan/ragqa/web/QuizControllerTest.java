@@ -62,7 +62,7 @@ class QuizControllerTest {
     void generateReturnsAcceptedWithJobBody() throws Exception {
         when(generationService.start(eq(7L), any(QuizGenerateRequest.class)))
                 .thenReturn(new QuizGenerationJobResponse(
-                        3L, "RUNNING", 10, 0, 0, null,
+                        3L, 5L, "RUNNING", 10, 0, 0, null,
                         Instant.parse("2026-11-17T08:00:00Z"), null));
 
         mockMvc.perform(post("/api/quiz/generate")
@@ -85,6 +85,39 @@ class QuizControllerTest {
                 .andExpect(jsonPath("$.masteredCount").value(6))
                 .andExpect(jsonPath("$.unansweredCount").value(8))
                 .andExpect(jsonPath("$.totalQuestions").value(10));
+    }
+
+    @Test
+    void overviewWithoutKnowledgeBaseUsesAllScope() throws Exception {
+        when(quizService.overview(7L, null)).thenReturn(new QuizOverviewResponse(1, 2, 3, 4, 5));
+
+        mockMvc.perform(get("/api/quiz/overview"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dueCount").value(1))
+                .andExpect(jsonPath("$.totalQuestions").value(5));
+    }
+
+    @Test
+    void runningReturnsJobWhenOneIsRunning() throws Exception {
+        when(generationService.findRunningJob(7L)).thenReturn(java.util.Optional.of(
+                new QuizGenerationJobResponse(
+                        3L, 5L, "RUNNING", 10, 2, 0, null,
+                        Instant.parse("2026-11-17T08:00:00Z"), null)));
+
+        mockMvc.perform(get("/api/quiz/generate/running"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.jobId").value(3))
+                .andExpect(jsonPath("$.knowledgeBaseId").value(5))
+                .andExpect(jsonPath("$.status").value("RUNNING"))
+                .andExpect(jsonPath("$.generatedCount").value(2));
+    }
+
+    @Test
+    void runningReturnsNoContentWhenIdle() throws Exception {
+        when(generationService.findRunningJob(7L)).thenReturn(java.util.Optional.empty());
+
+        mockMvc.perform(get("/api/quiz/generate/running"))
+                .andExpect(status().isNoContent());
     }
 
     @Test

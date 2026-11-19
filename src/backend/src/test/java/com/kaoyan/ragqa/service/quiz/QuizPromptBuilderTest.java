@@ -22,7 +22,8 @@ class QuizPromptBuilderTest {
                 .contains("完整句子")
                 .contains("冒号前的引导句")
                 .contains("元信息题")
-                .contains("正确答案不要固定在 A")
+                .contains("正确答案的位置由用户消息指定")
+                .contains("必须严格遵守，不得固定在 A")
                 .contains("最小节标题")
                 .contains("四个选项 A–D 只有一个正确答案")
                 .contains("以上都对")
@@ -38,7 +39,8 @@ class QuizPromptBuilderTest {
                 List.of(chunk(1, "操作系统笔记.md", "第1章 操作系统 > 1.2 进程管理\n进程是资源分配的基本单位。"),
                         chunk(2, "网络笔记.md", "第2章 网络层 > 2.1 IP\nIP 地址用于标识主机。")),
                 List.of("进程管理", "IP 地址"),
-                "第1章 操作系统 > 1.2 进程管理");
+                "第1章 操作系统 > 1.2 进程管理",
+                null);
 
         assertThat(prompt)
                 .startsWith("<资料>")
@@ -56,7 +58,7 @@ class QuizPromptBuilderTest {
                 .toList();
         List<String> tags = IntStream.rangeClosed(1, 35).mapToObj(i -> "标签" + i).toList();
 
-        String prompt = QuizPromptBuilder.userPrompt(chunks, tags, null);
+        String prompt = QuizPromptBuilder.userPrompt(chunks, tags, null, null);
 
         assertThat(prompt)
                 .contains("[4] 来源：file-4.md")
@@ -69,7 +71,7 @@ class QuizPromptBuilderTest {
     @Test
     void userPromptWithoutTagsExplainsNewTagAllowed() {
         String prompt = QuizPromptBuilder.userPrompt(
-                List.of(chunk(1, "a.md", "第1章\n正文")), List.of(), null);
+                List.of(chunk(1, "a.md", "第1章\n正文")), List.of(), null, null);
 
         assertThat(prompt).contains("<已有标签>（暂无，可新建）</已有标签>");
     }
@@ -78,12 +80,23 @@ class QuizPromptBuilderTest {
     void userPromptDoesNotLeakAnswerOrExplanation() {
         String prompt = QuizPromptBuilder.userPrompt(
                 List.of(chunk(1, "a.md", "第1章\n进程是资源分配的基本单位。")),
-                List.of("进程管理"), "第1章");
+                List.of("进程管理"), "第1章", null);
 
         assertThat(prompt)
                 .doesNotContain("正确答案")
                 .doesNotContain("解析：")
                 .doesNotContain("answer");
+    }
+
+    @Test
+    void userPromptCarriesTargetAnswerPosition() {
+        String prompt = QuizPromptBuilder.userPrompt(
+                List.of(chunk(1, "a.md", "第1章\n进程是资源分配的基本单位。")),
+                List.of("进程管理"), "第1章", "C");
+
+        assertThat(prompt)
+                .contains("本题正确答案必须且只能放在 C 项，四个选项内容不得因此改变。")
+                .endsWith("请依据以上资料出 1 道四选一单选题。");
     }
 
     @Test

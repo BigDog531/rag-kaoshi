@@ -151,12 +151,38 @@ class QuizGenerationRunnerTest {
     }
 
     @Test
+    void skipsNearDuplicateStemWithoutInserting() {
+        String hash = QuizTextNormalizer.stemHash(STEM);
+        quizRepository.insertQuestion(new QuizRepository.NewQuestion(
+                USER_ID, knowledgeBaseId, null, chunkId, "进程管理.md",
+                RAW_TEXT, "线程是 CPU 调度的基本单位",
+                "CHOICE", STEM, hash,
+                "[{\"key\":\"A\",\"text\":\"对\"}]", "A", null,
+                "这是已有题目的解析内容，用来验证去重逻辑。", "线程", "第2章 进程管理 > 2.3 线程",
+                "1", null, "test-model"));
+        String nearStem = "进程与线程在资源分配和调度上的主要区别是什么呢？";
+        when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
+                .thenReturn(result(validJson("线程是 CPU 调度的基本单位", nearStem)));
+        long jobId = quizRepository.insertJob(USER_ID, knowledgeBaseId, 1);
+
+        runner.runSync(jobId, USER_ID, knowledgeBaseId, config(), 1);
+
+        QuizRepository.JobRow job = quizRepository.findJob(jobId).orElseThrow();
+        assertThat(job.status()).isEqualTo("FAILED");
+        assertThat(job.generatedCount()).isZero();
+        assertThat(job.failedCount()).isEqualTo(1);
+        assertThat(job.errorMessage()).contains("过于相似");
+        assertThat(quizRepository.countQuestions(USER_ID, knowledgeBaseId)).isEqualTo(1);
+        verify(chatModel, times(1)).chat(any(ChatRequest.class), any(LlmConfig.class));
+    }
+
+    @Test
     void continuesAfterOneBadTopicAndFinishesPartial() {
         insertChunk(1, RAW_TEXT);
         when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
                 .thenReturn(result("抱歉，我无法出题"),
                         result("抱歉，我无法出题"),
-                        result(validJson("线程是 CPU 调度的基本单位", STEM)));
+                        result(validJson("线程是 CPU 调度的基本单位", STEM, "B")));
         long jobId = quizRepository.insertJob(USER_ID, knowledgeBaseId, 2);
 
         runner.runSync(jobId, USER_ID, knowledgeBaseId, config(), 2);
@@ -214,17 +240,21 @@ class QuizGenerationRunnerTest {
     private static final String STEM = "进程与线程在资源分配和调度上的主要区别是什么？";
 
     private static String validJson(String quote, String stem) {
+        return validJson(quote, stem, "A");
+    }
+
+    private static String validJson(String quote, String stem, String answer) {
         return """
                 {"stem":"%s",
                  "options":[{"key":"A","text":"进程是资源分配的基本单位，线程是 CPU 调度的基本单位"},
                             {"key":"B","text":"线程是资源分配的基本单位，进程是 CPU 调度的基本单位"},
                             {"key":"C","text":"两者都只负责 CPU 调度"},
                             {"key":"D","text":"两者都只负责资源分配"}],
-                 "answer":"A",
+                 "answer":"%s",
                  "explanation":"原文明确写出进程是资源分配的基本单位、线程是 CPU 调度的基本单位。B 把两者说反；C、D 都只强调一个职责，与原文不符。",
                  "sourceQuote":"%s",
                  "tag":"进程与线程",
                  "chapterPath":"第2章 进程管理 > 2.3 线程"}
-                """.formatted(stem, quote);
+                """.formatted(stem, answer, quote);
     }
 }

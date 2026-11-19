@@ -13,6 +13,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.Optional;
+
 /** 出题门面：请求线程完成鉴权、配置解析与任务落库，再把慢活交给 quizExecutor。 */
 @Service
 public class QuizGenerationService {
@@ -83,9 +85,15 @@ public class QuizGenerationService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "出题任务不存在"));
     }
 
+    /** 页面刷新后恢复轮询用：返回该用户最近一条 RUNNING 任务。 */
+    public Optional<QuizGenerationJobResponse> findRunningJob(Long userId) {
+        return quizRepository.findRunningJobForUser(userId)
+                .map(QuizGenerationService::toResponse);
+    }
+
     private static QuizGenerationJobResponse toResponse(QuizRepository.JobRow row) {
         return new QuizGenerationJobResponse(
-                row.id(), row.status(), row.requestedCount(),
+                row.id(), row.knowledgeBaseId(), row.status(), row.requestedCount(),
                 row.generatedCount(), row.failedCount(), row.errorMessage(),
                 row.startedAt(), row.finishedAt());
     }

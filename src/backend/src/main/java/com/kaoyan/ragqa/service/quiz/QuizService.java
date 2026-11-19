@@ -20,6 +20,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -50,7 +51,9 @@ public class QuizService {
     }
 
     public QuizOverviewResponse overview(Long userId, Long knowledgeBaseId) {
-        accessService.requireOwnedKb(knowledgeBaseId, userId);
+        if (knowledgeBaseId != null) {
+            accessService.requireOwnedKb(knowledgeBaseId, userId);
+        }
         QuizRepository.OverviewRow row = quizRepository.overview(userId, knowledgeBaseId);
         return new QuizOverviewResponse(
                 row.dueCount(), row.unmasteredCount(), row.masteredCount(),
@@ -62,7 +65,9 @@ public class QuizService {
      * dueCount 只数标签，不数题目（计划 D6）。
      */
     public QuizPracticeResponse practice(Long userId, Long knowledgeBaseId, Integer limit) {
-        accessService.requireOwnedKb(knowledgeBaseId, userId);
+        if (knowledgeBaseId != null) {
+            accessService.requireOwnedKb(knowledgeBaseId, userId);
+        }
         int size = limit == null ? DEFAULT_PRACTICE_LIMIT : limit;
         if (size < 1 || size > MAX_PRACTICE_LIMIT) {
             throw badRequest("limit 必须在 1.." + MAX_PRACTICE_LIMIT + " 之间");
@@ -73,7 +78,8 @@ public class QuizService {
 
         for (QuizRepository.WeakPointRow due
                 : quizRepository.listDueWeakPoints(userId, knowledgeBaseId, size)) {
-            quizRepository.findLatestQuestionForTag(userId, knowledgeBaseId, due.tag())
+            // 归档标签的 knowledge_base_id 为 NULL，按标签自己的库去找题，全库视图下也能取到归档题。
+            quizRepository.findLatestQuestionForTag(userId, due.knowledgeBaseId(), due.tag())
                     .filter(question -> usedQuestionIds.add(question.id()))
                     .ifPresent(question -> items.add(toPracticeItem(question, true, due.mastery())));
         }
@@ -86,7 +92,7 @@ public class QuizService {
                 if (!usedQuestionIds.add(question.id())) {
                     continue;
                 }
-                int mastery = quizRepository.findWeakPoint(userId, knowledgeBaseId, question.tag())
+                int mastery = quizRepository.findWeakPoint(userId, question.knowledgeBaseId(), question.tag())
                         .map(QuizRepository.WeakPointRow::mastery)
                         .orElse(0);
                 items.add(toPracticeItem(question, false, mastery));
@@ -142,16 +148,27 @@ public class QuizService {
 
     private QuizReviewScheduler.Decision advanceWeakPoint(
             Long userId, Long knowledgeBaseId, String tag, String chapterPath, boolean correct) {
-        Instant now = Instant.now();
+        // PostgreSQL timestamptz 只到微秒；这里先截断，保证本次响应与随后读库的值一致。
+        Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
         quizRepository.insertWeakPointIfAbsent(new QuizRepository.WeakPointValues(
                 userId, knowledgeBaseId, tag, chapterPath, 0, 0, 0, null, null));
         QuizRepository.WeakPointRow current = quizRepository
                 .findWeakPointForUpdate(userId, knowledgeBaseId, tag)
                 .orElseThrow(() -> new IllegalStateException("薄弱点初始化失败"));
 
-        QuizReviewScheduler.Decision decision = correct
-                ? QuizReviewScheduler.afterCorrect(current.mastery(), now)
-                : QuizReviewScheduler.afterWrong(now);
+        boolean due = current.nextReviewAt() == null || !current.nextReviewAt().isAfter(now);
+        QuizReviewScheduler.Decision decision;
+        if (!correct) {
+            decision = QuizReviewScheduler.afterWrong(now);
+        }
+        else if (due) {
+            decision = QuizReviewScheduler.afterCorrect(current.mastery(), now);
+        }
+        else {
+            // 未到期重复答对只记流水，不再推进掌握度，避免同一考点连续刷满。
+            decision = new QuizReviewScheduler.Decision(
+                    current.mastery(), current.nextReviewAt(), current.mastery() >= QuizReviewScheduler.MAX_MASTERY);
+        }
         String nextChapterPath = chapterPath == null || chapterPath.isBlank()
                 ? current.chapterPath()
                 : chapterPath;
