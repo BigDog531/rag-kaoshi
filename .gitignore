@@ -24,9 +24,12 @@ yarn-error.log*
 pnpm-debug.log*
 
 # ===== 运行时数据 =====
-# 资料/上传文件属于个人内容，不进入公开仓库；仅保留目录占位
+# 上传文件、模型、临时样本不进公开仓库；知识库 Markdown 源码进仓库
 data/*
 !data/.gitkeep
+!data/knowledge/
+data/knowledge/*
+!data/knowledge/*.md
 logs/
 
 # ===== IDE / 系统 =====
