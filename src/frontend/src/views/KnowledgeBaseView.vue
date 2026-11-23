@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import AppIcon from '../components/AppIcon.vue'
 import { errorMessage } from '../api/http'
 import {
   createKnowledgeBase,
@@ -50,7 +51,11 @@ watch(
   { immediate: true },
 )
 
-onMounted(() => store.load())
+onMounted(() => {
+  store.load()
+  document.addEventListener('click', onDocumentClick)
+})
+onBeforeUnmount(() => document.removeEventListener('click', onDocumentClick))
 
 async function submit() {
   const trimmed = name.value.trim()
@@ -76,6 +81,7 @@ async function submit() {
 }
 
 function startEdit(kb) {
+  closeMenus()
   editingId.value = kb.id
   editName.value = kb.name
   editDescription.value = kb.description ?? ''
@@ -107,6 +113,7 @@ async function saveEdit(kb) {
 }
 
 async function removeKb(kb) {
+  closeMenus()
   const ok = window.confirm(
     `确认删除知识库「${kb.name}」？\n\n该库的全部文档、分块和会话历史会一起删除，且无法恢复。`,
   )
@@ -133,6 +140,7 @@ function backupFileName(kb) {
 }
 
 async function downloadBackup(kb) {
+  closeMenus()
   if (exportingId.value !== null) return
   exportingId.value = kb.id
   actionError.value = ''
@@ -159,6 +167,21 @@ function onImportFileChange(event) {
   importFile.value = event.target.files?.[0] ?? null
   importResult.value = null
   importError.value = ''
+}
+
+function closeMenus(except) {
+  document.querySelectorAll('details.row-menu[open]').forEach((item) => {
+    if (item !== except) item.open = false
+  })
+}
+
+// summary 的 click 先于 details 默认展开执行：只关掉其他菜单，当前菜单交给浏览器切换
+function onSummaryClick(event) {
+  closeMenus(event.currentTarget.closest('details.row-menu'))
+}
+
+function onDocumentClick(event) {
+  if (!event.target.closest?.('.row-menu')) closeMenus()
 }
 
 async function submitImport() {
@@ -228,11 +251,18 @@ async function submitImport() {
             </div>
             <div class="kb-side">
               <span v-if="String(kb.id) === selectedKbId" class="badge badge-indexed">当前使用</span>
-              <button class="ghost-button" :disabled="exportingId === kb.id" @click.stop="downloadBackup(kb)">
-                {{ exportingId === kb.id ? '导出中…' : '导出' }}
-              </button>
-              <button class="ghost-button" @click.stop="startEdit(kb)">编辑</button>
-              <button class="danger-button" @click.stop="removeKb(kb)">删除</button>
+              <details class="row-menu" @click.stop>
+                <summary title="更多操作" aria-label="更多操作" @click="onSummaryClick">
+                  <AppIcon name="more" />
+                </summary>
+                <div class="row-menu-panel">
+                  <button class="ghost-button" :disabled="exportingId === kb.id" @click.stop="downloadBackup(kb)">
+                    {{ exportingId === kb.id ? '导出中…' : '导出备份' }}
+                  </button>
+                  <button class="ghost-button" @click.stop="startEdit(kb)">编辑</button>
+                  <button class="danger-button" @click.stop="removeKb(kb)">删除</button>
+                </div>
+              </details>
             </div>
           </template>
         </li>
@@ -277,7 +307,7 @@ async function submitImport() {
           </option>
         </select>
       </label>
-      <label class="field">
+      <label class="field file-field">
         <span class="field-label">备份包（.zip）</span>
         <input
           ref="importInput"

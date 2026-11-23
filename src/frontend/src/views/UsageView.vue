@@ -93,7 +93,7 @@ function callTypeLabel(value) {
       </p>
     </header>
 
-    <section class="card usage-card">
+    <section class="card">
       <div class="section-header">
         <div class="range-switch">
           <button
@@ -198,50 +198,3 @@ function callTypeLabel(value) {
     </section>
   </main>
 </template>
-
-<style scoped>
-.usage-card {
-  max-width: 100%;
-}
-
-.range-switch {
-  display: flex;
-  gap: 8px;
-}
-
-.ghost-button.active {
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.usage-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 12px;
-}
-
-.usage-stat {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 14px 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: var(--bg);
-}
-
-.usage-stat-label {
-  font-size: 13px;
-  color: var(--text);
-}
-
-.usage-stat-value {
-  font-size: 22px;
-  color: var(--text-h);
-}
-
-h3 {
-  margin-bottom: 8px;
-}
-</style>

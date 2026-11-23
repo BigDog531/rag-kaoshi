@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071e3'/%3E%3Ctext x='16' y='21' font-family='-apple-system,sans-serif' font-size='11' font-weight='700' text-anchor='middle' fill='white'%3E408%3C/text%3E%3C/svg%3E" />
+    <title>UI 方案总览 · 考研知识库问答</title>
+    <link rel="stylesheet" href="./preview.css" />
+    <style>
+      body {
+        --text: #1d1d1f;
+        --text-2: #6e6e73;
+        --text-3: #86868b;
+        --border: rgba(0, 0, 0, 0.08);
+        --accent: #0071e3;
+        background: linear-gradient(180deg, #f6f7f9 0%, #eef0f4 100%);
+        color: var(--text);
+      }
+
+      .gallery {
+        width: min(1180px, calc(100% - 40px));
+        margin: 0 auto;
+        padding: 56px 0 72px;
+      }
+
+      .gallery-head {
+        max-width: 720px;
+        margin-bottom: 34px;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--text-2);
+      }
+
+      .eyebrow::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--accent);
+      }
+
+      .gallery-head h1 {
+        margin: 12px 0 10px;
+        font-size: 40px;
+        font-weight: 700;
+        letter-spacing: -0.035em;
+        line-height: 1.15;
+      }
+
+      .gallery-head p {
+        margin: 0;
+        font-size: 15px;
+        line-height: 1.7;
+        color: var(--text-2);
+      }
+
+      .gallery-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .gallery-card {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03), 0 14px 40px rgba(0, 0, 0, 0.05);
+      }
+
+      .thumb {
+        position: relative;
+        height: 190px;
+        padding: 24px 20px 0;
+        overflow: hidden;
+      }
+
+      .thumb-a {
+        background: radial-gradient(420px 260px at 20% 0%, #e2eaf7 0%, #eef1f6 50%, #e9e6ef 100%);
+      }
+
+      .thumb-b {
+        background: linear-gradient(180deg, #fbfaf8 0%, #f2f0eb 100%);
+      }
+
+      .thumb-c {
+        background: radial-gradient(420px 260px at 70% 0%, #2c3340 0%, #1d1f24 60%, #151517 100%);
+      }
+
+      .mini-window {
+        display: flex;
+        height: 100%;
+        overflow: hidden;
+        border-radius: 10px 10px 0 0;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
+      }
+
+      .thumb-b .mini-window {
+        display: block;
+        border: 1px solid #e7e4de;
+        border-radius: 8px 8px 0 0;
+        background: #f7f6f3;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.06);
+      }
+
+      .mini-side {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        width: 52px;
+        padding: 12px 8px;
+        background: rgba(246, 246, 248, 0.86);
+        border-right: 1px solid rgba(0, 0, 0, 0.06);
+      }
+
+      .thumb-c .mini-side {
+        background: rgba(38, 38, 40, 0.9);
+        border-right-color: rgba(255, 255, 255, 0.08);
+      }
+
+      .mini-side i {
+        display: block;
+        height: 8px;
+        border-radius: 3px;
+        background: rgba(0, 0, 0, 0.1);
+      }
+
+      .mini-side i:first-child {
+        height: 14px;
+        background: #0071e3;
+      }
+
+      .thumb-c .mini-side i {
+        background: rgba(255, 255, 255, 0.14);
+      }
+
+      .thumb-c .mini-side i:first-child {
+        background: #0a84ff;
+      }
+
+      .mini-main {
+        flex: 1;
+        padding: 14px;
+        background: #fff;
+      }
+
+      .thumb-c .mini-main {
+        background: #1c1c1e;
+      }
+
+      .mini-topbar {
+        height: 9px;
+        margin-bottom: 12px;
+        border-radius: 4px;
+        background: #ececee;
+      }
+
+      .thumb-c .mini-topbar {
+        background: #2c2c2e;
+      }
+
+      .mini-line {
+        height: 7px;
+        margin-bottom: 7px;
+        border-radius: 4px;
+        background: #ededf0;
+      }
+
+      .thumb-c .mini-line {
+        background: #333336;
+      }
+
+      .mini-line.w60 {
+        width: 60%;
+      }
+
+      .mini-line.w80 {
+        width: 80%;
+      }
+
+      .mini-line.accent {
+        width: 38%;
+        background: rgba(0, 113, 227, 0.24);
+      }
+
+      .thumb-c .mini-line.accent {
+        background: rgba(10, 132, 255, 0.32);
+      }
+
+      .mini-box {
+        height: 46px;
+        margin-top: 12px;
+        border: 1px solid rgba(0, 0, 0, 0.06);
+        border-radius: 7px;
+        background: #fafafb;
+      }
+
+      .thumb-c .mini-box {
+        background: #242426;
+        border-color: rgba(255, 255, 255, 0.08);
+      }
+
+      .mini-box.short {
+        height: 30px;
+      }
+
+      .mini-navbar {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        margin-bottom: 14px;
+      }
+
+      .mini-navbar i {
+        display: block;
+        width: 22px;
+        height: 8px;
+        border-radius: 4px;
+        background: #e9e6e0;
+      }
+
+      .mini-navbar i:first-child {
+        width: 30px;
+        background: rgba(0, 113, 227, 0.22);
+      }
+
+      .mini-navbar b {
+        margin-left: auto;
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+        background: #0071e3;
+      }
+
+      .card-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 12px;
+        padding: 20px;
+      }
+
+      .card-title {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+
+      .card-title h2 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 680;
+        letter-spacing: -0.02em;
+      }
+
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 24px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 6px;
+        background: var(--accent);
+        color: #fff;
+        font-size: 11px;
+        font-weight: 700;
+      }
+
+      .mood {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--text-3);
+      }
+
+      .card-body > p {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.65;
+        color: var(--text-2);
+      }
+
+      .traits {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+        font-size: 12.5px;
+        color: var(--text-2);
+      }
+
+      .traits li {
+        display: flex;
+        gap: 7px;
+      }
+
+      .traits li::before {
+        content: '·';
+        color: var(--accent);
+        font-weight: 700;
+      }
+
+      .card-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: auto;
+        padding-top: 4px;
+      }
+
+      .card-actions .btn {
+        flex: 1;
+        text-decoration: none;
+      }
+
+      .compare {
+        margin-top: 40px;
+        padding: 24px;
+        border: 1px solid rgba(0, 0, 0, 0.08);
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.72);
+        backdrop-filter: blur(14px);
+      }
+
+      .compare h2 {
+        margin: 0 0 14px;
+        font-size: 18px;
+        font-weight: 680;
+        letter-spacing: -0.02em;
+      }
+
+      .compare table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 13px;
+      }
+
+      .compare th,
+      .compare td {
+        padding: 10px 12px;
+        border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .compare th {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--text-3);
+      }
+
+      .compare tbody tr:last-child td {
+        border-bottom: 0;
+      }
+
+      .compare td:first-child {
+        width: 112px;
+        font-weight: 600;
+        color: var(--text);
+      }
+
+      .footer-note {
+        margin-top: 26px;
+        font-size: 12px;
+        line-height: 1.7;
+        color: var(--text-3);
+      }
+
+      @media (max-width: 960px) {
+        .gallery-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .gallery-head h1 {
+          font-size: 32px;
+        }
+      }
+
+      @media (max-width: 600px) {
+        .gallery {
+          width: calc(100% - 24px);
+          padding-top: 32px;
+        }
+
+        .compare {
+          padding: 16px;
+          overflow-x: auto;
+        }
+
+        .compare table {
+          min-width: 560px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="gallery">
+      <header class="gallery-head">
+        <span class="eyebrow">考研知识库问答 · 前端改版</span>
+        <h1>三套 macOS 风格，选一套再落地</h1>
+        <p>
+          三套方案使用同一份真实内容（登录、问答、资料、刷题、用量），只改变导航结构、视觉密度与明暗取向。
+          点进任意一套后，顶部可切换方案与屏幕；确定后只把选中那套写入 Vue，不动后端与业务逻辑。
+        </p>
+      </header>
+
+      <section class="gallery-grid" aria-label="三套方案">
+        <article class="gallery-card">
+          <div class="thumb thumb-a" aria-hidden="true">
+            <div class="mini-window">
+              <div class="mini-side"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="mini-main">
+                <div class="mini-topbar"></div>
+                <div class="mini-line accent"></div>
+                <div class="mini-line w80"></div>
+                <div class="mini-box"></div>
+                <div class="mini-box short"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-title"><span class="tag">A</span><h2>窗口侧栏</h2><span class="mood">Finder / Mail</span></div>
+            <p>最贴近 macOS 桌面软件：独立窗口、红黄绿窗口点、半透明分组侧栏，信息分区最清楚。</p>
+            <ul class="traits">
+              <li>侧栏按「学习 / 资料 / 数据 / 系统」分组</li>
+              <li>问答页为会话列表 + 对话双栏</li>
+              <li>浅色为主，蓝色系统强调色</li>
+            </ul>
+            <div class="card-actions">
+              <a class="btn btn-primary" href="./ui-preview.html?variant=a&amp;screen=chat">打开预览</a>
+              <a class="btn" href="./ui-preview.html?variant=a&amp;screen=login">看登录页</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="gallery-card">
+          <div class="thumb thumb-b" aria-hidden="true">
+            <div class="mini-window">
+              <div class="mini-main">
+                <div class="mini-navbar"><i></i><i></i><i></i><b></b></div>
+                <div class="mini-line accent"></div>
+                <div class="mini-line w80"></div>
+                <div class="mini-line w60"></div>
+                <div class="mini-box"></div>
+                <div class="mini-box short"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-title"><span class="tag">B</span><h2>极简单列</h2><span class="mood">Notes / Pages</span></div>
+            <p>去掉窗口与侧栏，只留一条轻顶栏和单列内容；细线分区、留白更大，最轻快。</p>
+            <ul class="traits">
+              <li>顶栏胶囊导航，「更多」收纳低频入口</li>
+              <li>问答像文档，引用以行内编号呈现</li>
+              <li>浅暖白底，蓝色克制使用</li>
+            </ul>
+            <div class="card-actions">
+              <a class="btn btn-primary" href="./ui-preview.html?variant=b&amp;screen=chat">打开预览</a>
+              <a class="btn" href="./ui-preview.html?variant=b&amp;screen=login">看登录页</a>
+            </div>
+          </div>
+        </article>
+
+        <article class="gallery-card">
+          <div class="thumb thumb-c" aria-hidden="true">
+            <div class="mini-window">
+              <div class="mini-side"><i></i><i></i><i></i><i></i><i></i></div>
+              <div class="mini-main">
+                <div class="mini-topbar"></div>
+                <div class="mini-line accent"></div>
+                <div class="mini-line w80"></div>
+                <div class="mini-box"></div>
+                <div class="mini-box short"></div>
+              </div>
+            </div>
+          </div>
+          <div class="card-body">
+            <div class="card-title"><span class="tag">C</span><h2>深色专注</h2><span class="mood">macOS Dark</span></div>
+            <p>全屏深灰 + 半透明侧栏，适合夜间长时间刷题；层级靠亮度与细边框，而不是阴影。</p>
+            <ul class="traits">
+              <li>深色为默认，无窗口外框</li>
+              <li>问答与刷题对比度优先</li>
+              <li>系统蓝高亮，状态色半透明</li>
+            </ul>
+            <div class="card-actions">
+              <a class="btn btn-primary" href="./ui-preview.html?variant=c&amp;screen=chat">打开预览</a>
+              <a class="btn" href="./ui-preview.html?variant=c&amp;screen=login">看登录页</a>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <section class="compare" aria-label="方案差异对照">
+        <h2>差异对照</h2>
+        <table>
+          <thead>
+            <tr><th>维度</th><th>A · 窗口侧栏</th><th>B · 极简单列</th><th>C · 深色专注</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>导航</td><td>左侧分组侧栏，入口全展开</td><td>顶部胶囊导航 + 更多菜单</td><td>左侧分组侧栏</td></tr>
+            <tr><td>视觉气质</td><td>最像 macOS 桌面软件</td><td>最轻、最像写作应用</td><td>专注、低亮度、技术感</td></tr>
+            <tr><td>信息密度</td><td>中高，功能一眼可见</td><td>低，页面更透气</td><td>中高，适合夜间</td></tr>
+            <tr><td>问答布局</td><td>会话列表 + 对话双栏</td><td>单列对话 + 会话胶囊</td><td>会话列表 + 对话双栏</td></tr>
+            <tr><td>主要风险</td><td>侧栏占宽，小屏需抽屉</td><td>低频入口藏进「更多」</td><td>深色对比度需逐项验证</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <p class="footer-note">
+        原型中的知识库、文档、题目与用量均为演示数据，不连接后端；所有按钮只展示状态，不会写入任何数据。
+        预览在桌面 1440×900 下设计，同时适配 1024 与 390 宽度。
+      </p>
+    </main>
+  </body>
+</html>

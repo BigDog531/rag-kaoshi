@@ -242,7 +242,7 @@ async function removeDocument(document) {
         </select>
       </label>
 
-      <label class="field">
+      <label class="field file-field">
         <span class="field-label">选择文件</span>
         <input type="file" accept=".pdf,.docx,.pptx,.md,.txt" :disabled="uploading" @change="onFileChange" />
         <span v-if="selectedFile" class="hint">

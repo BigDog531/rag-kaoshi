@@ -582,10 +582,6 @@ function formatTime(value) {
 </template>
 
 <style scoped>
-.quiz-card {
-  max-width: 860px;
-}
-
 .quiz-toolbar {
   flex-direction: row;
   align-items: flex-end;
@@ -610,7 +606,7 @@ function formatTime(value) {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  background: var(--bg);
+  background: var(--surface-2);
 }
 
 .quiz-stat-label {
@@ -621,19 +617,6 @@ function formatTime(value) {
 .quiz-stat-value {
   font-size: 22px;
   color: var(--text-h);
-}
-
-.quiz-question {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.quiz-question:first-of-type {
-  border-top: none;
-  padding-top: 0;
 }
 
 .quiz-question-head {
@@ -669,7 +652,7 @@ function formatTime(value) {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--surface-2);
   color: var(--text-h);
   cursor: pointer;
 }

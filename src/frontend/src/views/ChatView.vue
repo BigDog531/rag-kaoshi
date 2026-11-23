@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import AppIcon from '../components/AppIcon.vue'
 import { deleteSession, listMessages, listSessions, streamChat } from '../api/chat'
 import { errorMessage } from '../api/http'
 import { listProfiles } from '../api/userLlm'
@@ -25,6 +26,29 @@ const settingsHint = ref(false)
 const listRef = ref(null)
 
 let controller = null
+
+const ASIDE_KEY = 'kaoyan-chat-aside-open'
+const asideOpen = ref(readAsideOpen())
+const asideTitle = computed(() => (asideOpen.value ? '收起侧栏' : '展开侧栏'))
+
+function readAsideOpen() {
+  // 移动端首屏优先保证对话区高度，侧栏默认收起，仍可用顶部按钮展开
+  if (window.matchMedia?.('(max-width: 900px)').matches) return false
+  try {
+    return localStorage.getItem(ASIDE_KEY) !== '0'
+  } catch {
+    return true
+  }
+}
+
+function toggleAside() {
+  asideOpen.value = !asideOpen.value
+  try {
+    localStorage.setItem(ASIDE_KEY, asideOpen.value ? '1' : '0')
+  } catch {
+    // localStorage 不可用时只在当前页面生效
+  }
+}
 
 const canSend = computed(
   () => !!selectedKbId.value && input.value.trim().length > 0 && !sending.value,
@@ -338,8 +362,8 @@ function scrollToBottom() {
 </script>
 
 <template>
-  <main class="chat-page">
-    <aside class="chat-sidebar">
+  <main class="chat-page" :class="{ 'aside-collapsed': !asideOpen }">
+    <aside id="chat-sidebar" class="chat-sidebar" aria-label="会话与检索设置">
       <label class="field">
         <span class="field-label">模型</span>
         <select v-model="modelProfileId" :disabled="loadingProfiles || sending">
@@ -394,13 +418,25 @@ function scrollToBottom() {
 
     <section class="chat-main">
       <header class="chat-head">
-        <div>
+        <div class="chat-head-main">
           <h2>{{ selectedKbName || '知识库问答' }}</h2>
           <p class="hint">
             {{ activeSessionId ? '当前会话（可继续追问，会带最近几轮上下文）' : '新会话：首次提问后自动创建' }}
           </p>
         </div>
-        <span v-if="sending" class="badge badge-parsing">回答生成中…</span>
+        <div class="chat-head-actions">
+          <span v-if="sending" class="badge badge-parsing">回答生成中…</span>
+          <button
+            class="icon-button"
+            :aria-expanded="asideOpen"
+            aria-controls="chat-sidebar"
+            :title="asideTitle"
+            :aria-label="asideTitle"
+            @click="toggleAside"
+          >
+            <AppIcon name="panel-left" />
+          </button>
+        </div>
       </header>
 
       <div v-if="settingsHint" class="message error settings-hint">

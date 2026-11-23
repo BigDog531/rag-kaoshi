@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230071e3'/%3E%3Ctext x='16' y='21' font-family='-apple-system,sans-serif' font-size='11' font-weight='700' text-anchor='middle' fill='white'%3E408%3C/text%3E%3C/svg%3E" />
+    <title>UI 方案预览 · 考研知识库问答</title>
+    <link rel="stylesheet" href="./preview.css" />
+  </head>
+  <body data-variant="a" data-screen="login">
+    <!-- 图标 sprite：全部内联，无外部依赖 -->
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <symbol id="i-chat" viewBox="0 0 16 16">
+        <path d="M3 4.2h10a1 1 0 0 1 1 1v5.3a1 1 0 0 1-1 1H7.4L4.2 13.9v-2.4H3a1 1 0 0 1-1-1V5.2a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-quiz" viewBox="0 0 16 16">
+        <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.5" />
+        <path d="m5.2 8.1 1.9 1.9 3.8-4.1" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-chart" viewBox="0 0 16 16">
+        <path d="M2.5 13.5h11" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M4.3 11.2V8.4M8 11.2V5.2M11.7 11.2V3.2" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-upload" viewBox="0 0 16 16">
+        <path d="M8 10.8V3.4m0 0L5.3 6.1M8 3.4l2.7 2.7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M2.8 10.4v1.5a1.4 1.4 0 0 0 1.4 1.4h7.6a1.4 1.4 0 0 0 1.4-1.4v-1.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 16 16">
+        <path d="M3 3.2h4.1a1.9 1.9 0 0 1 1.9 1.9v7.7a1.5 1.5 0 0 0-1.5-1.3H3Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+        <path d="M13 3.2H8.9A1.9 1.9 0 0 0 7 5.1v7.7a1.5 1.5 0 0 1 1.5-1.3H13Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-gauge" viewBox="0 0 16 16">
+        <path d="M2.6 11.5a6 6 0 1 1 10.8 0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        <path d="M8 8.3 10.4 6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+        <circle cx="8" cy="8.5" r="1" fill="currentColor" />
+      </symbol>
+      <symbol id="i-eval" viewBox="0 0 16 16">
+        <path d="M5.2 2.6h5.6M6.2 2.6v1.2h3.6V2.6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        <rect x="3.4" y="3.6" width="9.2" height="10" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.4" />
+        <path d="m5.6 9.2 1.5 1.5 3.2-3.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-settings" viewBox="0 0 16 16">
+        <path d="M3 4.6h10M3 8h10M3 11.4h10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        <circle cx="6" cy="4.6" r="1.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.4" />
+        <circle cx="10" cy="8" r="1.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.4" />
+        <circle cx="7" cy="11.4" r="1.4" fill="var(--surface)" stroke="currentColor" stroke-width="1.4" />
+      </symbol>
+      <symbol id="i-users" viewBox="0 0 16 16">
+        <circle cx="6.2" cy="5.8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.4" />
+        <path d="M2.6 12.8c0-2 1.6-3.3 3.6-3.3s3.6 1.3 3.6 3.3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        <path d="M11 4.1a2 2 0 0 1 0 3.7M12.1 9.8c.8.4 1.3 1.2 1.3 2.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-logout" viewBox="0 0 16 16">
+        <path d="M6.2 3.2H4.1a1.4 1.4 0 0 0-1.4 1.4v6.8a1.4 1.4 0 0 0 1.4 1.4h2.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        <path d="M9.3 5.2 12.2 8l-2.9 2.8M12 8H6.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 16 16">
+        <path d="M8 3.2v9.6M3.2 8h9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 16 16">
+        <path d="M4 2.6h5.2L12 5.4v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-9.8a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+        <path d="M9 2.8v3h3" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-refresh" viewBox="0 0 16 16">
+        <path d="M13 8a5 5 0 1 1-1.5-3.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+        <path d="M13.2 2.8v2.9h-2.9" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+    </svg>
+
+    <header class="preview-bar">
+      <div class="preview-brand"><span class="preview-dot"></span> UI 方案预览</div>
+      <div class="switch-group" role="tablist" aria-label="方案切换">
+        <button class="switch active" type="button" data-variant="a">A · 窗口侧栏</button>
+        <button class="switch" type="button" data-variant="b">B · 极简单列</button>
+        <button class="switch" type="button" data-variant="c">C · 深色专注</button>
+      </div>
+      <div class="switch-group screens" role="tablist" aria-label="屏幕切换">
+        <button class="switch screen-tab active" type="button" data-screen-target="login">登录</button>
+        <button class="switch screen-tab" type="button" data-screen-target="chat">问答</button>
+        <button class="switch screen-tab" type="button" data-screen-target="upload">资料</button>
+        <button class="switch screen-tab" type="button" data-screen-target="quiz">刷题</button>
+        <button class="switch screen-tab" type="button" data-screen-target="usage">用量</button>
+      </div>
+      <a class="preview-link" href="./index.html">方案总览</a>
+    </header>
+
+    <div class="stage">
+      <div class="window">
+        <div class="titlebar">
+          <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+          <div class="titlebar-title">考研知识库</div>
+          <div class="titlebar-right">本地部署 · pgvector</div>
+        </div>
+
+        <div class="mobilebar">
+          <span class="logo">408</span>
+          <span class="brand-name">考研知识库</span>
+          <span class="mobile-title" data-mobile-title>登录</span>
+        </div>
+
+        <div class="topbar">
+          <div class="topbar-brand"><span class="logo">408</span>考研知识库</div>
+          <nav class="topnav" aria-label="主导航">
+            <button class="topnav-item active" type="button" data-nav-screen="chat">问答</button>
+            <button class="topnav-item" type="button" data-nav-screen="quiz">刷题</button>
+            <button class="topnav-item" type="button" data-nav-screen="upload">资料</button>
+            <details class="menu">
+              <summary>更多</summary>
+              <div class="menu-panel">
+                <button class="menu-item" type="button" data-gap>学习分析</button>
+                <button class="menu-item" type="button" data-nav-screen="usage">用量</button>
+                <button class="menu-item" type="button" data-gap>问答评测</button>
+                <div class="menu-sep"></div>
+                <button class="menu-item" type="button" data-gap>API 设置</button>
+                <button class="menu-item" type="button" data-gap>用户管理</button>
+              </div>
+            </details>
+          </nav>
+          <div class="topbar-account"><span class="avatar">林</span>林同学</div>
+        </div>
+
+        <div class="window-body">
+          <aside class="sidebar">
+            <div class="sidebar-brand">
+              <span class="logo">408</span>
+              <div>
+                <div class="brand-name">考研知识库</div>
+                <div class="brand-sub">RAG 问答工作台</div>
+              </div>
+            </div>
+
+            <nav class="nav-group" aria-label="学习">
+              <div class="nav-label">学习</div>
+              <a class="nav-item active" href="#chat" data-nav-screen="chat">
+                <svg aria-hidden="true"><use href="#i-chat" /></svg>问答
+              </a>
+              <a class="nav-item" href="#quiz" data-nav-screen="quiz">
+                <svg aria-hidden="true"><use href="#i-quiz" /></svg>刷题
+              </a>
+              <a class="nav-item" href="#" data-gap>
+                <svg aria-hidden="true"><use href="#i-chart" /></svg>分析
+              </a>
+            </nav>
+
+            <nav class="nav-group" aria-label="资料">
+              <div class="nav-label">资料</div>
+              <a class="nav-item" href="#upload" data-nav-screen="upload">
+                <svg aria-hidden="true"><use href="#i-upload" /></svg>资料上传
+              </a>
+              <a class="nav-item" href="#upload" data-nav-screen="kb" data-screen-target="upload">
+                <svg aria-hidden="true"><use href="#i-book" /></svg>知识库
+                <span class="nav-count">4</span>
+              </a>
+            </nav>
+
+            <nav class="nav-group" aria-label="数据">
+              <div class="nav-label">数据</div>
+              <a class="nav-item" href="#usage" data-nav-screen="usage">
+                <svg aria-hidden="true"><use href="#i-gauge" /></svg>用量
+              </a>
+              <a class="nav-item" href="#" data-gap>
+                <svg aria-hidden="true"><use href="#i-eval" /></svg>评测
+              </a>
+            </nav>
+
+            <nav class="nav-group" aria-label="系统">
+              <div class="nav-label">系统</div>
+              <a class="nav-item" href="#" data-gap>
+                <svg aria-hidden="true"><use href="#i-settings" /></svg>API 设置
+              </a>
+              <a class="nav-item" href="#" data-gap>
+                <svg aria-hidden="true"><use href="#i-users" /></svg>用户管理
+              </a>
+            </nav>
+
+            <div class="sidebar-account">
+              <span class="avatar">林</span>
+              <div class="account-meta">
+                <div class="account-name">林同学</div>
+                <div class="account-role">管理员</div>
+              </div>
+              <button class="icon-btn" type="button" aria-label="退出登录" data-gap>
+                <svg width="15" height="15" aria-hidden="true"><use href="#i-logout" /></svg>
+              </button>
+            </div>
+          </aside>
+
+          <main class="content">
+            <!-- ================= 登录 ================= -->
+            <section class="screen" data-panel="login">
+              <div class="login-wrap">
+                <div class="card login-card">
+                  <div class="login-brand">
+                    <span class="logo">408</span>
+                    <div>
+                      <h1 class="login-title">考研知识库问答</h1>
+                      <p class="login-sub">登录后只能看到自己的知识库与设置</p>
+                    </div>
+                  </div>
+                  <div class="login-form">
+                    <label class="field">
+                      <span class="label">用户名</span>
+                      <input class="input" value="lin" autocomplete="username" />
+                    </label>
+                    <label class="field">
+                      <span class="label">密码</span>
+                      <input class="input" type="password" value="123456" autocomplete="current-password" />
+                    </label>
+                    <button class="btn btn-primary btn-block" type="button" data-gap>登录</button>
+                  </div>
+                  <p class="hint login-foot">账号由管理员创建，忘记密码请联系管理员重置。</p>
+                </div>
+                <p class="login-meta">Vue 3 · Spring Boot · pgvector · 本地部署</p>
+              </div>
+            </section>
+
+            <!-- ================= 问答 ================= -->
+            <section class="screen" data-panel="chat">
+              <div class="page chat-page">
+                <div class="page-head">
+                  <div>
+                    <h1 class="page-title">问答</h1>
+                    <p class="page-sub">基于你的资料回答，每个结论都能点回原文。</p>
+                  </div>
+                  <div class="page-head-side">
+                    <span class="badge badge-cached">缓存已启用</span>
+                    <span class="small">今天 18 / 200 次</span>
+                  </div>
+                </div>
+
+                <div class="chat-inline">
+                  <div class="field">
+                    <span class="label">模型</span>
+                    <select class="select"><option>deepseek-chat（默认）</option><option>qwen-plus</option></select>
+                  </div>
+                  <div class="field">
+                    <span class="label">知识库</span>
+                    <select class="select"><option>四大件</option><option>数学</option><option>英语</option><option>政治</option></select>
+                  </div>
+                </div>
+                <div class="session-pills">
+                  <button class="pill active" type="button">TCP 三次握手</button>
+                  <button class="pill" type="button">CSMA/CD 冲突检测</button>
+                  <button class="pill" type="button">进程与线程</button>
+                  <button class="pill" type="button">Cache 映射</button>
+                </div>
+
+                <div class="chat-layout">
+                  <aside class="chat-side">
+                    <div class="field">
+                      <span class="label">模型</span>
+                      <select class="select"><option>deepseek-chat（默认）</option><option>qwen-plus</option></select>
+                    </div>
+                    <div class="field">
+                      <span class="label">知识库</span>
+                      <select class="select"><option>四大件</option><option>数学</option><option>英语</option><option>政治</option></select>
+                    </div>
+                    <div class="side-section">
+                      <span class="side-title">会话</span>
+                      <button class="btn btn-sm" type="button" data-gap><svg width="12" height="12" aria-hidden="true"><use href="#i-plus" /></svg>新会话</button>
+                    </div>
+                    <div class="session-list">
+                      <button class="session active" type="button">
+                        <span class="session-title">TCP 三次握手为什么不是两次</span>
+                        <span class="session-meta">四大件 · 刚刚</span>
+                      </button>
+                      <button class="session" type="button">
+                        <span class="session-title">CSMA/CD 如何检测冲突</span>
+                        <span class="session-meta">四大件 · 昨天</span>
+                      </button>
+                      <button class="session" type="button">
+                        <span class="session-title">进程与线程的区别</span>
+                        <span class="session-meta">四大件 · 昨天</span>
+                      </button>
+                      <button class="session" type="button">
+                        <span class="session-title">Cache 与主存的映射方式</span>
+                        <span class="session-meta">四大件 · 11 月 20 日</span>
+                      </button>
+                    </div>
+                  </aside>
+
+                  <div class="chat-panel">
+                    <div class="chat-head">
+                      <div>
+                        <h2>TCP 三次握手为什么不是两次</h2>
+                        <p class="hint">四大件 · 6 条引用 · 刚刚</p>
+                        <p class="hint chat-mobile-meta">deepseek-chat · 四大件</p>
+                      </div>
+                      <span class="badge badge-plain">可继续追问</span>
+                    </div>
+
+                    <div class="chat-messages">
+                      <div class="bubble user">
+                        <div class="bubble-role">你</div>
+                        <p class="bubble-text">为什么 TCP 需要三次握手，而不是两次？</p>
+                      </div>
+
+                      <div class="bubble assistant">
+                        <div class="bubble-role">助手 <span class="badge badge-cached">缓存命中</span></div>
+                        <p class="bubble-text">三次握手的核心不是「多握一次更保险」，而是要让双方都确认两件事：自己的发送能力、对方的接收能力，以及对方也确认了你的发送能力。
+
+第一次：客户端发送 SYN，服务端确认「客户端能发」。
+第二次：服务端回复 SYN + ACK，客户端确认「服务端能收也能发」。
+第三次：客户端再回 ACK，服务端才确认「客户端能收」。
+
+如果只有两次，服务端无法确认客户端是否收到了自己的 SYN + ACK，也无法排除旧的、延迟的 SYN 建立连接。<span class="cite-ref">1</span><span class="cite-ref">2</span></p>
+                        <button class="cite-toggle" type="button">收起 2 条引用</button>
+                        <ul class="cite-list">
+                          <li class="cite-item">
+                            <div class="cite-head">
+                              <span class="cite-file">408-计算机网络-传输层.md</span>
+                              <span class="cite-score">相似度 0.92</span>
+                              <span class="badge badge-plain">第 4 章</span>
+                            </div>
+                            <p class="cite-text">「三次握手的目的是同步双方初始序号，并确认双方收发能力正常。两次握手无法防止已失效的连接请求报文段突然又传到服务端。」</p>
+                          </li>
+                          <li class="cite-item">
+                            <div class="cite-head">
+                              <span class="cite-file">王道408-计算机网络-第5章.pdf</span>
+                              <span class="cite-score">相似度 0.88</span>
+                              <span class="badge badge-plain">5.3 节</span>
+                            </div>
+                            <p class="cite-text">「若采用两次握手，服务端在收到 SYN 后即建立连接，可能因延迟的重复 SYN 而建立无效连接，浪费资源。」</p>
+                          </li>
+                        </ul>
+                      </div>
+
+                      <div class="bubble assistant">
+                        <div class="bubble-role">助手</div>
+                        <p class="bubble-text">补充一个常被追问的点：第三次 ACK 丢失时，客户端已经进入 ESTABLISHED，服务端仍停留在 SYN-RECEIVED，会在超时后重传 SYN + ACK。所以「三次」不是为了第四次确认，而是让两端状态机都能收敛。</p>
+                        <p class="bubble-note warn">未命中知识库，以上为模型通用知识，建议结合教材核对。</p>
+                      </div>
+                    </div>
+
+                    <div class="composer">
+                      <textarea class="input" rows="2" placeholder="继续追问，例如：如果第三次 ACK 丢失会怎样？"></textarea>
+                      <div class="composer-actions">
+                        <span class="hint">Enter 发送 · Shift + Enter 换行</span>
+                        <button class="btn" type="button" data-gap>停止</button>
+                        <button class="btn btn-primary" type="button" data-gap>发送</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ================= 资料 ================= -->
+            <section class="screen" data-panel="upload">
+              <div class="page">
+                <div class="page-head">
+                  <div>
+                    <h1 class="page-title">资料上传</h1>
+                    <p class="page-sub">上传 Markdown / PDF / Word / PPT，解析后自动进入所选知识库。</p>
+                  </div>
+                  <div class="page-head-side">
+                    <span class="badge badge-ok">解析服务正常</span>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="section-head">
+                    <div>
+                      <h2 class="section-title">上传资料</h2>
+                      <p class="section-sub">单个文件不超过 20 MB；重复文件会自动识别，不会重复入库。</p>
+                    </div>
+                  </div>
+                  <div class="upload-grid">
+                    <div class="field">
+                      <span class="label">目标知识库</span>
+                      <select class="select">
+                        <option>四大件</option>
+                        <option>数学</option>
+                        <option>英语</option>
+                        <option>政治</option>
+                      </select>
+                    </div>
+                    <div class="dropzone" role="button" tabindex="0" data-gap>
+                      <span class="drop-icon"><svg width="16" height="16" aria-hidden="true"><use href="#i-upload" /></svg></span>
+                      <strong>拖拽文件到这里，或点击选择</strong>
+                      <span class="small">支持 .md .txt .pdf .docx .pptx</span>
+                    </div>
+                  </div>
+                  <div class="file-chip">
+                    <svg width="14" height="14" aria-hidden="true"><use href="#i-file" /></svg>
+                    <span class="file-name">408-计算机网络-数据链路层.md</span>
+                    <span class="small">86 KB</span>
+                  </div>
+                  <div class="progress-row">
+                    <div class="progress"><i style="width: 100%"></i></div>
+                    <span class="small">100%</span>
+                  </div>
+                  <div class="note success">上传成功，已开始解析。文档 ID：doc_8f21c3</div>
+                </div>
+
+                <div class="card">
+                  <div class="section-head">
+                    <div>
+                      <h2 class="section-title">文档列表</h2>
+                      <p class="section-sub">四大件 · 共 12 份资料 · 128 个分块</p>
+                    </div>
+                    <button class="btn btn-sm" type="button" data-gap>
+                      <svg width="12" height="12" aria-hidden="true"><use href="#i-refresh" /></svg>刷新
+                    </button>
+                  </div>
+
+                  <div class="doc-row">
+                    <div class="doc-main">
+                      <span class="doc-name">408-计算机网络-数据链路层.md</span>
+                      <span class="badge badge-indexed">已入库</span>
+                      <span class="doc-meta">128 分块 · 86 KB · 2 分钟前</span>
+                    </div>
+                    <div class="doc-actions">
+                      <details class="menu">
+                        <summary aria-label="更多操作">⋯</summary>
+                        <div class="menu-panel">
+                          <button class="menu-item" type="button" data-gap>重新解析</button>
+                          <button class="menu-item" type="button" data-gap>查看分块</button>
+                          <div class="menu-sep"></div>
+                          <button class="menu-item danger" type="button" data-gap>删除文档</button>
+                        </div>
+                      </details>
+                    </div>
+                  </div>
+
+                  <div class="doc-row">
+                    <div class="doc-main">
+                      <span class="doc-name">王道408-组成原理-第3章.pdf</span>
+                      <span class="badge badge-parsing">解析中</span>
+                      <span class="doc-meta">已完成 46% · 4.2 MB</span>
+                    </div>
+                    <div class="doc-actions">
+                      <button class="btn btn-sm" type="button" data-gap>查看进度</button>
+                    </div>
+                  </div>
+
+                  <div class="doc-row">
+                    <div class="doc-main">
+                      <span class="doc-name">408-操作系统-内存管理.md</span>
+                      <span class="badge badge-indexed">已入库</span>
+                      <span class="doc-meta">96 分块 · 54 KB · 昨天</span>
+                    </div>
+                    <div class="doc-actions">
+                      <details class="menu">
+                        <summary aria-label="更多操作">⋯</summary>
+                        <div class="menu-panel">
+                          <button class="menu-item" type="button" data-gap>重新解析</button>
+                          <button class="menu-item" type="button" data-gap>查看分块</button>
+                          <div class="menu-sep"></div>
+                          <button class="menu-item danger" type="button" data-gap>删除文档</button>
+                        </div>
+                      </details>
+                    </div>
+                  </div>
+
+                  <div class="doc-row">
+                    <div class="doc-main">
+                      <span class="doc-name">考研英语-阅读真题词汇.docx</span>
+                      <span class="badge badge-failed">失败</span>
+                      <span class="doc-meta">11 月 19 日</span>
+                    </div>
+                    <div class="doc-actions">
+                      <button class="btn btn-sm" type="button" data-gap>重新上传</button>
+                      <details class="menu">
+                        <summary aria-label="更多操作">⋯</summary>
+                        <div class="menu-panel">
+                          <button class="menu-item danger" type="button" data-gap>删除文档</button>
+                        </div>
+                      </details>
+                    </div>
+                    <p class="doc-error">PDF 已加密，无法提取文本；请解除密码后重新上传。</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ================= 刷题 ================= -->
+            <section class="screen" data-panel="quiz">
+              <div class="page">
+                <div class="page-head">
+                  <div>
+                    <h1 class="page-title">刷题与复习</h1>
+                    <p class="page-sub">从资料里出题，答错自动记录薄弱点，并按间隔重复安排复习。</p>
+                  </div>
+                  <div class="page-head-side">
+                    <span class="badge badge-purple">连续学习 7 天</span>
+                  </div>
+                </div>
+
+                <div class="card quiz-toolbar">
+                  <div class="field">
+                    <span class="label">知识库</span>
+                    <select class="select"><option>四大件</option><option>数学</option><option>英语</option><option>政治</option></select>
+                  </div>
+                  <div class="field">
+                    <span class="label">题量</span>
+                    <select class="select"><option>5 题</option><option>10 题</option><option>20 题</option></select>
+                  </div>
+                  <div class="field" style="flex: 0 0 auto">
+                    <span class="label">&nbsp;</span>
+                    <button class="btn btn-primary" type="button" data-gap>生成题目</button>
+                  </div>
+                </div>
+
+                <div class="stats">
+                  <div class="stat"><span class="stat-label">已答题</span><span class="stat-value">46</span></div>
+                  <div class="stat"><span class="stat-label">正确率</span><span class="stat-value">72%</span></div>
+                  <div class="stat"><span class="stat-label">连续学习</span><span class="stat-value">7 天</span></div>
+                  <div class="stat"><span class="stat-label">待复习</span><span class="stat-value">12</span></div>
+                  <div class="stat"><span class="stat-label">薄弱点</span><span class="stat-value">5</span></div>
+                </div>
+
+                <div class="card quiz-question">
+                  <div class="quiz-head">
+                    <span class="quiz-index">第 2 题</span>
+                    <span class="badge badge-purple">新题</span>
+                    <span class="badge badge-plain">协议栈全景</span>
+                    <span class="badge badge-plain">计算机网络 · 数据链路层</span>
+                  </div>
+                  <p class="quiz-stem">PPP 协议是面向字节的，其帧格式中用于定界的标志字段是（ ）。</p>
+                  <div class="quiz-options">
+                    <button class="quiz-option correct" type="button" data-gap>
+                      <span class="quiz-key">A</span>
+                      <span>0x7E</span>
+                      <span class="badge badge-ok" style="margin-left: auto">正确答案</span>
+                    </button>
+                    <button class="quiz-option wrong" type="button" data-gap>
+                      <span class="quiz-key">B</span>
+                      <span>0x7F</span>
+                      <span class="badge badge-failed" style="margin-left: auto">你的选择</span>
+                    </button>
+                    <button class="quiz-option" type="button" data-gap>
+                      <span class="quiz-key">C</span>
+                      <span>0xFF</span>
+                    </button>
+                    <button class="quiz-option" type="button" data-gap>
+                      <span class="quiz-key">D</span>
+                      <span>0xFE</span>
+                    </button>
+                  </div>
+
+                  <div class="quiz-result">
+                    <p class="quiz-verdict">答错了，正确答案是 A</p>
+                    <p class="quiz-explain">PPP 帧使用 0x7E 作为帧定界符。为了避免帧数据中出现 0x7E 造成误判，PPP 采用字节填充：在数据中的 0x7E 前插入转义字节 0x7D，并把 0x7E 异或 0x20 变为 0x5E。接收端按相反规则还原。</p>
+                    <div class="quote">
+                      <p class="quote-label">原文依据</p>
+                      <p>「PPP 帧的首部和尾部各有一个标志字段 F，规定为 0x7E。当信息字段中出现和标志字段一样的比特组合时，必须进行字节填充。」</p>
+                      <p class="small">408-计算机网络-数据链路层.md · 相似度 0.91</p>
+                    </div>
+                    <p class="quiz-mastery">掌握度 62% · 下次复习：明天 09:00 · 已加入「数据链路层」薄弱点</p>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="section-head">
+                    <div>
+                      <h2 class="section-title">薄弱点</h2>
+                      <p class="section-sub">按错误次数排序，复习后自动更新掌握度。</p>
+                    </div>
+                    <button class="btn btn-sm" type="button" data-gap>开始复习</button>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="table">
+                      <thead>
+                        <tr><th>知识点</th><th>所属资料</th><th class="num">错误</th><th class="num">掌握度</th><th>下次复习</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td class="name">PPP 帧定界与字节填充</td><td>408-计算机网络-数据链路层.md</td><td class="num">3</td><td class="num">62%</td><td>明天 09:00</td></tr>
+                        <tr><td class="name">CSMA/CD 冲突检测</td><td>408-计算机网络-数据链路层.md</td><td class="num">2</td><td class="num">71%</td><td>明天 09:00</td></tr>
+                        <tr><td class="name">Cache 直接映射</td><td>408-计算机组成原理-第3章.pdf</td><td class="num">2</td><td class="num">68%</td><td>11 月 25 日</td></tr>
+                        <tr><td class="name">页表与快表</td><td>408-操作系统-内存管理.md</td><td class="num">1</td><td class="num">80%</td><td>11 月 26 日</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ================= 用量 ================= -->
+            <section class="screen" data-panel="usage">
+              <div class="page">
+                <div class="page-head">
+                  <div>
+                    <h1 class="page-title">用量</h1>
+                    <p class="page-sub">按模型统计请求与 Token，成本为估算值，以服务商账单为准。</p>
+                  </div>
+                  <div class="page-head-side">
+                    <div class="range-switch" role="tablist" aria-label="时间范围">
+                      <button class="switch active" type="button" data-gap>近 7 天</button>
+                      <button class="switch" type="button" data-gap>近 30 天</button>
+                    </div>
+                    <button class="btn btn-sm" type="button" data-gap>
+                      <svg width="12" height="12" aria-hidden="true"><use href="#i-refresh" /></svg>刷新
+                    </button>
+                  </div>
+                </div>
+
+                <div class="stats" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr))">
+                  <div class="stat"><span class="stat-label">请求数</span><span class="stat-value">1,284</span></div>
+                  <div class="stat"><span class="stat-label">输入 Token</span><span class="stat-value">2.36M</span></div>
+                  <div class="stat"><span class="stat-label">输出 Token</span><span class="stat-value">486K</span></div>
+                  <div class="stat"><span class="stat-label">估算成本</span><span class="stat-value">¥3.42</span></div>
+                  <div class="stat"><span class="stat-label">缓存命中</span><span class="stat-value">31%</span></div>
+                  <div class="stat"><span class="stat-label">失败请求</span><span class="stat-value">4</span></div>
+                </div>
+
+                <div class="card">
+                  <div class="section-head">
+                    <div>
+                      <h2 class="section-title">按模型汇总</h2>
+                      <p class="section-sub">回答、向量化与评测分开统计。</p>
+                    </div>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="table">
+                      <thead>
+                        <tr><th>模型</th><th>用途</th><th class="num">请求</th><th class="num">输入 Token</th><th class="num">输出 Token</th><th class="num">估算成本</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td class="name">deepseek-chat</td><td>问答生成</td><td class="num">862</td><td class="num">1.92M</td><td class="num">463K</td><td class="num">¥2.86</td></tr>
+                        <tr><td class="name">bge-small-zh-v1.5</td><td>本地向量化</td><td class="num">398</td><td class="num">—</td><td class="num">—</td><td class="num">¥0.00</td></tr>
+                        <tr><td class="name">qwen-plus</td><td>AI 评测</td><td class="num">24</td><td class="num">440K</td><td class="num">23K</td><td class="num">¥0.56</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="card">
+                  <div class="section-head">
+                    <div>
+                      <h2 class="section-title">最近调用</h2>
+                      <p class="section-sub">仅展示最近 5 条，失败原因可展开。</p>
+                    </div>
+                  </div>
+                  <div class="table-wrap">
+                    <table class="table">
+                      <thead>
+                        <tr><th>时间</th><th>场景</th><th>模型</th><th class="num">Token</th><th>缓存</th><th>状态</th></tr>
+                      </thead>
+                      <tbody>
+                        <tr><td class="num">14:32:08</td><td>问答 · TCP 三次握手</td><td>deepseek-chat</td><td class="num">2,148</td><td><span class="badge badge-cached">命中</span></td><td><span class="badge badge-ok">成功</span></td></tr>
+                        <tr><td class="num">14:30:41</td><td>问答 · CSMA/CD</td><td>deepseek-chat</td><td class="num">1,806</td><td><span class="badge badge-plain">未命中</span></td><td><span class="badge badge-ok">成功</span></td></tr>
+                        <tr><td class="num">14:21:16</td><td>刷题 · 生成 5 题</td><td>deepseek-chat</td><td class="num">3,972</td><td><span class="badge badge-plain">—</span></td><td><span class="badge badge-ok">成功</span></td></tr>
+                        <tr><td class="num">13:58:02</td><td>上传 · 向量化</td><td>bge-small-zh</td><td class="num">—</td><td><span class="badge badge-plain">—</span></td><td><span class="badge badge-ok">成功</span></td></tr>
+                        <tr><td class="num">13:40:55</td><td>问答 · 进程与线程</td><td>deepseek-chat</td><td class="num">—</td><td><span class="badge badge-plain">—</span></td><td><span class="badge badge-failed">失败</span></td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <script src="./preview.js"></script>
+  </body>
+</html>

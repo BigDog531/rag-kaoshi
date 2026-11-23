@@ -395,7 +395,7 @@ async function confirmWrite() {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--bg);
+  background: var(--surface-2);
 }
 
 .item-head {
@@ -515,12 +515,12 @@ async function confirmWrite() {
 }
 
 .badge-muted {
-  color: #475467;
-  background: #f2f4f7;
-  border-color: #d0d5dd;
+  color: var(--text);
+  background: var(--surface-3);
+  border-color: var(--border);
 }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .field-grid,
   .compare-grid {
     grid-template-columns: 1fr;
