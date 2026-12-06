@@ -91,17 +91,18 @@ public class DocumentStatusService {
 
     /** 向量全部写入后置 INDEXED；只接受 CHUNKED → INDEXED，避免迟到结果覆盖 FAILED/PARSING/INDEXED。 */
     @Transactional
-    public void markIndexed(Long documentId) {
-        documentRepository.findByIdForUpdate(documentId).ifPresent(document -> {
-            if (document.getStatus() != DocumentStatus.CHUNKED) {
-                return;
-            }
-            document.setStatus(DocumentStatus.INDEXED);
-            document.setErrorMessage(null);
-            documentRepository.saveAndFlush(document);
-            // 新内容从这一刻起真正可被检索，必须让旧缓存失效
-            indexVersionService.bump(document.getKnowledgeBaseId());
-        });
+    public boolean markIndexed(Long documentId) {
+        Optional<Document> found = documentRepository.findByIdForUpdate(documentId);
+        if (found.isEmpty() || found.get().getStatus() != DocumentStatus.CHUNKED) {
+            return false;
+        }
+        Document document = found.get();
+        document.setStatus(DocumentStatus.INDEXED);
+        document.setErrorMessage(null);
+        documentRepository.saveAndFlush(document);
+        // 新内容从这一刻起真正可被检索，必须让旧缓存失效
+        indexVersionService.bump(document.getKnowledgeBaseId());
+        return true;
     }
 
     private static String truncate(String reason) {

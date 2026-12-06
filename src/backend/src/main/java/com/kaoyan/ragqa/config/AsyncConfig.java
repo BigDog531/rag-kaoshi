@@ -22,6 +22,7 @@ public class AsyncConfig {
     public static final String LLM_STREAM_EXECUTOR = "llmStreamExecutor";
     public static final String EVAL_EXECUTOR = "evalExecutor";
     public static final String QUIZ_EXECUTOR = "quizExecutor";
+    public static final String AUDIT_EXECUTOR = "auditExecutor";
 
     @Bean(name = DOCUMENT_PARSE_EXECUTOR)
     public ThreadPoolTaskExecutor documentParseExecutor(ParseProperties properties) {
@@ -82,6 +83,23 @@ public class AsyncConfig {
         executor.setMaxPoolSize(2);
         executor.setQueueCapacity(5);
         executor.setThreadNamePrefix("quiz-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setTaskDecorator(mdcPropagating());
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * 覆盖审计线程池：上传入库后异步跑，避免占用解析线程影响下一次上传。
+     * 单并发 + 小队列；同一知识库的连续触发由 RetrievalAuditScheduler 合并，不会堆满队列。
+     */
+    @Bean(name = AUDIT_EXECUTOR)
+    public ThreadPoolTaskExecutor auditExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(1);
+        executor.setQueueCapacity(5);
+        executor.setThreadNamePrefix("audit-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setTaskDecorator(mdcPropagating());
         executor.initialize();

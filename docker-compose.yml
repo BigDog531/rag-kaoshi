@@ -36,6 +36,11 @@ services:
       EMBEDDING_LOCAL_MODEL: /data/models/bge-small-zh-v1.5/model.onnx
       EMBEDDING_LOCAL_TOKENIZER: /data/models/bge-small-zh-v1.5/tokenizer.json
       EMBEDDING_LOCAL_THREADS: ${EMBEDDING_LOCAL_THREADS:-2}
+      # D46 自动审计：金标目录与报告目录同源，由下面 volume 挂载
+      AUDIT_AUTO_ENABLED: ${AUDIT_AUTO_ENABLED:-true}
+      AUDIT_DATA_DIR: /audit
+      AUDIT_GOLD_FILE: ${AUDIT_GOLD_FILE:-gold-408-network.json}
+      AUDIT_RECALL_FLOOR: ${AUDIT_RECALL_FLOOR:-0.85}
       LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
@@ -61,6 +66,9 @@ services:
       # 上传文件与模型都留在宿主机，容器重建不丢
       - ./data/uploads:/data/uploads
       - ./data/models:/data/models:ro
+      # D46 自动审计：金标在宿主机 docs/proof/retrieval-audit，报告也写回这里（本地验收数据，不进镜像）
+      # 宿主机没有该目录时 Docker 会建空目录，容器内金标缺失，审计自动 SKIPPED（不误报）
+      - ./docs/proof/retrieval-audit:/audit
     depends_on:
       db:
         condition: service_healthy

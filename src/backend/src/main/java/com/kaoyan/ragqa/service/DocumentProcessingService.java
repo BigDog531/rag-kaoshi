@@ -11,6 +11,7 @@ import com.kaoyan.ragqa.service.parse.DocumentParseException;
 import com.kaoyan.ragqa.service.parse.DocumentParser;
 import com.kaoyan.ragqa.service.parse.DocumentType;
 import com.kaoyan.ragqa.service.parse.ParsedDocument;
+import com.kaoyan.ragqa.service.retrieval.RetrievalAuditScheduler;
 import com.kaoyan.ragqa.service.retrieval.VectorIndexingService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +42,7 @@ public class DocumentProcessingService {
     private final ParseProperties properties;
     private final VectorIndexingService vectorIndexingService;
     private final IndexingProperties indexingProperties;
+    private final RetrievalAuditScheduler auditScheduler;
 
     public DocumentProcessingService(DocumentRepository documentRepository,
                                      DocumentStatusService statusService,
@@ -50,7 +52,8 @@ public class DocumentProcessingService {
                                      PlainTextSplitter plainTextSplitter,
                                      ParseProperties properties,
                                      VectorIndexingService vectorIndexingService,
-                                     IndexingProperties indexingProperties) {
+                                     IndexingProperties indexingProperties,
+                                     RetrievalAuditScheduler auditScheduler) {
         this.documentRepository = documentRepository;
         this.statusService = statusService;
         this.fileStore = fileStore;
@@ -60,6 +63,7 @@ public class DocumentProcessingService {
         this.properties = properties;
         this.vectorIndexingService = vectorIndexingService;
         this.indexingProperties = indexingProperties;
+        this.auditScheduler = auditScheduler;
     }
 
     public void process(Long documentId) {
@@ -79,7 +83,7 @@ public class DocumentProcessingService {
             statusService.replaceWithChunks(documentId, document.getKnowledgeBaseId(), chunks);
             log.info("解析完成: documentId={}, file={}, 块数={}",
                     documentId, document.getFileName(), chunks.size());
-            indexIfEnabled(documentId, document.getFileName());
+            indexIfEnabled(documentId, document.getFileName(), document.getKnowledgeBaseId());
         } catch (DocumentParseException e) {
             fail(documentId, document.getFileName(), e.getMessage());
         } catch (RuntimeException e) {
@@ -91,15 +95,28 @@ public class DocumentProcessingService {
     }
 
     /** 分块成功后自动入库；失败置 FAILED（可重解析），不让“有块无向量”被当成成功。 */
-    private void indexIfEnabled(Long documentId, String fileName) {
+    private void indexIfEnabled(Long documentId, String fileName, Long knowledgeBaseId) {
         if (!indexingProperties.auto()) {
             return;
         }
         try {
             int indexed = vectorIndexingService.indexDocument(documentId);
-            statusService.markIndexed(documentId);
-            log.info("向量入库完成: documentId={}, file={}, 块数={}",
-                    documentId, fileName, indexed);
+            if (statusService.markIndexed(documentId)) {
+                log.info("向量入库完成: documentId={}, file={}, 块数={}",
+                        documentId, fileName, indexed);
+                // D46：审计异步跑，失败只记日志，不影响文档状态与上传结果
+                try {
+                    auditScheduler.request(knowledgeBaseId);
+                }
+                catch (RuntimeException e) {
+                    log.warn("自动审计提交失败，不影响文档入库: documentId={}, kbId={}",
+                            documentId, knowledgeBaseId, e);
+                }
+            }
+            else {
+                log.info("向量入库完成但状态已变化，跳过置 INDEXED: documentId={}, file={}, 块数={}",
+                        documentId, fileName, indexed);
+            }
         } catch (RuntimeException e) {
             log.error("向量入库失败: documentId={}, file={}", documentId, fileName, e);
             fail(documentId, fileName, "分块完成，但向量入库失败：" + e.getMessage());

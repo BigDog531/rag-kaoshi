@@ -90,6 +90,16 @@ app:
   indexing:
     # 上传解析完成后自动算向量并入库；F3 集成测试里用 app.indexing.auto=false 保持旧语义
     auto: ${INDEX_AUTO:true}
+  audit:
+    # D46：文档入库完成后自动跑覆盖审计，报告写入 data-dir/report.md
+    enabled: ${AUDIT_AUTO_ENABLED:true}
+    # 金标与报告同目录；本地开发默认指向项目根 docs/proof/retrieval-audit，
+    # Docker 里由 compose 挂载并覆盖为 /audit
+    data-dir: ${AUDIT_DATA_DIR:../../docs/proof/retrieval-audit}
+    # 金标文件名；换科目时改这里
+    gold-file: ${AUDIT_GOLD_FILE:gold-408-network.json}
+    # recall@K 回归护栏；低于此值写 WARN 报警（不自动调参）
+    recall-floor: ${AUDIT_RECALL_FLOOR:0.85}
   retrieval:
     # 默认 Top-K；请求体可用 topK 覆盖（1..50）
     # 2026-11-10：5→8。只喂 5 段是回答偏浅的直接原因，库再大也只有 5 段能进模型
