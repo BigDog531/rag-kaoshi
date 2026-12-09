@@ -10,15 +10,19 @@ import com.kaoyan.ragqa.service.llm.ChatUsage;
 import com.kaoyan.ragqa.service.llm.ChatException;
 import com.kaoyan.ragqa.service.llm.LlmConfig;
 import com.kaoyan.ragqa.service.llm.ResolvedLlmConfig;
+import com.kaoyan.ragqa.service.embedding.EmbeddingException;
+import com.kaoyan.ragqa.service.embedding.EmbeddingService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,12 +63,17 @@ class QuizGenerationRunnerTest {
     @MockitoBean
     private ChatModel chatModel;
 
+    /** 考点检索先走向量；这里固定抛错，顺带验证「Embedding 不可用 → 关键词兜底」的降级路径。 */
+    @MockitoBean
+    private EmbeddingService embeddingService;
+
     private long knowledgeBaseId;
     private long chunkId;
 
     @BeforeEach
     void setUp() {
         quizRepository.markRunningFailedForUser(USER_ID, "测试清理");
+        when(embeddingService.embed(any())).thenThrow(new EmbeddingException("测试环境不加载本地模型"));
         knowledgeBaseId = knowledgeBaseRepository.saveAndFlush(new KnowledgeBase(
                 USER_ID, "F12-runner-" + UUID.randomUUID(), "出题执行器测试临时库")).getId();
         chunkId = insertChunk(0, RAW_TEXT);
@@ -134,7 +143,7 @@ class QuizGenerationRunnerTest {
                 "CHOICE", STEM, hash,
                 "[{\"key\":\"A\",\"text\":\"对\"}]", "A", null,
                 "这是已有题目的解析内容，用来验证去重逻辑。", "线程", "第2章 进程管理 > 2.3 线程",
-                "1", null, "test-model"));
+                "1", null, "test-model", null, null));
         when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
                 .thenReturn(result(validJson("线程是 CPU 调度的基本单位", STEM)));
         long jobId = quizRepository.insertJob(USER_ID, knowledgeBaseId, 1);
@@ -159,7 +168,7 @@ class QuizGenerationRunnerTest {
                 "CHOICE", STEM, hash,
                 "[{\"key\":\"A\",\"text\":\"对\"}]", "A", null,
                 "这是已有题目的解析内容，用来验证去重逻辑。", "线程", "第2章 进程管理 > 2.3 线程",
-                "1", null, "test-model"));
+                "1", null, "test-model", null, null));
         String nearStem = "进程与线程在资源分配和调度上的主要区别是什么呢？";
         when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
                 .thenReturn(result(validJson("线程是 CPU 调度的基本单位", nearStem)));
@@ -211,6 +220,56 @@ class QuizGenerationRunnerTest {
         assertThat(job.failedCount()).isEqualTo(1);
         assertThat(job.errorMessage()).contains("模型调用失败").contains("上游 401");
         verify(chatModel, times(1)).chat(any(ChatRequest.class), any(LlmConfig.class));
+    }
+
+    @Test
+    void usesKeyExamPointBeforeRandomSampling() {
+        long pointId = insertExamPoint("线程", "KEY", "SINGLE_CHOICE,CALCULATION");
+        when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
+                .thenReturn(result(validJson("线程是 CPU 调度的基本单位", STEM)));
+        long jobId = quizRepository.insertJob(USER_ID, knowledgeBaseId, 1);
+
+        runner.runSync(jobId, USER_ID, knowledgeBaseId, config(), 1);
+
+        assertThat(quizRepository.findJob(jobId).orElseThrow().status()).isEqualTo("SUCCEEDED");
+        ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatModel).chat(captor.capture(), any(LlmConfig.class));
+        assertThat(captor.getValue().userPrompt())
+                .contains("<本题考点>线程（重要度：重点；题型：单选/计算）</本题考点>")
+                .contains("优先出需要代入数据计算的小计算题");
+
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT exam_point_id, importance FROM quiz_question WHERE knowledge_base_id = ?",
+                knowledgeBaseId);
+        assertThat(((Number) row.get("exam_point_id")).longValue()).isEqualTo(pointId);
+        assertThat(row.get("importance")).isEqualTo("KEY");
+    }
+
+    @Test
+    void doesNotProactivelyUseKnowExamPoint() {
+        insertExamPoint("线程", "KNOW", "SINGLE_CHOICE");
+        when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
+                .thenReturn(result(validJson("线程是 CPU 调度的基本单位", STEM)));
+        long jobId = quizRepository.insertJob(USER_ID, knowledgeBaseId, 1);
+
+        runner.runSync(jobId, USER_ID, knowledgeBaseId, config(), 1);
+
+        ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(chatModel).chat(captor.capture(), any(LlmConfig.class));
+        assertThat(captor.getValue().userPrompt()).doesNotContain("<本题考点>");
+        assertThat(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM quiz_question WHERE knowledge_base_id = ? AND exam_point_id IS NOT NULL",
+                Integer.class, knowledgeBaseId)).isZero();
+    }
+
+    private long insertExamPoint(String pointName, String importance, String questionTypes) {
+        return jdbcTemplate.queryForObject("""
+                INSERT INTO exam_point(
+                    user_id, knowledge_base_id, chapter_path, point_name, importance, question_types)
+                VALUES (?, ?, ?, ?, ?, ?)
+                RETURNING id
+                """, Long.class, USER_ID, knowledgeBaseId,
+                "第2章 进程管理 > 2.3 线程", pointName, importance, questionTypes);
     }
 
     private long insertChunk(int chunkIndex, String rawText) {

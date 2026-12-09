@@ -344,7 +344,7 @@ class QuizServiceIntegrationTest {
                 "进程是资源分配的基本单位", type, stem, QuizTextNormalizer.stemHash(stem),
                 OPTIONS, correctOption, null,
                 "解析内容：进程是资源分配的基本单位，线程是 CPU 调度的基本单位。",
-                tag, "第1章 操作系统 > 1.2 进程管理", "1", null, "test-model"));
+                tag, "第1章 操作系统 > 1.2 进程管理", "1", null, "test-model", null, null));
     }
 
     private void insertWeakPoint(String tag, int mastery, Instant nextReviewAt) {

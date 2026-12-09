@@ -100,6 +100,29 @@ class QuizPromptBuilderTest {
     }
 
     @Test
+    void userPromptCarriesExamPointAndCalculationHint() {
+        String prompt = QuizPromptBuilder.userPrompt(
+                List.of(chunk(1, "网络层.md", "第13章 路由算法 > 13.3 距离-向量路由算法\nRIP 使用距离向量。")),
+                List.of("RIP"), "第13章 路由算法 > 13.3 距离-向量路由算法", "B",
+                new ExamPointBrief("RIP 的距离向量更新", "重点",
+                        List.of("SINGLE_CHOICE", "CALCULATION")));
+
+        assertThat(prompt)
+                .contains("<本题考点>RIP 的距离向量更新（重要度：重点；题型：单选/计算）</本题考点>")
+                .contains("优先出需要代入数据计算的小计算题")
+                .contains("仍必须是四选一单选题")
+                .contains("本题正确答案必须且只能放在 B 项");
+    }
+
+    @Test
+    void userPromptWithoutExamPointHasNoExamPointBlock() {
+        String prompt = QuizPromptBuilder.userPrompt(
+                List.of(chunk(1, "a.md", "第1章\n正文")), List.of(), null, null, null);
+
+        assertThat(prompt).doesNotContain("<本题考点>");
+    }
+
+    @Test
     void repairPromptCarriesReasonAndForbidsMarkdown() {
         String prompt = QuizPromptBuilder.repairPrompt("原始 Prompt", "sourceQuote 未在所给资料中找到");
 

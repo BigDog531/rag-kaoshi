@@ -161,6 +161,10 @@ async function handleLogout() {
                 <AppIcon name="book" />
                 <span class="nav-text">知识库</span>
               </RouterLink>
+              <RouterLink to="/exam-points" class="nav-item" title="考点">
+                <AppIcon name="check" />
+                <span class="nav-text">考点</span>
+              </RouterLink>
             </div>
 
             <div class="nav-group">

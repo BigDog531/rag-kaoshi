@@ -1,8 +1,11 @@
 package com.kaoyan.ragqa.service.quiz;
 
 import com.kaoyan.ragqa.config.AsyncConfig;
+import com.kaoyan.ragqa.entity.enums.ExamPointImportance;
 import com.kaoyan.ragqa.entity.enums.QuestionType;
+import com.kaoyan.ragqa.repository.ExamPointRepository;
 import com.kaoyan.ragqa.repository.QuizRepository;
+import com.kaoyan.ragqa.service.exampoint.ExamPointService;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
 import com.kaoyan.ragqa.service.llm.LlmCallContext;
@@ -44,15 +47,18 @@ public class QuizGenerationRunner {
     private final VectorSearchService vectorSearchService;
     private final QuizQuestionParser questionParser;
     private final LlmGateway llmGateway;
+    private final ExamPointService examPointService;
 
     public QuizGenerationRunner(QuizRepository quizRepository,
                                 VectorSearchService vectorSearchService,
                                 QuizQuestionParser questionParser,
-                                LlmGateway llmGateway) {
+                                LlmGateway llmGateway,
+                                ExamPointService examPointService) {
         this.quizRepository = quizRepository;
         this.vectorSearchService = vectorSearchService;
         this.questionParser = questionParser;
         this.llmGateway = llmGateway;
+        this.examPointService = examPointService;
     }
 
     @Async(AsyncConfig.QUIZ_EXECUTOR)
@@ -82,7 +88,8 @@ public class QuizGenerationRunner {
                 // 正确答案位置按尝试序号轮换，避免历史数据集中在 B。
                 String targetOption = ANSWER_KEYS.get((generated + failed) % ANSWER_KEYS.size());
                 String userPrompt = QuizPromptBuilder.userPrompt(
-                        topic.chunks(), knownTags, topic.chapterPath(), targetOption);
+                        topic.chunks(), knownTags, topic.chapterPath(), targetOption,
+                        toBrief(topic.examPoint()));
                 QuizQuestionParser.ParsedQuestion parsed;
                 try {
                     parsed = generateWithOneRepair(context, config, topic, userPrompt, targetOption);
@@ -114,7 +121,8 @@ public class QuizGenerationRunner {
                     continue;
                 }
                 try {
-                    quizRepository.insertQuestion(toNewQuestion(userId, knowledgeBaseId, parsed, config));
+                    quizRepository.insertQuestion(toNewQuestion(
+                            userId, knowledgeBaseId, parsed, config, topic.examPoint()));
                     generated++;
                     recentStems.add(parsed.draft().stem());
                 }
@@ -168,8 +176,8 @@ public class QuizGenerationRunner {
     }
 
     /**
-     * 主题队列：薄弱标签优先（mastery < 5），不足再随机抽样已入库片段补新章节。
-     * 每个标签取其最相关的核心块（不扩邻居），最多 3 段；跨主题按 chunk 去重。
+     * 主题队列：到期/未掌握薄弱标签优先，其次重点与掌握级考点，最后随机抽样已入库片段补新章节。
+     * 「了解」级考点不主动出题（D45）；考点检索不到原文时静默跳过，不把整批任务拖成失败。
      */
     private List<Topic> buildTopics(Long userId, Long knowledgeBaseId, int count) {
         List<Topic> topics = new ArrayList<>();
@@ -201,7 +209,28 @@ public class QuizGenerationRunner {
                         ? point.chapterPath()
                         : QuizSourceSupport.chapterPath(
                                 chunks.get(0).rawText(), chunks.get(0).fileName());
-                topics.add(new Topic(List.copyOf(chunks), chapterPath));
+                topics.add(new Topic(List.copyOf(chunks), chapterPath, null));
+            }
+        }
+
+        if (topics.size() < count) {
+            for (ExamPointRepository.ExamPointRow point : examPointService.listForGeneration(
+                    userId, knowledgeBaseId, count - topics.size())) {
+                if (topics.size() >= count) {
+                    break;
+                }
+                List<QuizRepository.SourceChunkRow> chunks =
+                        findChunksForExamPoint(knowledgeBaseId, point, usedChunkIds);
+                if (chunks.isEmpty()) {
+                    log.warn("考点检索不到原文，跳过: kbId={}, point={}",
+                            knowledgeBaseId, point.pointName());
+                    continue;
+                }
+                String chapterPath = point.chapterPath() != null && !point.chapterPath().isBlank()
+                        ? point.chapterPath()
+                        : QuizSourceSupport.chapterPath(
+                                chunks.get(0).rawText(), chunks.get(0).fileName());
+                topics.add(new Topic(List.copyOf(chunks), chapterPath, point));
             }
         }
 
@@ -216,10 +245,57 @@ public class QuizGenerationRunner {
                     continue;
                 }
                 topics.add(new Topic(List.of(chunk),
-                        QuizSourceSupport.chapterPath(chunk.rawText(), chunk.fileName())));
+                        QuizSourceSupport.chapterPath(chunk.rawText(), chunk.fileName()), null));
             }
         }
         return topics;
+    }
+
+    /** 考点 → 原文：先按考点名做向量检索，再按整条章节路径补一次，最后退回关键词。 */
+    private List<QuizRepository.SourceChunkRow> findChunksForExamPoint(
+            Long knowledgeBaseId, ExamPointRepository.ExamPointRow point, Set<Long> usedChunkIds) {
+        List<QuizRepository.SourceChunkRow> chunks = new ArrayList<>();
+        List<String> queries = new ArrayList<>();
+        queries.add(point.pointName());
+        if (point.chapterPath() != null && !point.chapterPath().isBlank()
+                && !point.chapterPath().equals(point.pointName())) {
+            queries.add(point.chapterPath());
+        }
+        for (String query : queries) {
+            try {
+                vectorSearchService.searchCore(knowledgeBaseId, query, 3).stream()
+                        .map(hit -> toSourceChunk(knowledgeBaseId, hit))
+                        .filter(chunk -> usedChunkIds.add(chunk.chunkId()))
+                        .forEach(chunks::add);
+            }
+            catch (RuntimeException ex) {
+                log.warn("按考点检索失败，尝试下一种方式: point={}, reason={}",
+                        point.pointName(), ex.getMessage());
+            }
+            if (!chunks.isEmpty()) {
+                break;
+            }
+        }
+        if (chunks.isEmpty()) {
+            quizRepository.findChunksByKeyword(knowledgeBaseId, point.pointName(), 3).stream()
+                    .filter(chunk -> usedChunkIds.add(chunk.chunkId()))
+                    .forEach(chunks::add);
+        }
+        return chunks;
+    }
+
+    private static ExamPointBrief toBrief(ExamPointRepository.ExamPointRow point) {
+        if (point == null) {
+            return null;
+        }
+        ExamPointImportance importance = ExamPointImportance.parse(point.importance());
+        List<String> types = point.questionTypes() == null || point.questionTypes().isBlank()
+                ? List.of("SINGLE_CHOICE")
+                : List.of(point.questionTypes().split(","));
+        return new ExamPointBrief(
+                point.pointName(),
+                importance == null ? point.importance() : importance.label(),
+                types);
     }
 
     private static QuizRepository.SourceChunkRow toSourceChunk(Long knowledgeBaseId,
@@ -230,7 +306,8 @@ public class QuizGenerationRunner {
 
     private static QuizRepository.NewQuestion toNewQuestion(
             Long userId, Long knowledgeBaseId,
-            QuizQuestionParser.ParsedQuestion parsed, ResolvedLlmConfig config) {
+            QuizQuestionParser.ParsedQuestion parsed, ResolvedLlmConfig config,
+            ExamPointRepository.ExamPointRow examPoint) {
         QuizRepository.SourceChunkRow chunk = parsed.matchedChunk();
         QuizQuestionDraft draft = parsed.draft();
         return new QuizRepository.NewQuestion(
@@ -240,7 +317,9 @@ public class QuizGenerationRunner {
                 QuestionType.CHOICE.name(), draft.stem(), parsed.stemHash(),
                 JSON.writeValueAsString(draft.options()), draft.answer(), null,
                 draft.explanation(), draft.tag(), draft.chapterPath(),
-                QuizPromptBuilder.PROMPT_VERSION, config.profileId(), config.config().model());
+                QuizPromptBuilder.PROMPT_VERSION, config.profileId(), config.config().model(),
+                examPoint == null ? null : examPoint.id(),
+                examPoint == null ? null : examPoint.importance());
     }
 
     private static String brief(String value) {
@@ -255,7 +334,8 @@ public class QuizGenerationRunner {
         return value.length() <= max ? value : value.substring(0, max);
     }
 
-    private record Topic(List<QuizRepository.SourceChunkRow> chunks, String chapterPath) {
+    private record Topic(List<QuizRepository.SourceChunkRow> chunks, String chapterPath,
+                         ExamPointRepository.ExamPointRow examPoint) {
 
         String primaryFileName() {
             return chunks.isEmpty() ? null : chunks.get(0).fileName();

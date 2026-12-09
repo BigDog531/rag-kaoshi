@@ -15,6 +15,7 @@ const ROUTES = [
   ['analysis', '/analysis'],
   ['upload', '/upload'],
   ['knowledge-bases', '/knowledge-bases'],
+  ['exam-points', '/exam-points'],
   ['usage', '/usage'],
   ['eval', '/eval'],
   ['settings', '/settings'],
@@ -60,7 +61,7 @@ describe('App 窗口壳', () => {
 
     expect(wrapper.find('.app-window').exists()).toBe(true)
     expect(wrapper.find('.titlebar-title').text()).toBe('考研知识库')
-    expect(wrapper.findAll('.nav-item')).toHaveLength(9)
+    expect(wrapper.findAll('.nav-item')).toHaveLength(10)
     expect(wrapper.text()).toContain('资料上传')
     expect(wrapper.text()).toContain('用户管理')
   })
@@ -71,7 +72,7 @@ describe('App 窗口壳', () => {
 
     const { wrapper } = await mountApp()
 
-    expect(wrapper.findAll('.nav-item')).toHaveLength(8)
+    expect(wrapper.findAll('.nav-item')).toHaveLength(9)
     expect(wrapper.text()).not.toContain('用户管理')
   })
 

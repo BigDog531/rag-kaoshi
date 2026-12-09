@@ -90,7 +90,7 @@ class QuizRepositoryIntegrationTest {
                 "[{\"key\":\"A\",\"text\":\"对\"},{\"key\":\"B\",\"text\":\"错\"},"
                         + "{\"key\":\"C\",\"text\":\"不确定\"},{\"key\":\"D\",\"text\":\"以上都不对\"}]",
                 "A", null, "这是解析内容，用来验证字段。", "进程管理", "第1章 操作系统 > 1.2 进程管理",
-                "1", null, "test-model"));
+                "1", null, "test-model", null, null));
         assertThat(repository.existsStemHash(USER_ID, knowledgeBaseId, hash)).isTrue();
         assertThat(repository.existsStemHash(2L, knowledgeBaseId, hash)).isFalse();
     }
@@ -210,7 +210,7 @@ class QuizRepositoryIntegrationTest {
                         + "{\"key\":\"C\",\"text\":\"两者完全没有区别\"},"
                         + "{\"key\":\"D\",\"text\":\"进程不能包含线程\"}]",
                 "A", null, "A 正确：原文明确写了两者的基本单位；B 把两者说反；C、D 与原文矛盾。",
-                "进程管理", "第1章 操作系统 > 1.2 进程管理", "1", null, "test-model");
+                "进程管理", "第1章 操作系统 > 1.2 进程管理", "1", null, "test-model", null, null);
     }
 
     private static String zeroVector() {

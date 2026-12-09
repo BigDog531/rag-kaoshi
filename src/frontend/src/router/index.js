@@ -35,6 +35,11 @@ const routes = [
     component: () => import('../views/KnowledgeBaseView.vue'),
   },
   {
+    path: '/exam-points',
+    name: 'exam-points',
+    component: () => import('../views/ExamPointView.vue'),
+  },
+  {
     path: '/usage',
     name: 'usage',
     component: () => import('../views/UsageView.vue'),

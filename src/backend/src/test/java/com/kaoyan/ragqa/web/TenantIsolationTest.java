@@ -69,6 +69,9 @@ class TenantIsolationTest {
     private AppUserRepository userRepository;
 
     @Autowired
+    private com.kaoyan.ragqa.repository.ExamPointRepository examPointRepository;
+
+    @Autowired
     private PasswordHasher passwordHasher;
 
     private AppUser admin;
@@ -141,6 +144,33 @@ class TenantIsolationTest {
         mockMvc.perform(get("/api/knowledge-bases/{id}/sessions", kb.getId()).cookie(cookieB))
                 .andExpect(status().isNotFound());
 
+        // 考点：列表 / 导入 / 清空 / 删单条，B 全 404（鉴权在 CSV 解析之前）
+        Long pointId = examPointRepository.list(userOf(usernameA).getId(), kb.getId()).stream()
+                .map(com.kaoyan.ragqa.repository.ExamPointRepository.ExamPointRow::id)
+                .findFirst()
+                .orElseGet(() -> {
+                    examPointRepository.upsert(userOf(usernameA).getId(), kb.getId(),
+                            new com.kaoyan.ragqa.repository.ExamPointRepository.Snapshot(
+                                    "第1章", "线程", "KEY", "SINGLE_CHOICE"));
+                    return examPointRepository.list(userOf(usernameA).getId(), kb.getId())
+                            .get(0).id();
+                });
+        mockMvc.perform(get("/api/exam-points")
+                        .param("knowledgeBaseId", String.valueOf(kb.getId()))
+                        .cookie(cookieB))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(multipart("/api/exam-points/import")
+                        .file(textFile())
+                        .param("knowledgeBaseId", String.valueOf(kb.getId()))
+                        .cookie(cookieB))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/exam-points")
+                        .param("knowledgeBaseId", String.valueOf(kb.getId()))
+                        .cookie(cookieB))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/exam-points/{id}", pointId).cookie(cookieB))
+                .andExpect(status().isNotFound());
+
         // 管理员也改不动普通用户的库
         mockMvc.perform(put("/api/knowledge-bases/{id}", kb.getId())
                         .cookie(adminCookie)
@@ -149,6 +179,10 @@ class TenantIsolationTest {
                 .andExpect(status().isNotFound());
 
         // A 自己访问同一资源是 200，证明上面的 404 是隔离而不是接口坏了
+        mockMvc.perform(get("/api/exam-points")
+                        .param("knowledgeBaseId", String.valueOf(kb.getId()))
+                        .cookie(cookieA))
+                .andExpect(status().isOk());
         mockMvc.perform(get("/api/knowledge-bases").cookie(cookieA))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString(kbName)));

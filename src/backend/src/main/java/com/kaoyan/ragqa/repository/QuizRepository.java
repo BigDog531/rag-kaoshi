@@ -37,7 +37,8 @@ public class QuizRepository {
             String questionType, String stem, String stemHash, String optionsJson,
             String correctOption, String answerText, String explanation,
             String tag, String chapterPath, String promptVersion,
-            Long profileId, String model) {
+            Long profileId, String model,
+            Long examPointId, String importance) {
     }
 
     public record SourceChunkRow(
@@ -157,14 +158,16 @@ public class QuizRepository {
                     user_id, knowledge_base_id, source_document_id, source_chunk_id,
                     source_file_name, source_excerpt, source_quote, question_type,
                     stem, stem_hash, options, correct_option, answer_text,
-                    explanation, tag, chapter_path, prompt_version, profile_id, model)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?)
+                    explanation, tag, chapter_path, prompt_version, profile_id, model,
+                    exam_point_id, importance)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 RETURNING id
                 """, Long.class,
                 q.userId(), q.knowledgeBaseId(), q.sourceDocumentId(), q.sourceChunkId(),
                 q.sourceFileName(), q.sourceExcerpt(), q.sourceQuote(), q.questionType(),
                 q.stem(), q.stemHash(), q.optionsJson(), q.correctOption(), q.answerText(),
-                q.explanation(), q.tag(), q.chapterPath(), q.promptVersion(), q.profileId(), q.model());
+                q.explanation(), q.tag(), q.chapterPath(), q.promptVersion(), q.profileId(), q.model(),
+                q.examPointId(), q.importance());
     }
 
     public Optional<QuestionRow> findQuestion(Long questionId, Long userId) {
