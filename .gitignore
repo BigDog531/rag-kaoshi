@@ -44,6 +44,8 @@ Thumbs.db
 coverage/
 tests/k6/results/
 .screenshots/
+# F15 独立压测栈的上传目录（只在本机，不进仓库）
+.loadtest/
 
 # ===== 过程性文档（只在本地留档，不进公开仓库）=====
 .trae/

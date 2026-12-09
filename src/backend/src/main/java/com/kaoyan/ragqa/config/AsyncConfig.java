@@ -39,15 +39,20 @@ public class AsyncConfig {
     }
 
     /**
-     * SSE 流式输出线程池：把“读大模型 + 往连接写事件”从请求线程挪走；
-     * 个人项目并发很低，有界 + 拒绝即 503，避免大模型慢响应把线程堆爆。
+     * SSE 流式输出线程池：把“读大模型 + 往连接写事件”从请求线程挪走。
+     *
+     * F15 压测（2026-12-09，30 并发 SSE）：core=2 / max=4 / queue=20 时有 93.8%
+     * 的请求在建流前被 503 拒绝——4 条流约 500ms 才释放，池吞吐只有 8/s，
+     * 队列 2.5s 就灌满。现改为 core=8 / max=32 / queue=8：
+     * 30 并发可以立刻扩到 22 条线程 + 8 条排队，全部在 1s 级完成；
+     * 超过 40 条流才拒绝，仍是有界池，不会无限堆线程。
      */
     @Bean(name = LLM_STREAM_EXECUTOR)
-    public ThreadPoolTaskExecutor llmStreamExecutor() {
+    public ThreadPoolTaskExecutor llmStreamExecutor(ChatProperties properties) {
         ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
-        executor.setCorePoolSize(2);
-        executor.setMaxPoolSize(4);
-        executor.setQueueCapacity(20);
+        executor.setCorePoolSize(properties.streamCoreSize());
+        executor.setMaxPoolSize(properties.streamMaxSize());
+        executor.setQueueCapacity(properties.streamQueueCapacity());
         executor.setThreadNamePrefix("llm-stream-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
         executor.setTaskDecorator(mdcPropagating());

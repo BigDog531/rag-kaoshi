@@ -126,6 +126,12 @@ app:
     # 一条问答≈2 条消息；12 条≈6 轮，字符预算优先保证整段回答不被截半
     history-max-messages: ${CHAT_HISTORY_MAX_MESSAGES:12}
     history-max-chars: ${CHAT_HISTORY_MAX_CHARS:6000}
+    # SSE 流式线程池；F15 压测 30 并发后从 2/4/20 调到 8/32/8：
+    # 4 条流约 500ms 才释放，原配置吞吐只有 8/s，30 并发时 93.8% 被 503。
+    # 超过 40 条同时进行中的流才会拒绝，仍是有界池。
+    stream-core-size: ${CHAT_STREAM_CORE_SIZE:8}
+    stream-max-size: ${CHAT_STREAM_MAX_SIZE:32}
+    stream-queue-capacity: ${CHAT_STREAM_QUEUE_CAPACITY:8}
   cache:
     # 两级问答缓存：精确哈希 + 问题向量相似；只对「无历史的首轮提问」生效
     enabled: ${CACHE_ENABLED:true}

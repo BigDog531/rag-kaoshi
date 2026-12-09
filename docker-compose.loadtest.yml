@@ -1,0 +1,101 @@
+# F15 压测专用覆盖层：不改开发栈、不污染开发数据。
+#
+# 使用方式（项目根目录）：
+#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml -p kaoyan-loadtest up -d --build db backend nginx mock-llm
+#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml -p kaoyan-loadtest --profile loadtest run --rm seed
+#   docker compose -f docker-compose.yml -f docker-compose.loadtest.yml -p kaoyan-loadtest --profile loadtest run --rm k6 run /scripts/non-ai.js
+#
+# 端口与容器名全部错开（15433 / 18081），并复用独立命名卷与独立上传目录；
+# 关闭限流、问答缓存、自动审计，只保留被测链路，避免把「被限流」误读成「性能差」。
+
+services:
+  db:
+    container_name: kaoyan-loadtest-db
+    # !override 覆盖基础文件的端口与卷，避免与开发栈的 15432/pgdata 冲突
+    # 只绑回环地址：压测组件都在容器网络内，宿主机端口仅供本机调试
+    ports: !override
+      - "127.0.0.1:15433:5432"
+    volumes: !override
+      - pgdata_loadtest:/var/lib/postgresql/data
+      - ./scripts/db/init:/docker-entrypoint-initdb.d:ro
+
+  backend:
+    container_name: kaoyan-loadtest-backend
+    environment:
+      # 压测要测「服务本身」，不是限流器和缓存命中率
+      RATE_LIMIT_ENABLED: "false"
+      CACHE_ENABLED: "false"
+      AUDIT_AUTO_ENABLED: "false"
+      # mock-llm 在容器网络内，属于私网地址；只在这个隔离栈里放开
+      LLM_ALLOW_PRIVATE_HOSTS: "true"
+      ADMIN_PASSWORD: ${LOADTEST_ADMIN_PASSWORD:-LoadtestAdmin2026x}
+      # base64 的 32 字节固定测试密钥，只用于压测栈，不是生产密钥
+      APP_SECRET_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+      AUTH_COOKIE_SECURE: "false"
+    volumes: !override
+      - ./.loadtest/uploads:/data/uploads
+      - ./data/models:/data/models:ro
+
+  nginx:
+    container_name: kaoyan-loadtest-web
+    ports: !override
+      - "127.0.0.1:18081:80"
+
+  # OpenAI 兼容 mock：让 AI 压测不依赖真模型额度与公网抖动
+  mock-llm:
+    image: node:22-alpine
+    container_name: kaoyan-loadtest-mock-llm
+    restart: unless-stopped
+    command: ["node", "/app/mock-llm-server.mjs"]
+    environment:
+      MOCK_LLM_FIRST_TOKEN_MS: ${MOCK_LLM_FIRST_TOKEN_MS:-300}
+      MOCK_LLM_CHUNK_INTERVAL_MS: ${MOCK_LLM_CHUNK_INTERVAL_MS:-40}
+    volumes:
+      - ./tests/k6:/app:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:9999/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # 数据准备：建用户、建库、上传、等索引、注册 mock 模型档案
+  seed:
+    image: node:22-alpine
+    profiles: ["loadtest"]
+    command: ["node", "/scripts/seed.mjs"]
+    environment:
+      BASE_URL: http://nginx
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${LOADTEST_ADMIN_PASSWORD:-LoadtestAdmin2026x}
+      LOADTEST_USER: ${LOADTEST_USER:-loadtest}
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-loadtest-pass-2026}
+      LOADTEST_KB_NAME: ${LOADTEST_KB_NAME:-F15 压测知识库}
+      KNOWLEDGE_DIR: /knowledge
+      OUT_DIR: /out
+      MOCK_LLM_BASE_URL: http://mock-llm:9999
+    volumes:
+      - ./tests/k6:/scripts:ro
+      - ./data/knowledge:/knowledge:ro
+      - ./docs/proof/f15-loadtest:/out
+    depends_on:
+      - backend
+      - mock-llm
+
+  # k6 跑在容器网络内，BASE_URL 直接用服务名，不受 Windows 宿主机网络影响
+  k6:
+    image: grafana/k6:0.54.0
+    profiles: ["loadtest"]
+    entrypoint: ["k6"]
+    environment:
+      BASE_URL: http://nginx
+      LOADTEST_USER: ${LOADTEST_USER:-loadtest}
+      LOADTEST_PASSWORD: ${LOADTEST_PASSWORD:-loadtest-pass-2026}
+      LOADTEST_KB_NAME: ${LOADTEST_KB_NAME:-F15 压测知识库}
+    volumes:
+      - ./tests/k6:/scripts:ro
+      - ./docs/proof/f15-loadtest:/out
+    depends_on:
+      - nginx
+
+volumes:
+  pgdata_loadtest:
