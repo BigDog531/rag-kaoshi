@@ -48,6 +48,7 @@ tests/k6/results/
 .loadtest/
 
 # ===== 过程性文档（只在本地留档，不进公开仓库）=====
+# DECISIONS.md 是本地唯一决策记录（D64），不进公开仓库
 .trae/
 DECISIONS.md
 docs/proof/
