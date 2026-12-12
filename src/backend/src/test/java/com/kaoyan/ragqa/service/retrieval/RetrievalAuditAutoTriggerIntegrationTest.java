@@ -94,7 +94,8 @@ class RetrievalAuditAutoTriggerIntegrationTest {
         assertThat(report)
                 .contains(kbName)
                 .contains("审计状态：PASS")
-                .contains("recall@8");
+                .contains("recall@8")
+                .contains("每章通过数 N");
     }
 
     private long upload(long kbId, String fileName, String content) throws Exception {

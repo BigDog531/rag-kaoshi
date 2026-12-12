@@ -339,10 +339,10 @@ public class RetrievalAuditService {
                                List<String> annotationErrors, List<String> unexpectedCoverage,
                                boolean syllabusAvailable, boolean passed, Path dataDir) {
         StringBuilder md = new StringBuilder(32 * 1024);
-        md.append("# 计算机网络召回与覆盖审计（自动生成）\n\n");
+        md.append("# 408 四科召回与覆盖审计（自动生成）\n\n");
         md.append("> 本文件由 `RetrievalAuditService` 生成；触发：")
                 .append("upload".equals(trigger) ? "上传入库完成后自动触发" : "手动测试触发")
-                .append("。历史解读见 `docs/proof/sprint13-network-completion.md`。\n\n");
+                .append("。章节级解读见 `docs/proof/` 下的 sprint 报告。\n\n");
         md.append("- 生成时间：").append(LocalDateTime.now()
                 .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))).append("\n");
         md.append("- 知识库：").append(knowledgeBase.getName())
@@ -375,29 +375,66 @@ public class RetrievalAuditService {
                 gold.topK(), hitAtK, resolvable.size(), recallAtK * 100, gold.topK()));
         md.append(String.format(Locale.ROOT, "| recall@%d | %d/%d = %.1f%% | 正确块进入前 %d 的题 / 可解析题 |\n",
                 TOP_K_STRICT, hitAtStrict, resolvable.size(), recallAtStrict * 100, TOP_K_STRICT));
-        md.append(String.format(Locale.ROOT, "| 考纲章节覆盖率 | %d/%d = %.1f%% | 至少有一个块命中的章 / 26 章 |\n",
-                coveredChapters, totalChapters, percent(coveredChapters, totalChapters)));
+        md.append(String.format(Locale.ROOT, "| 考纲章节覆盖率 | %d/%d = %.1f%% | 至少有一个块命中的章 / %d 章 |\n",
+                coveredChapters, totalChapters, percent(coveredChapters, totalChapters), totalChapters));
         md.append(String.format(Locale.ROOT, "| 已配置考点覆盖率 | %d/%d = %.1f%% | 至少有一个块命中的考点 / 已配置考点 |\n",
                 coveredTopics, totalTopics, percent(coveredTopics, totalTopics)));
         md.append("| 主要瓶颈判断 | ").append(bottleneck).append(" | 见第七节判定规则 |\n\n");
 
-        md.append("## 二、分章召回\n\n");
-        md.append("| 章节 | 应覆盖题 | 可解析 | recall@").append(gold.topK())
-                .append(" | recall@").append(TOP_K_STRICT).append(" |\n|---|---|---|---|---|\n");
+        md.append("## 二、分章召回与每章通过数 N（D47）\n\n");
+        md.append("> N 口径：N = ceil(")
+                .append(String.format(Locale.ROOT, "%.2f", properties.recallFloor()))
+                .append(" × 该章可锚定题数)，最少 1；「真题标注」只统计 source 含「真题」且可解析的金标题，")
+                .append("作为可用真题样本量披露，不虚构年份与题号。\n\n");
+        md.append("| 章节 | 应覆盖题 | 可解析 | 其中真题标注 | 每章通过数 N | 通过@")
+                .append(gold.topK()).append(" | recall@").append(TOP_K_STRICT).append(" | 结论 |\n")
+                .append("|---|---|---|---|---|---|---|---|\n");
         Map<String, List<QuestionResult>> byChapter = judged.stream()
-                .collect(Collectors.groupingBy(result -> result.question().chapter(),
+                .collect(Collectors.groupingBy(
+                        result -> result.question().chapter() == null
+                                ? "未标注章节" : result.question().chapter(),
                         LinkedHashMap::new, Collectors.toList()));
+        List<String> chapterAlarms = new ArrayList<>();
+        int chapterTargetsMet = 0;
+        int chapterWithSamples = 0;
         for (Map.Entry<String, List<QuestionResult>> entry : byChapter.entrySet()) {
             List<QuestionResult> chapterJudged = entry.getValue();
             List<QuestionResult> chapterResolvable = chapterJudged.stream()
                     .filter(result -> !result.goldChunkIds().isEmpty()).toList();
             long chapterHitK = chapterResolvable.stream().filter(result -> result.hit(gold.topK())).count();
             long chapterHitStrict = chapterResolvable.stream().filter(result -> result.hit(TOP_K_STRICT)).count();
-            md.append(String.format(Locale.ROOT, "| %s | %d | %d | %d/%d | %d/%d |\n",
-                    entry.getKey(), chapterJudged.size(), chapterResolvable.size(),
-                    chapterHitK, chapterResolvable.size(), chapterHitStrict, chapterResolvable.size()));
+            long realQuestions = chapterResolvable.stream()
+                    .filter(result -> result.question().source() != null
+                            && result.question().source().contains("真题"))
+                    .count();
+            int chapterTarget = chapterTarget(chapterResolvable.size());
+            boolean chapterPassed = chapterResolvable.isEmpty() || chapterHitK >= chapterTarget;
+            if (!chapterResolvable.isEmpty()) {
+                chapterWithSamples++;
+                if (chapterPassed) {
+                    chapterTargetsMet++;
+                }
+            }
+            if (!chapterPassed) {
+                chapterAlarms.add(entry.getKey() + "（" + chapterHitK + "/" + chapterTarget + "）");
+                log.warn("[CHAPTER_ALARM] kbId={}, chapter={}, 实际通过 {}/{}, 每章 N={}",
+                        knowledgeBase.getId(), entry.getKey(), chapterHitK, chapterTarget, chapterTarget);
+            }
+            md.append(String.format(Locale.ROOT,
+                    "| %s | %d | %d | %d | %s | %d/%d | %d/%d | %s |\n",
+                    entry.getKey(), chapterJudged.size(), chapterResolvable.size(), realQuestions,
+                    chapterResolvable.isEmpty() ? "-" : String.valueOf(chapterTarget),
+                    chapterHitK, chapterResolvable.size(),
+                    chapterHitStrict, chapterResolvable.size(),
+                    chapterResolvable.isEmpty() ? "无可锚定样本" : (chapterPassed ? "达标" : "未达标")));
         }
-        md.append('\n');
+        md.append("\n- 分章通过数 N：").append(chapterTargetsMet).append("/").append(chapterWithSamples)
+                .append(" 个可评测章达标；").append(byChapter.size() - chapterWithSamples)
+                .append(" 章无可锚定样本");
+        if (!chapterAlarms.isEmpty()) {
+            md.append("；未达标：").append(String.join("、", chapterAlarms));
+        }
+        md.append("。\n\n");
 
         md.append("## 三、逐题明细\n\n");
         md.append("| 题号 | 章节 | 期望锚点 | 命中@").append(gold.topK())
@@ -459,7 +496,7 @@ public class RetrievalAuditService {
             md.append("未找到 `").append(SYLLABUS_FILE).append("`，本节跳过。\n\n");
         }
         else {
-            md.append("### 6.1 四科 26 章\n\n");
+            md.append("### 6.1 考纲章节（").append(totalChapters).append(" 章）\n\n");
             md.append("| 科目 | 章 | 命中块数 | 结论 |\n|---|---|---|---|\n");
             for (ChapterCoverage row : coverage.chapters()) {
                 md.append(String.format(Locale.ROOT, "| %s | %s | %d | %s |\n",
@@ -474,7 +511,7 @@ public class RetrievalAuditService {
                     .collect(Collectors.joining("、"));
             md.append(missingChapters.isEmpty() ? "无" : missingChapters).append("\n\n");
 
-            md.append("### 6.2 已配置考点（计网六章）\n\n");
+            md.append("### 6.2 已配置考点\n\n");
             md.append("| 章节 | 考点 | 命中块数 | 结论 |\n|---|---|---|---|\n");
             for (TopicCoverage row : coverage.topics()) {
                 md.append(String.format(Locale.ROOT, "| %s | %s | %d | %s |\n",
@@ -531,6 +568,18 @@ public class RetrievalAuditService {
             log.error("审计报告写入失败: {}", reportFile, e);
             return null;
         }
+    }
+
+    /** D47 每章通过数 N：把全局召回护栏折算到单章，最少 1 题；无可锚定样本时为 0。 */
+    private int chapterTarget(int resolvableCount) {
+        return chapterTarget(resolvableCount, properties.recallFloor());
+    }
+
+    static int chapterTarget(int resolvableCount, double recallFloor) {
+        if (resolvableCount <= 0) {
+            return 0;
+        }
+        return Math.max(1, (int) Math.ceil(resolvableCount * recallFloor));
     }
 
     private static String bottleneck(double coverage, double recall) {
