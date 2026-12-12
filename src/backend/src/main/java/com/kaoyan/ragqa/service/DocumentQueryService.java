@@ -4,7 +4,6 @@ import com.kaoyan.ragqa.entity.Document;
 import com.kaoyan.ragqa.entity.enums.DocumentStatus;
 import com.kaoyan.ragqa.repository.ChunkRepository;
 import com.kaoyan.ragqa.repository.DocumentRepository;
-import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
 import com.kaoyan.ragqa.service.event.DocumentUploadedEvent;
 import com.kaoyan.ragqa.web.dto.DocumentListItemResponse;
 import com.kaoyan.ragqa.web.dto.DocumentStatusResponse;

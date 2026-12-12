@@ -11,10 +11,6 @@ public record ChatUsage(int inputTokens, int outputTokens, boolean estimated) {
         outputTokens = Math.max(0, outputTokens);
     }
 
-    public int totalTokens() {
-        return inputTokens + outputTokens;
-    }
-
     public static ChatUsage empty() {
         return new ChatUsage(0, 0, false);
     }

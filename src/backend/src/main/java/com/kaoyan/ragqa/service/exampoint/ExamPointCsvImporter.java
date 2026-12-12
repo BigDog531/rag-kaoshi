@@ -160,12 +160,4 @@ public final class ExamPointCsvImporter {
         String first = CsvRows.cell(row, 0).toLowerCase().replace(" ", "");
         return HEADER_NAMES.contains(first);
     }
-
-    public static boolean isValidQuestionTypes(String value) {
-        if (value == null || value.isBlank()) {
-            return false;
-        }
-        List<String> parts = List.of(value.split(","));
-        return !parts.isEmpty() && parts.stream().allMatch(QUESTION_TYPES::contains);
-    }
 }

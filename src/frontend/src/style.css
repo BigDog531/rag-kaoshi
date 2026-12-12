@@ -1554,11 +1554,6 @@ details > summary::-webkit-details-marker {
   background: var(--danger-bg);
 }
 
-.quiz-key {
-  font-weight: 700;
-  color: var(--text-2);
-}
-
 .quiz-option-key {
   font-weight: 700;
   color: var(--text-2);
@@ -1972,11 +1967,6 @@ details > summary::-webkit-details-marker {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.status-ok {
-  color: var(--ok);
-  font-weight: 600;
 }
 
 .form-grid {

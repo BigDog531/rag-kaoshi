@@ -228,3 +228,6 @@ Demo：计网 6/6 章都有独立标题路径；BGP、SDN、组播能被金标�
 - **前端**：Vue 聊天界面、上传、SSE 渲染
 - **软件工程过程**：敏捷（看板/迭代/Demo/Retro）、Git 分支与 tag、文档
 - **学不到**：训练/微调大模型、深度学习数学（那是算法岗方向）
+
+## 维护记录
+- [x] 2026-12-12 代码精简与前端传输优化（工程化 / P1）：删死代码 3 处、未用 import 8 处、未用前端导出 2 个、未用 CSS 2 条、未引用资源 3 个；`VectorSearchService` 四份重复校验合并为一份；nginx 开 gzip + `/assets/` 一年 immutable 缓存（JS -62.8%）。"删一半"不可达的算术与取舍见 `DECISIONS.md` D65–D67，证据见 `docs/proof/code-slim.md`

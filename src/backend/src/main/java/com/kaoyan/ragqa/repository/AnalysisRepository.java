@@ -86,11 +86,6 @@ public class AnalysisRepository {
                 analysis.profileId(), analysis.model());
     }
 
-    public Optional<AnalysisRow> findByIdForUser(Long id, Long userId) {
-        return jdbcTemplate.query(SELECT + " WHERE id = ? AND user_id = ?",
-                MAPPER, id, userId).stream().findFirst();
-    }
-
     /** 确认写薄弱点前锁行：同一分析被双击时只允许第一个请求落库。 */
     public Optional<AnalysisRow> findByIdForUserForUpdate(Long id, Long userId) {
         return jdbcTemplate.query(SELECT + " WHERE id = ? AND user_id = ? FOR UPDATE",

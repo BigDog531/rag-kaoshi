@@ -40,38 +40,18 @@ public class VectorSearchService {
 
     public List<SearchResultResponse> search(Long knowledgeBaseId, String query, Integer topK) {
         String trimmed = validateQuery(query);
-        float[] queryVector = embeddingService.embed(trimmed);
-        return search(knowledgeBaseId, trimmed, topK, queryVector);
+        return search(knowledgeBaseId, trimmed, topK, embeddingService.embed(trimmed));
     }
 
     /**
-     * 复用已经算好的问题向量：缓存查未命中后直接拿同一份向量检索，避免同一问题 embed 两次。
-     * query 只用于参数校验与空白判断，实际检索以 queryVector 为准。
+     * 复用已经算好的问题向量：缓存未命中后直接拿同一份向量检索，避免同一问题 embed 两次。
      */
     public List<SearchResultResponse> search(Long knowledgeBaseId, String query, Integer topK,
                                              float[] queryVector) {
-        if (knowledgeBaseId == null || !knowledgeBaseRepository.existsById(knowledgeBaseId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
-        }
+        requireKnowledgeBase(knowledgeBaseId);
         validateQuery(query);
-        int limit = topK == null ? properties.topK() : topK;
-        if (limit < 1 || limit > MAX_TOP_K) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "topK 必须在 1.." + MAX_TOP_K + " 之间");
-        }
-        if (queryVector == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "检索向量不能为空");
-        }
-        if (queryVector.length != embeddingService.dimension()) {
-            throw new IllegalStateException("检索向量维度 " + queryVector.length
-                    + " 与配置 " + embeddingService.dimension() + " 不一致");
-        }
-
         List<ChunkVectorRepository.VectorMatch> hits =
-                chunkVectorRepository.search(knowledgeBaseId, queryVector, limit).stream()
-                        .filter(match -> match.score() >= properties.minSimilarity())
-                        .toList();
+                topHits(knowledgeBaseId, topK, queryVector);
         if (hits.isEmpty() || !properties.expansionEnabled()) {
             return toResults(hits);
         }
@@ -95,29 +75,9 @@ public class VectorSearchService {
 
     public List<SearchResultResponse> searchCore(Long knowledgeBaseId, String query, Integer topK,
                                                  float[] queryVector) {
-        if (knowledgeBaseId == null || !knowledgeBaseRepository.existsById(knowledgeBaseId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
-        }
+        requireKnowledgeBase(knowledgeBaseId);
         validateQuery(query);
-        int limit = topK == null ? properties.topK() : topK;
-        if (limit < 1 || limit > MAX_TOP_K) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "topK 必须在 1.." + MAX_TOP_K + " 之间");
-        }
-        if (queryVector == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "检索向量不能为空");
-        }
-        if (queryVector.length != embeddingService.dimension()) {
-            throw new IllegalStateException("检索向量维度 " + queryVector.length
-                    + " 与配置 " + embeddingService.dimension() + " 不一致");
-        }
-
-        List<ChunkVectorRepository.VectorMatch> hits =
-                chunkVectorRepository.search(knowledgeBaseId, queryVector, limit).stream()
-                        .filter(match -> match.score() >= properties.minSimilarity())
-                        .toList();
-        return toResults(hits);
+        return toResults(topHits(knowledgeBaseId, topK, queryVector));
     }
 
     /**
@@ -137,16 +97,9 @@ public class VectorSearchService {
                     : search(knowledgeBaseId, trimmed, topK, queryVector);
         }
 
-        if (knowledgeBaseId == null || !knowledgeBaseRepository.existsById(knowledgeBaseId)) {
-            throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
-        }
-        int limit = topK == null ? properties.topK() : topK;
-        if (limit < 1 || limit > MAX_TOP_K) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "topK 必须在 1.." + MAX_TOP_K + " 之间");
-        }
-
+        requireKnowledgeBase(knowledgeBaseId);
+        // 只做范围校验：每题配额由 multiQuestionTopK 决定，整体上限是 maxContextChunks
+        resolveLimit(topK);
         Map<Long, ChunkVectorRepository.VectorMatch> merged = new LinkedHashMap<>();
         for (String part : parts) {
             float[] vector = embeddingService.embed(part);
@@ -164,6 +117,38 @@ public class VectorSearchService {
                         .thenComparingInt(ChunkVectorRepository.VectorMatch::chunkIndex))
                 .toList();
         return toResults(ordered);
+    }
+
+    /** topK 范围 + 向量校验后取带阈值的 Top-K；知识库归属由调用方先校验，三条路径共用这一份口径。 */
+    private List<ChunkVectorRepository.VectorMatch> topHits(Long knowledgeBaseId, Integer topK,
+                                                            float[] queryVector) {
+        int limit = resolveLimit(topK);
+        if (queryVector == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "检索向量不能为空");
+        }
+        if (queryVector.length != embeddingService.dimension()) {
+            throw new IllegalStateException("检索向量维度 " + queryVector.length
+                    + " 与配置 " + embeddingService.dimension() + " 不一致");
+        }
+        return chunkVectorRepository.search(knowledgeBaseId, queryVector, limit).stream()
+                .filter(match -> match.score() >= properties.minSimilarity())
+                .toList();
+    }
+
+    private void requireKnowledgeBase(Long knowledgeBaseId) {
+        if (knowledgeBaseId == null || !knowledgeBaseRepository.existsById(knowledgeBaseId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "知识库不存在: " + knowledgeBaseId);
+        }
+    }
+
+    private int resolveLimit(Integer topK) {
+        int limit = topK == null ? properties.topK() : topK;
+        if (limit < 1 || limit > MAX_TOP_K) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "topK 必须在 1.." + MAX_TOP_K + " 之间");
+        }
+        return limit;
     }
 
     private static String validateQuery(String query) {

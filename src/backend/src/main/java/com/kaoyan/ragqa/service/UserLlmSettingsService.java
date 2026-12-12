@@ -1,7 +1,6 @@
 package com.kaoyan.ragqa.service;
 
 import com.kaoyan.ragqa.config.LlmProperties;
-import com.kaoyan.ragqa.entity.LlmModelProfile;
 import com.kaoyan.ragqa.repository.LlmModelProfileRepository;
 import com.kaoyan.ragqa.web.dto.LlmSettingsRequest;
 import com.kaoyan.ragqa.web.dto.LlmSettingsResponse;
