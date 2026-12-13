@@ -65,8 +65,9 @@ public class QuizController {
     @GetMapping("/practice")
     public QuizPracticeResponse practice(@CurrentUser AuthUser user,
                                          @RequestParam(required = false) Long knowledgeBaseId,
-                                         @RequestParam(required = false) Integer limit) {
-        return quizService.practice(user.id(), knowledgeBaseId, limit);
+                                         @RequestParam(required = false) Integer limit,
+                                         @RequestParam(required = false) List<Long> exclude) {
+        return quizService.practice(user.id(), knowledgeBaseId, limit, exclude);
     }
 
     @PostMapping("/questions/{questionId}/answer")

@@ -122,7 +122,7 @@ class QuizControllerTest {
 
     @Test
     void practiceReturnsItemsButNeverAnswers() throws Exception {
-        when(quizService.practice(7L, 5L, 5)).thenReturn(new QuizPracticeResponse(1, List.of(
+        when(quizService.practice(7L, 5L, 5, null)).thenReturn(new QuizPracticeResponse(1, List.of(
                 new QuizPracticeItemResponse(
                         9L, "进程和线程的核心区别是什么？",
                         List.of(new QuizOption("A", "进程是资源分配的基本单位"),
@@ -144,6 +144,27 @@ class QuizControllerTest {
                 .andExpect(jsonPath("$.items[0].correctOption").doesNotExist())
                 .andExpect(jsonPath("$.items[0].explanation").doesNotExist())
                 .andExpect(jsonPath("$.items[0].sourceQuote").doesNotExist());
+    }
+
+    @Test
+    void practicePassesExcludeIdsForRotation() throws Exception {
+        when(quizService.practice(7L, 5L, 5, List.of(9L, 10L)))
+                .thenReturn(new QuizPracticeResponse(0, List.of(
+                        new QuizPracticeItemResponse(
+                                11L, "分段与分页的区别是什么？",
+                                List.of(new QuizOption("A", "分段按逻辑划分"),
+                                        new QuizOption("B", "分页按物理划分"),
+                                        new QuizOption("C", "两者相同"),
+                                        new QuizOption("D", "以上都不对")),
+                                "内存管理", "第3章 内存管理", "内存管理.md",
+                                false, false, 0))));
+
+        mockMvc.perform(get("/api/quiz/practice")
+                        .param("knowledgeBaseId", "5")
+                        .param("limit", "5")
+                        .param("exclude", "9,10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].questionId").value(11));
     }
 
     @Test

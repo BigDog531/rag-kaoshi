@@ -42,6 +42,10 @@ public class QuizGenerationRunner {
     private static final int MAX_FAILURE_BRIEF = 120;
     private static final List<String> ANSWER_KEYS = List.of("A", "B", "C", "D");
     private static final int RECENT_STEM_LIMIT = 200;
+    /** 主主题用完后，最多再补几轮随机片段；每轮按缺口数量补，避免无限重试烧 token。 */
+    private static final int MAX_RESERVE_ROUNDS = 3;
+    /** 总尝试次数上限：10 题最多 20 次，重复题会被换主题重试，而不是直接丢弃。 */
+    private static final int MAX_ATTEMPT_FACTOR = 2;
 
     private final QuizRepository quizRepository;
     private final VectorSearchService vectorSearchService;
@@ -71,8 +75,9 @@ public class QuizGenerationRunner {
     public void runSync(Long jobId, Long userId, Long knowledgeBaseId,
                         ResolvedLlmConfig config, int count) {
         int generated = 0;
-        int failed = 0;
+        int attempts = 0;
         List<String> failures = new ArrayList<>();
+        List<String> duplicates = new ArrayList<>();
         try {
             List<String> knownTags = quizRepository.listKnownTags(
                     userId, knowledgeBaseId, QuizPromptBuilder.MAX_KNOWN_TAGS);
@@ -81,12 +86,31 @@ public class QuizGenerationRunner {
             LlmCallContext context = new LlmCallContext(
                     userId, knowledgeBaseId, null, LlmCallType.QUIZ_GENERATE);
 
-            for (Topic topic : buildTopics(userId, knowledgeBaseId, count)) {
-                if (generated >= count) {
-                    break;
+            List<Topic> topics = buildTopics(userId, knowledgeBaseId, count);
+            Set<Long> usedChunkIds = new HashSet<>();
+            for (Topic topic : topics) {
+                topic.chunks().forEach(chunk -> usedChunkIds.add(chunk.chunkId()));
+            }
+            int topicIndex = 0;
+            int reserveRounds = 0;
+            int maxAttempts = count * MAX_ATTEMPT_FACTOR;
+            while (generated < count && attempts < maxAttempts) {
+                if (topicIndex >= topics.size()) {
+                    if (reserveRounds >= MAX_RESERVE_ROUNDS) {
+                        break;
+                    }
+                    reserveRounds++;
+                    int before = topics.size();
+                    appendRandomTopics(knowledgeBaseId, topics, usedChunkIds,
+                            Math.max(1, count - generated));
+                    if (topics.size() == before) {
+                        break;
+                    }
                 }
-                // 正确答案位置按尝试序号轮换，避免历史数据集中在 B。
-                String targetOption = ANSWER_KEYS.get((generated + failed) % ANSWER_KEYS.size());
+                Topic topic = topics.get(topicIndex++);
+                attempts++;
+                // 正确答案位置按尝试序号轮换，避免历史数据集中在 B；重复重试也会轮换。
+                String targetOption = ANSWER_KEYS.get((attempts - 1) % ANSWER_KEYS.size());
                 String userPrompt = QuizPromptBuilder.userPrompt(
                         topic.chunks(), knownTags, topic.chapterPath(), targetOption,
                         toBrief(topic.examPoint()));
@@ -95,29 +119,27 @@ public class QuizGenerationRunner {
                     parsed = generateWithOneRepair(context, config, topic, userPrompt, targetOption);
                 }
                 catch (QuizQuestionParseException ex) {
-                    failed++;
                     failures.add(brief(ex.getMessage()));
-                    quizRepository.updateJobCounts(jobId, generated, failed);
+                    quizRepository.updateJobCounts(jobId, generated, 0);
                     continue;
                 }
                 catch (RuntimeException ex) {
-                    failed++;
                     failures.add("模型调用失败：" + brief(ex.getMessage()));
                     log.warn("出题调用模型失败，停止本批: jobId={}, reason={}", jobId, ex.getMessage());
-                    quizRepository.updateJobCounts(jobId, generated, failed);
+                    quizRepository.updateJobCounts(jobId, generated, 0);
                     break;
                 }
 
                 if (quizRepository.existsStemHash(userId, knowledgeBaseId, parsed.stemHash())) {
-                    failed++;
-                    failures.add("题干与已有题目重复：" + brief(parsed.draft().stem()));
-                    quizRepository.updateJobCounts(jobId, generated, failed);
+                    duplicates.add("题干与已有题目重复：" + brief(parsed.draft().stem()));
+                    log.info("出题命中重复题干，换主题补题: jobId={}, stem={}", jobId,
+                            brief(parsed.draft().stem()));
                     continue;
                 }
                 if (findNearDuplicate(parsed.draft().stem(), recentStems) != null) {
-                    failed++;
-                    failures.add("题干与已有题目过于相似：" + brief(parsed.draft().stem()));
-                    quizRepository.updateJobCounts(jobId, generated, failed);
+                    duplicates.add("题干与已有题目过于相似：" + brief(parsed.draft().stem()));
+                    log.info("出题命中近似题干，换主题补题: jobId={}, stem={}", jobId,
+                            brief(parsed.draft().stem()));
                     continue;
                 }
                 try {
@@ -127,17 +149,25 @@ public class QuizGenerationRunner {
                     recentStems.add(parsed.draft().stem());
                 }
                 catch (RuntimeException ex) {
-                    failed++;
                     failures.add("题目入库失败：" + brief(ex.getMessage()));
                     log.warn("出题入库失败: jobId={}, reason={}", jobId, ex.getMessage());
                 }
-                quizRepository.updateJobCounts(jobId, generated, failed);
+                quizRepository.updateJobCounts(jobId, generated, 0);
             }
 
-            String status = generated >= count ? "SUCCEEDED" : (generated > 0 ? "PARTIAL" : "FAILED");
-            String errorMessage = failures.isEmpty()
+            int missing = Math.max(0, count - generated);
+            List<String> reasons = new ArrayList<>(failures);
+            if (missing > 0) {
+                reasons.addAll(duplicates);
+            }
+            if (missing > 0 && reasons.isEmpty()) {
+                reasons.add("可用资料不足，没能生成目标数量");
+            }
+            String status = missing == 0 ? "SUCCEEDED" : (generated > 0 ? "PARTIAL" : "FAILED");
+            String errorMessage = missing == 0
                     ? null
-                    : truncate(String.join("；", failures), MAX_ERROR_MESSAGE);
+                    : truncate(String.join("；", reasons), MAX_ERROR_MESSAGE);
+            quizRepository.updateJobCounts(jobId, generated, missing);
             quizRepository.finishJob(jobId, status, errorMessage);
         }
         catch (RuntimeException ex) {
@@ -249,6 +279,32 @@ public class QuizGenerationRunner {
             }
         }
         return topics;
+    }
+
+    /**
+     * 主主题队列用完后按缺口补随机片段。
+     * 重复题不是失败：换一个新片段再出一次，直到补齐目标数量或用完尝试次数。
+     */
+    private void appendRandomTopics(Long knowledgeBaseId, List<Topic> topics,
+                                    Set<Long> usedChunkIds, int need) {
+        if (need <= 0) {
+            return;
+        }
+        int added = 0;
+        // 多取一些候选：已用片段越多，随机样本越容易全落在已用集合里。
+        int sampleLimit = Math.max(need * 2 + usedChunkIds.size(), 6);
+        for (QuizRepository.SourceChunkRow chunk
+                : quizRepository.sampleIndexedChunks(knowledgeBaseId, sampleLimit)) {
+            if (added >= need) {
+                break;
+            }
+            if (!usedChunkIds.add(chunk.chunkId())) {
+                continue;
+            }
+            topics.add(new Topic(List.of(chunk),
+                    QuizSourceSupport.chapterPath(chunk.rawText(), chunk.fileName()), null));
+            added++;
+        }
     }
 
     /** 考点 → 原文：先按考点名做向量检索，再按整条章节路径补一次，最后退回关键词。 */

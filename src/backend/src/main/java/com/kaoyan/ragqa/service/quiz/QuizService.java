@@ -40,6 +40,8 @@ public class QuizService {
 
     static final int DEFAULT_PRACTICE_LIMIT = 10;
     static final int MAX_PRACTICE_LIMIT = 20;
+    /** 前端只传当前屏幕上的题，「换一组」不需要无上限排除。 */
+    static final int MAX_EXCLUDE_IDS = 50;
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final KnowledgeBaseAccessService accessService;
@@ -63,8 +65,12 @@ public class QuizService {
     /**
      * 练习列表：到期薄弱点标签优先，每个标签取最新一题；不足再用未作答新题补足。
      * dueCount 只数标签，不数题目（计划 D6）。
+     *
+     * excludeQuestionIds 用于「换一组」：先排除当前已展示的题，尽量给出新题；
+     * 若本库题目不够，再回填被排除的题，保证页面不会突然变空。
      */
-    public QuizPracticeResponse practice(Long userId, Long knowledgeBaseId, Integer limit) {
+    public QuizPracticeResponse practice(Long userId, Long knowledgeBaseId, Integer limit,
+                                         List<Long> excludeQuestionIds) {
         if (knowledgeBaseId != null) {
             accessService.requireOwnedKb(knowledgeBaseId, userId);
         }
@@ -72,33 +78,69 @@ public class QuizService {
         if (size < 1 || size > MAX_PRACTICE_LIMIT) {
             throw badRequest("limit 必须在 1.." + MAX_PRACTICE_LIMIT + " 之间");
         }
+        List<Long> excluded = sanitizeExcludeIds(excludeQuestionIds);
         int dueCount = quizRepository.countDueWeakPoints(userId, knowledgeBaseId);
         List<QuizPracticeItemResponse> items = new ArrayList<>(size);
         Set<Long> usedQuestionIds = new HashSet<>();
 
-        for (QuizRepository.WeakPointRow due
-                : quizRepository.listDueWeakPoints(userId, knowledgeBaseId, size)) {
-            // 归档标签的 knowledge_base_id 为 NULL，按标签自己的库去找题，全库视图下也能取到归档题。
-            quizRepository.findLatestQuestionForTag(userId, due.knowledgeBaseId(), due.tag())
-                    .filter(question -> usedQuestionIds.add(question.id()))
-                    .ifPresent(question -> items.add(toPracticeItem(question, true, due.mastery())));
-        }
-        if (items.size() < size) {
-            for (QuizRepository.QuestionRow question
-                    : quizRepository.listUnansweredQuestions(userId, knowledgeBaseId, size * 2)) {
-                if (items.size() >= size) {
-                    break;
-                }
-                if (!usedQuestionIds.add(question.id())) {
-                    continue;
-                }
-                int mastery = quizRepository.findWeakPoint(userId, question.knowledgeBaseId(), question.tag())
-                        .map(QuizRepository.WeakPointRow::mastery)
-                        .orElse(0);
-                items.add(toPracticeItem(question, false, mastery));
-            }
+        appendDueQuestions(userId, knowledgeBaseId, size, excluded, items, usedQuestionIds);
+        appendUnansweredQuestions(userId, knowledgeBaseId, size, excluded, items, usedQuestionIds);
+        // 题目数量不够时用被排除的题回填，避免「换一组」把页面刷空。
+        if (items.size() < size && !excluded.isEmpty()) {
+            appendDueQuestions(userId, knowledgeBaseId, size, List.of(), items, usedQuestionIds);
+            appendUnansweredQuestions(userId, knowledgeBaseId, size, List.of(), items, usedQuestionIds);
         }
         return new QuizPracticeResponse(dueCount, List.copyOf(items));
+    }
+
+    private void appendDueQuestions(Long userId, Long knowledgeBaseId, int size,
+                                    List<Long> excluded, List<QuizPracticeItemResponse> items,
+                                    Set<Long> usedQuestionIds) {
+        for (QuizRepository.WeakPointRow due
+                : quizRepository.listDueWeakPoints(userId, knowledgeBaseId, size)) {
+            if (items.size() >= size) {
+                return;
+            }
+            // 归档标签的 knowledge_base_id 为 NULL，按标签自己的库去找题，全库视图下也能取到归档题。
+            quizRepository.findLatestQuestionForTagExcluding(
+                            userId, due.knowledgeBaseId(), due.tag(), excluded)
+                    .filter(question -> usedQuestionIds.add(question.id()))
+                    .ifPresent(question -> items.add(
+                            toPracticeItem(question, true, due.mastery())));
+        }
+    }
+
+    private void appendUnansweredQuestions(Long userId, Long knowledgeBaseId, int size,
+                                           List<Long> excluded, List<QuizPracticeItemResponse> items,
+                                           Set<Long> usedQuestionIds) {
+        if (items.size() >= size) {
+            return;
+        }
+        for (QuizRepository.QuestionRow question
+                : quizRepository.listUnansweredQuestionsExcluding(
+                        userId, knowledgeBaseId, size * 2, excluded)) {
+            if (items.size() >= size) {
+                return;
+            }
+            if (!usedQuestionIds.add(question.id())) {
+                continue;
+            }
+            int mastery = quizRepository.findWeakPoint(userId, question.knowledgeBaseId(), question.tag())
+                    .map(QuizRepository.WeakPointRow::mastery)
+                    .orElse(0);
+            items.add(toPracticeItem(question, false, mastery));
+        }
+    }
+
+    private static List<Long> sanitizeExcludeIds(List<Long> excludeQuestionIds) {
+        if (excludeQuestionIds == null || excludeQuestionIds.isEmpty()) {
+            return List.of();
+        }
+        return excludeQuestionIds.stream()
+                .filter(id -> id != null && id > 0)
+                .distinct()
+                .limit(MAX_EXCLUDE_IDS)
+                .toList();
     }
 
     @Transactional

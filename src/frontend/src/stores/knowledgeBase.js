@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { errorMessage } from '../api/http'
 import { listKnowledgeBases } from '../api/knowledgeBases'
+import { readStorage, writeStorage } from '../utils/storage'
 
 const SELECTED_KEY = 'kaoyan-rag-selected-kb'
 
@@ -51,28 +52,15 @@ function reset() {
   loading.value = false
   loaded.value = false
   error.value = ''
-  try {
-    localStorage.removeItem(SELECTED_KEY)
-  } catch {
-    // localStorage 不可用时只影响下次默认选中
-  }
+  writeStorage(SELECTED_KEY, null)
 }
 
 function readSelected() {
-  try {
-    return localStorage.getItem(SELECTED_KEY) ?? ''
-  } catch {
-    return ''
-  }
+  return readStorage(SELECTED_KEY) ?? ''
 }
 
 function persistSelection() {
-  try {
-    if (selectedKbId.value) localStorage.setItem(SELECTED_KEY, selectedKbId.value)
-    else localStorage.removeItem(SELECTED_KEY)
-  } catch {
-    // localStorage 不可用时只影响下次默认选中，不影响当前页面
-  }
+  writeStorage(SELECTED_KEY, selectedKbId.value)
 }
 
 export function useKnowledgeBaseStore() {

@@ -6,6 +6,7 @@ import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -204,6 +205,26 @@ public class QuizRepository {
                 QUESTION_MAPPER, userId, knowledgeBaseId, tag).stream().findFirst();
     }
 
+    /** 「换一组」用：同一标签优先取不在本次已展示集合里的最新题。 */
+    public Optional<QuestionRow> findLatestQuestionForTagExcluding(Long userId, Long knowledgeBaseId,
+                                                                   String tag, List<Long> excludeIds) {
+        if (excludeIds == null || excludeIds.isEmpty()) {
+            return findLatestQuestionForTag(userId, knowledgeBaseId, tag);
+        }
+        String sql = QUESTION_SELECT + """
+                        WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ? AND q.tag = ?
+                          AND q.id NOT IN (%s)
+                        ORDER BY q.created_at DESC, q.id DESC
+                        LIMIT 1
+                        """.formatted(placeholders(excludeIds));
+        List<Object> args = new ArrayList<>(3 + excludeIds.size());
+        args.add(userId);
+        args.add(knowledgeBaseId);
+        args.add(tag);
+        args.addAll(excludeIds);
+        return jdbcTemplate.query(sql, QUESTION_MAPPER, args.toArray()).stream().findFirst();
+    }
+
     public List<QuestionRow> listUnansweredQuestions(Long userId, Long knowledgeBaseId, int limit) {
         if (knowledgeBaseId == null) {
             return jdbcTemplate.query(QUESTION_SELECT + """
@@ -227,6 +248,57 @@ public class QuizRepository {
                         LIMIT ?
                         """,
                 QUESTION_MAPPER, userId, knowledgeBaseId, userId, limit);
+    }
+
+    /** 「换一组」用：未作答新题里排除本次已展示的题，避免刷新后原样返回。 */
+    public List<QuestionRow> listUnansweredQuestionsExcluding(Long userId, Long knowledgeBaseId,
+                                                              int limit, List<Long> excludeIds) {
+        if (excludeIds == null || excludeIds.isEmpty()) {
+            return listUnansweredQuestions(userId, knowledgeBaseId, limit);
+        }
+        String exclusion = " AND q.id NOT IN (" + placeholders(excludeIds) + ")";
+        if (knowledgeBaseId == null) {
+            List<Object> args = new ArrayList<>(2 + excludeIds.size());
+            args.add(userId);
+            args.add(userId);
+            args.addAll(excludeIds);
+            return jdbcTemplate.query(QUESTION_SELECT + """
+                            WHERE q.user_id = ?
+                              AND NOT EXISTS (
+                                  SELECT 1 FROM quiz_record r
+                                  WHERE r.question_id = q.id AND r.user_id = ?
+                              )
+                            """ + exclusion + """
+                            ORDER BY q.created_at DESC, q.id DESC
+                            LIMIT ?
+                            """,
+                    QUESTION_MAPPER, appendLimit(args, limit).toArray());
+        }
+        List<Object> args = new ArrayList<>(3 + excludeIds.size());
+        args.add(userId);
+        args.add(knowledgeBaseId);
+        args.add(userId);
+        args.addAll(excludeIds);
+        return jdbcTemplate.query(QUESTION_SELECT + """
+                        WHERE q.user_id = ? AND q.knowledge_base_id IS NOT DISTINCT FROM ?
+                          AND NOT EXISTS (
+                              SELECT 1 FROM quiz_record r
+                              WHERE r.question_id = q.id AND r.user_id = ?
+                          )
+                        """ + exclusion + """
+                        ORDER BY q.created_at DESC, q.id DESC
+                        LIMIT ?
+                        """,
+                QUESTION_MAPPER, appendLimit(args, limit).toArray());
+    }
+
+    private static String placeholders(List<Long> ids) {
+        return String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+    }
+
+    private static List<Object> appendLimit(List<Object> args, int limit) {
+        args.add(limit);
+        return args;
     }
 
     public int countQuestions(Long userId, Long knowledgeBaseId) {

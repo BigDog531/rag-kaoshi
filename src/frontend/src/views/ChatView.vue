@@ -6,6 +6,7 @@ import { deleteSession, listMessages, listSessions, streamChat } from '../api/ch
 import { errorMessage } from '../api/http'
 import { listProfiles } from '../api/userLlm'
 import { useKnowledgeBaseStore } from '../stores/knowledgeBase'
+import { readStorage, writeStorage } from '../utils/storage'
 
 const store = useKnowledgeBaseStore()
 const { knowledgeBases, selectedKbId, loading: loadingKbs } = store
@@ -34,20 +35,12 @@ const asideTitle = computed(() => (asideOpen.value ? '收起侧栏' : '展开侧
 function readAsideOpen() {
   // 移动端首屏优先保证对话区高度，侧栏默认收起，仍可用顶部按钮展开
   if (window.matchMedia?.('(max-width: 900px)').matches) return false
-  try {
-    return localStorage.getItem(ASIDE_KEY) !== '0'
-  } catch {
-    return true
-  }
+  return readStorage(ASIDE_KEY) !== '0'
 }
 
 function toggleAside() {
   asideOpen.value = !asideOpen.value
-  try {
-    localStorage.setItem(ASIDE_KEY, asideOpen.value ? '1' : '0')
-  } catch {
-    // localStorage 不可用时只在当前页面生效
-  }
+  writeStorage(ASIDE_KEY, asideOpen.value ? '1' : '0')
 }
 
 const canSend = computed(
@@ -79,15 +72,7 @@ watch(selectedKbId, async () => {
 })
 
 watch(modelProfileId, (value) => {
-  try {
-    if (value) {
-      localStorage.setItem(profileKey, String(value))
-    } else {
-      localStorage.removeItem(profileKey)
-    }
-  } catch {
-    // localStorage 不可用时只影响刷新恢复
-  }
+  writeStorage(profileKey, value)
 })
 
 /** 模型档案：刷新页面后尽量恢复上次选择；已删除则回落到默认档案。 */
@@ -111,11 +96,7 @@ async function loadProfiles() {
 }
 
 function readStoredProfile() {
-  try {
-    return localStorage.getItem(profileKey) ?? ''
-  } catch {
-    return ''
-  }
+  return readStorage(profileKey) ?? ''
 }
 
 watch(
@@ -331,27 +312,15 @@ function rememberSession(sessionId) {
 }
 
 function storeSession(sessionId) {
-  try {
-    localStorage.setItem(sessionKey.value, String(sessionId))
-  } catch {
-    // localStorage 不可用时仅影响刷新恢复
-  }
+  writeStorage(sessionKey.value, sessionId)
 }
 
 function readStoredSession() {
-  try {
-    return localStorage.getItem(sessionKey.value)
-  } catch {
-    return null
-  }
+  return readStorage(sessionKey.value)
 }
 
 function forgetStoredSession() {
-  try {
-    localStorage.removeItem(sessionKey.value)
-  } catch {
-    // 同上
-  }
+  writeStorage(sessionKey.value, null)
 }
 
 function scrollToBottom() {

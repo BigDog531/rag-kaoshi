@@ -31,10 +31,11 @@ export async function getOverview(knowledgeBaseId) {
 }
 
 /** 到期复习优先，不足补未作答新题；响应刻意不含答案。 */
-export async function getPractice(knowledgeBaseId, limit = 10) {
-  const { data } = await http.get('/quiz/practice', {
-    params: knowledgeBaseId ? { knowledgeBaseId, limit } : { limit },
-  })
+export async function getPractice(knowledgeBaseId, limit = 10, excludeQuestionIds = []) {
+  const params = { limit }
+  if (knowledgeBaseId) params.knowledgeBaseId = knowledgeBaseId
+  if (excludeQuestionIds.length) params.exclude = excludeQuestionIds.join(',')
+  const { data } = await http.get('/quiz/practice', { params })
   return data
 }
 

@@ -20,7 +20,9 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -218,7 +220,7 @@ class QuizServiceIntegrationTest {
         long dueQuestionId = insertQuestion("进程管理", "A", "CHOICE", "进程和线程在资源分配上的区别是什么？");
         long newQuestionId = insertQuestion("内存管理", "A", "CHOICE", "分页和分段在地址转换上的区别是什么？");
 
-        QuizPracticeResponse response = quizService.practice(USER_ID, knowledgeBaseId, 10);
+        QuizPracticeResponse response = quizService.practice(USER_ID, knowledgeBaseId, 10, null);
 
         assertThat(response.dueCount()).isEqualTo(1);
         assertThat(response.items()).hasSize(2);
@@ -229,6 +231,27 @@ class QuizServiceIntegrationTest {
         assertThat(response.items().get(1).review()).isFalse();
         assertThat(response.items().get(0).options()).extracting(QuizOption::key)
                 .containsExactly("A", "B", "C", "D");
+    }
+
+    @Test
+    void practiceRotationPutsNewQuestionsBeforeExcludedOnes() {
+        List<Long> allIds = new java.util.ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            allIds.add(insertQuestion("轮换标签" + i, "A", "CHOICE",
+                    "第 " + i + " 道用于验证换一组的题目，题干内容需要足够长。"));
+        }
+        List<Long> excluded = allIds.subList(0, 5);
+        Set<Long> excludedSet = new HashSet<>(excluded);
+
+        QuizPracticeResponse response = quizService.practice(
+                USER_ID, knowledgeBaseId, 10, excluded);
+
+        List<Long> returned = response.items().stream()
+                .map(QuizPracticeItemResponse::questionId)
+                .toList();
+        assertThat(returned).hasSize(10);
+        assertThat(returned.subList(0, 5)).noneMatch(excludedSet::contains);
+        assertThat(returned.subList(5, 10)).allMatch(excludedSet::contains);
     }
 
     @Test
@@ -298,7 +321,7 @@ class QuizServiceIntegrationTest {
         assertThat(overview.unansweredCount()).isGreaterThanOrEqualTo(1);
         assertThat(overview.totalQuestions()).isGreaterThanOrEqualTo(1);
 
-        QuizPracticeResponse practice = quizService.practice(USER_ID, null, 10);
+        QuizPracticeResponse practice = quizService.practice(USER_ID, null, 10, null);
         assertThat(practice.dueCount()).isEqualTo(1);
         assertThat(practice.items())
                 .extracting(QuizPracticeItemResponse::questionId)

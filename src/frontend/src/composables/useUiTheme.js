@@ -1,4 +1,5 @@
 import { ref } from 'vue'
+import { readStorage, writeStorage } from '../utils/storage'
 
 const THEME_KEY = 'kaoyan-ui-theme'
 const LIGHT_COLOR = '#eef0f4'
@@ -13,12 +14,8 @@ function systemTheme() {
 }
 
 function readStoredTheme() {
-  try {
-    const value = localStorage.getItem(THEME_KEY)
-    return value === 'light' || value === 'dark' ? value : null
-  } catch {
-    return null
-  }
+  const value = readStorage(THEME_KEY)
+  return value === 'light' || value === 'dark' ? value : null
 }
 
 function paint(value) {
@@ -44,11 +41,7 @@ export function initTheme() {
 export function setTheme(value) {
   if (value !== 'light' && value !== 'dark') return
   followSystem = false
-  try {
-    localStorage.setItem(THEME_KEY, value)
-  } catch {
-    // 隐私模式下 localStorage 可能不可用，主题仍然在当前页面生效
-  }
+  writeStorage(THEME_KEY, value)
   paint(value)
 }
 

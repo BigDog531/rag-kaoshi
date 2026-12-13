@@ -1,9 +1,15 @@
 import { mount } from '@vue/test-utils'
 import { createMemoryHistory, createRouter } from 'vue-router'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../App.vue'
 import { useAuthStore } from '../stores/auth'
 import { useUiTheme } from '../composables/useUiTheme'
+
+const browserState = vi.hoisted(() => ({ fullscreen: false }))
+
+vi.mock('../utils/browser', () => ({
+  isDesktopBrowserFullscreen: () => browserState.fullscreen,
+}))
 
 const StubView = { template: '<div class="stub-view" />' }
 
@@ -50,6 +56,7 @@ describe('App 窗口壳', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    browserState.fullscreen = false
     useUiTheme().setTheme('light')
     const auth = useAuthStore()
     auth.checked.value = true
@@ -100,6 +107,33 @@ describe('App 窗口壳', () => {
     expect(localStorage.getItem('kaoyan-ui-theme')).toBe('dark')
   })
 
+  it('黄点最小化后点标题栏可还原', async () => {
+    const { wrapper } = await mountApp()
+    expect(wrapper.find('.traffic-min').attributes('title')).toContain('不收起浏览器')
+
+    await wrapper.find('.traffic-min').trigger('click')
+    expect(wrapper.find('.app-window').classes()).toContain('is-minimized')
+    expect(wrapper.find('.app-stage').classes()).toContain('is-minimized')
+    expect(wrapper.find('.window-body').attributes('style') || '').toContain('display: none')
+
+    await wrapper.find('.titlebar').trigger('click')
+    expect(wrapper.find('.app-window').classes()).not.toContain('is-minimized')
+    expect(wrapper.find('.window-body').attributes('style') || '').not.toContain('display: none')
+  })
+
+  it('绿点切换最大化，再点还原', async () => {
+    const { wrapper } = await mountApp()
+    const max = wrapper.find('.traffic-max')
+
+    await max.trigger('click')
+    expect(max.attributes('aria-pressed')).toBe('true')
+    expect(wrapper.find('.app-window').classes()).toContain('is-maximized')
+
+    await max.trigger('click')
+    expect(max.attributes('aria-pressed')).toBe('false')
+    expect(wrapper.find('.app-window').classes()).not.toContain('is-maximized')
+  })
+
   it('移动端抽屉可打开并用 Esc 关闭', async () => {
     const { wrapper } = await mountApp()
     const menu = wrapper.find('.titlebar-menu')
@@ -113,5 +147,29 @@ describe('App 窗口壳', () => {
 
     expect(wrapper.find('.app-sidebar').classes()).not.toContain('open')
     expect(wrapper.find('.nav-scrim').exists()).toBe(false)
+  })
+
+  it('浏览器全屏时提示，知道了可关闭，退出全屏后会再次提示', async () => {
+    const { wrapper } = await mountApp()
+
+    browserState.fullscreen = true
+    window.dispatchEvent(new Event('resize'))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.browser-fullscreen-hint').exists()).toBe(true)
+    expect(wrapper.find('.browser-fullscreen-hint').text()).toContain('F11')
+
+    await wrapper.find('.hint-close').trigger('click')
+    expect(wrapper.find('.browser-fullscreen-hint').exists()).toBe(false)
+
+    browserState.fullscreen = false
+    window.dispatchEvent(new Event('resize'))
+    await wrapper.vm.$nextTick()
+    browserState.fullscreen = true
+    window.dispatchEvent(new Event('resize'))
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.browser-fullscreen-hint').exists()).toBe(true)
+
+    await wrapper.find('.traffic-min').trigger('click')
+    expect(wrapper.find('.browser-fullscreen-hint').exists()).toBe(false)
   })
 })

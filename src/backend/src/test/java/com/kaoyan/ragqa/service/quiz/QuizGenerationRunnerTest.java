@@ -217,7 +217,7 @@ class QuizGenerationRunnerTest {
         QuizRepository.JobRow job = quizRepository.findJob(jobId).orElseThrow();
         assertThat(job.status()).isEqualTo("FAILED");
         assertThat(job.generatedCount()).isZero();
-        assertThat(job.failedCount()).isEqualTo(1);
+        assertThat(job.failedCount()).isEqualTo(2);
         assertThat(job.errorMessage()).contains("模型调用失败").contains("上游 401");
         verify(chatModel, times(1)).chat(any(ChatRequest.class), any(LlmConfig.class));
     }
@@ -262,6 +262,55 @@ class QuizGenerationRunnerTest {
                 Integer.class, knowledgeBaseId)).isZero();
     }
 
+    @Test
+    void refillsTargetCountBySwitchingTopicAfterDuplicate() {
+        insertChunk(1, RAW_TEXT);
+        insertChunk(2, RAW_TEXT);
+        insertExistingQuestion(STEM);
+        when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
+                .thenReturn(result(validJson("线程是 CPU 调度的基本单位", STEM)),
+                        result(validJson("线程是 CPU 调度的基本单位", STEM_2, "B")),
+                        result(validJson("线程是 CPU 调度的基本单位", STEM_3, "C")));
+        long jobId = quizRepository.insertJob(USER_ID, knowledgeBaseId, 2);
+
+        runner.runSync(jobId, USER_ID, knowledgeBaseId, config(), 2);
+
+        QuizRepository.JobRow job = quizRepository.findJob(jobId).orElseThrow();
+        assertThat(job.status()).isEqualTo("SUCCEEDED");
+        assertThat(job.generatedCount()).isEqualTo(2);
+        assertThat(job.failedCount()).isZero();
+        assertThat(job.errorMessage()).isNull();
+        assertThat(quizRepository.countQuestions(USER_ID, knowledgeBaseId)).isEqualTo(3);
+        verify(chatModel, times(3)).chat(any(ChatRequest.class), any(LlmConfig.class));
+    }
+
+    @Test
+    void duplicateStillFailsWhenNoAlternativeTopicExists() {
+        insertExistingQuestion(STEM);
+        when(chatModel.chat(any(ChatRequest.class), any(LlmConfig.class)))
+                .thenReturn(result(validJson("线程是 CPU 调度的基本单位", STEM)));
+        long jobId = quizRepository.insertJob(USER_ID, knowledgeBaseId, 1);
+
+        runner.runSync(jobId, USER_ID, knowledgeBaseId, config(), 1);
+
+        QuizRepository.JobRow job = quizRepository.findJob(jobId).orElseThrow();
+        assertThat(job.status()).isEqualTo("FAILED");
+        assertThat(job.generatedCount()).isZero();
+        assertThat(job.failedCount()).isEqualTo(1);
+        assertThat(job.errorMessage()).contains("题干与已有题目重复");
+        verify(chatModel, times(1)).chat(any(ChatRequest.class), any(LlmConfig.class));
+    }
+
+    private void insertExistingQuestion(String stem) {
+        quizRepository.insertQuestion(new QuizRepository.NewQuestion(
+                USER_ID, knowledgeBaseId, null, chunkId, "进程管理.md",
+                RAW_TEXT, "线程是 CPU 调度的基本单位",
+                "CHOICE", stem, QuizTextNormalizer.stemHash(stem),
+                "[{\"key\":\"A\",\"text\":\"对\"}]", "A", null,
+                "这是已有题目的解析内容，用来验证去重逻辑。", "线程", "第2章 进程管理 > 2.3 线程",
+                "1", null, "test-model", null, null));
+    }
+
     private long insertExamPoint(String pointName, String importance, String questionTypes) {
         return jdbcTemplate.queryForObject("""
                 INSERT INTO exam_point(
@@ -297,6 +346,8 @@ class QuizGenerationRunnerTest {
     }
 
     private static final String STEM = "进程与线程在资源分配和调度上的主要区别是什么？";
+    private static final String STEM_2 = "同一进程内的线程在地址空间共享上有什么特点？";
+    private static final String STEM_3 = "线程切换为什么不需要切换页表？";
 
     private static String validJson(String quote, String stem) {
         return validJson(quote, stem, "A");
