@@ -54,3 +54,10 @@ DECISIONS.md
 docs/proof/
 docs/实施计划.md
 docs/开源RAG方案调研.md
+
+# ===== 发布包与本地杂项（不进仓库）=====
+release/
+.trae-html-share-packages/
+/package.json
+# 11-12 旧版汇报 PPT 仅本地备份，不覆盖也不入库
+docs/考研知识库问答-项目汇报-修订版.pptx

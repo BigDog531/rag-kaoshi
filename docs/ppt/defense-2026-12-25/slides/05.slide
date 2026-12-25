@@ -1,0 +1,43 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>02 软件过程与需求分析</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>软件过程模型：为什么选敏捷，又补了什么</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 416 }}>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '14px 18px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>瀑布模型</Text>
+                <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 4 }}>阶段顺序推进 · 文档驱动</Text>
+                <Box style={{ height: 1, background: '#E5E7EB', marginTop: 10, marginBottom: 10 }} />
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55 }}>做法：需求 → 设计 → 编码 → 测试 → 交付，每个阶段评审通过再进入下一阶段。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>适合：需求一开始就能冻结、变更少、合同型或安全关键项目。</Text>
+                <Text style={{ fontSize: 16, color: '#D9534F', lineHeight: 1.55, marginTop: 8 }}>局限：本作业死线固定、需求中途追加（备份、多用户、刷题、外部分析），纯瀑布返工成本高。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '14px 18px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>敏捷模型（Scrum 思想）</Text>
+                <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 4 }}>短迭代 · 可演示 · 拥抱变化</Text>
+                <Box style={{ height: 1, background: '#E5E7EB', marginTop: 10, marginBottom: 10 }} />
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55 }}>做法：需求进产品待办列表并分级排序，每个 Sprint 结束交付一个可演示版本，定期复盘调整。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>适合：需求会演进、需要尽早看到可用版本、单人 + AI 协作的小团队。</Text>
+                <Text style={{ fontSize: 16, color: '#D9534F', lineHeight: 1.55, marginTop: 8 }}>局限：只讲迭代容易缺文档和验收证据，需要额外门禁兜底。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', border: '1px solid #3D7BD9', borderRadius: 12, padding: '14px 18px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>本项目：敏捷为主 + 阶段门禁</Text>
+                <Text style={{ fontSize: 16, color: '#1E4FA8', marginTop: 4 }}>Sprint 0–16 迭代 + 瀑布式验收</Text>
+                <Box style={{ height: 1, background: '#D6DCE5', marginTop: 10, marginBottom: 10 }} />
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.5 }}>1. 需求池 BACKLOG：分 5 类、排 P0–P2 优先级。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>2. 每轮 Sprint 有 DoD：可演示 + 测试通过 + 证据留档。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>3. 阶段门禁：代码审查、全量测试、真实截图、压测报告。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>4. 决策记录 DECISIONS：每轮 7 字段，含备选与回滚。</Text>
+            </Box>
+        </Box>
+        <Box style={{ height: 49, background: '#0E3F8C', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#FFFFFF' }}>选择依据：需求中途追加、死线固定，纯瀑布无法应对变化；用阶段门禁补齐敏捷最容易缺的文档与验收。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>05 / 19</Text>
+    </Box>
+</Slide>

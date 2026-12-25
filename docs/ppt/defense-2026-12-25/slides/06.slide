@@ -1,0 +1,60 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>02 软件过程与需求分析</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>需求分析（一）：用户角色、用户故事与功能地图</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'row', gap: 16 }}>
+        <Box style={{ width: 500, flexDirection: 'column', gap: 16 }}>
+            <Box style={{ height: 188, background: '#F0F5FC', borderRadius: 12, padding: '14px 20px' }}>
+                <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#1A2230' }}>用户角色</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>备考学生（本人，主用户）</span>：上传资料、问答、刷题、外部答案核对、看用量与评测。</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.55, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>管理员</span>：开户、重置密码、停用账号；看不到他人知识库内容。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '14px 20px' }}>
+                <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#1A2230' }}>用户故事</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>US1</span> 作为备考学生，我希望回答只依据我的资料并给出处，这样能核对原文。</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>US2</span> 我希望资料没覆盖时明确说没覆盖，不拿通用知识冒充资料。</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>US3</span> 我希望做错的题自动进入薄弱点，并按间隔安排复习。</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>US4</span> 我希望把外部 AI 的答案粘进来逐条核对，确认后写入薄弱点。</Text>
+            </Box>
+        </Box>
+        <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '14px 22px' }}>
+            <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#1A2230' }}>功能需求地图：4 组 · 11 个页面 · 61 个接口</Text>
+            <Box style={{ marginTop: 12, gap: 14 }}>
+                <Box>
+                    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Box style={{ padding: '3px 12px', background: '#1E4FA8', borderRadius: 999 }}><Text style={{ fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' }}>学习</Text></Box>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1A2230' }}>问答 · 刷题 · 分析</Text>
+                    </Box>
+                    <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.5, marginTop: 4 }}>问答（同步 / SSE 流式 / 引用 / 多轮 / 缓存）；刷题（异步出题、练习、判分、薄弱点、今日待复习）；外部问答分析（拆分、三档核对、确认写入）。</Text>
+                </Box>
+                <Box>
+                    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Box style={{ padding: '3px 12px', background: '#1E4FA8', borderRadius: 999 }}><Text style={{ fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' }}>资料</Text></Box>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1A2230' }}>上传 · 知识库 · 考点</Text>
+                    </Box>
+                    <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.5, marginTop: 4 }}>资料上传（PDF / DOCX / PPTX / MD / TXT，SHA-256 去重，20MB 上限）；知识库增删改查、整库 zip 导出导入；考点重要度 CSV 导入。</Text>
+                </Box>
+                <Box>
+                    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Box style={{ padding: '3px 12px', background: '#1E4FA8', borderRadius: 999 }}><Text style={{ fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' }}>数据</Text></Box>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1A2230' }}>用量 · 评测</Text>
+                    </Box>
+                    <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.5, marginTop: 4 }}>用量（token、费用、缓存命中、按模型汇总）；评测（评测集、同题多模型对照、自动 / 人工评分、CSV 导出）。</Text>
+                </Box>
+                <Box>
+                    <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                        <Box style={{ padding: '3px 12px', background: '#1E4FA8', borderRadius: 999 }}><Text style={{ fontSize: 15, fontWeight: 'bold', color: '#FFFFFF' }}>系统</Text></Box>
+                        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1A2230' }}>API 设置 · 用户管理</Text>
+                    </Box>
+                    <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.5, marginTop: 4 }}>API 设置（默认 Key、多模型档案、保存前真实探活、SSRF 防护）；用户管理（管理员开户、重置密码、启用 / 停用）。</Text>
+                </Box>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>06 / 19</Text>
+    </Box>
+</Slide>

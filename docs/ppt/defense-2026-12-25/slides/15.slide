@@ -1,0 +1,40 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>04 系统演示与质量验证</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>核心演示 2：刷题闭环与外部答案核对</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ flexDirection: 'row', gap: 14, height: 416 }}>
+            <Box style={{ width: 240, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: 12 }}>
+                <Image src="assets/quiz.jpg" style={{ width: 214, height: 276, borderRadius: 8, objectFit: 'cover' }} />
+                <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1A2230', marginTop: 8 }}>刷题与复习</Text>
+                <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.4, marginTop: 4 }}>今日待复习、未掌握、已掌握与题库总量一屏看清</Text>
+            </Box>
+            <Box style={{ width: 240, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: 12 }}>
+                <Image src="assets/analysis.jpg" style={{ width: 214, height: 276, borderRadius: 8, objectFit: 'cover' }} />
+                <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1A2230', marginTop: 8 }}>外部问答分析</Text>
+                <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.4, marginTop: 4 }}>粘贴对话 → 自动拆成三栏 → 对照原文逐条核对</Text>
+            </Box>
+            <Box style={{ flex: 1, flexDirection: 'column', gap: 14 }}>
+                <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>刷题闭环：答错不是结束</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}>异步出题带原文引用与干扰项约束，解析校验、标签归一化、题干去重，数量不足自动补足。</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>答错次日复习；答对按 1→3→7→15→30 天拉开间隔；「换一组」真正换题；考点重要度参与出题。</Text>
+                </Box>
+                <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>外部答案核对：三档结论 + 确认入库</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}>粘贴外部 AI 对话，自动拆成题目 / 回答 / 我的作答三栏。</Text>
+                    <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>对照知识库原文逐条给出对 / 部分对 / 错与修正建议；勾选确认后才写入薄弱点，次日进入复习。</Text>
+                </Box>
+            </Box>
+        </Box>
+        <Box style={{ height: 49, background: '#F0F5FC', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1E4FA8' }}>问答解决「查得到」，刷题与分析解决「记得住」：薄弱点是两者的连接点。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>15 / 19</Text>
+    </Box>
+</Slide>

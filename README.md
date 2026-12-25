@@ -1,6 +1,12 @@
 # 考研 / 金融 多知识库 RAG 问答
 
-基于 RAG（检索增强生成）的多知识库问答系统：上传 PDF / Word / PPT / Markdown / TXT，按知识库检索资料，再让大模型基于资料作答并给出处。
+基于 RAG（检索增强生成）的多知识库问答系统：上传 PDF / Word / PPT / Markdown / TXT，按知识库检索资料，再让大模型基于资料作答并给出处；并补齐刷题复习闭环与外部答案核对。
+
+- 开源仓库：<https://gitee.com/lea251/kaoyan-rag-qa>
+- 开源协议：MIT（Copyright © 2026 lea）
+- 项目总结（含 AI 使用说明）：[docs/项目总结.md](docs/项目总结.md)
+- 工程文档：[架构说明](docs/架构.md) · [接口文档](docs/接口.md) · [部署说明](docs/部署说明.md)
+- 汇报 PPT：`docs/ppt/defense-2026-12-25/考研知识库问答-项目汇报-2026-12-25.pptx`（19 页）
 
 ## 技术栈
 
@@ -51,7 +57,7 @@ npm run dev
 ```
 
 后端健康检查：<http://localhost:8080/ping> 返回 `pong`
-前端开发地址：<http://localhost:5173>（页面：`/chat` 聊天、`/upload` 上传、`/knowledge-bases` 知识库）
+前端开发地址：<http://localhost:5173>（页面：`/chat` 问答、`/quiz` 刷题、`/analysis` 外部问答分析、`/upload` 资料上传、`/knowledge-bases` 知识库、`/exam-points` 考点、`/usage` 用量、`/eval` 评测、`/settings` API 设置、`/admin/users` 用户管理）
 
 ## 一键起全套（Docker Compose）
 
@@ -94,7 +100,7 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `LLM_BASE_URL` | 大模型接口默认地址（设置页预填值；实际调用用各用户自己的配置） | `https://api.deepseek.com` |
 | `LLM_MODEL` | 默认模型名（设置页预填值） | `deepseek-chat` |
 | `LLM_TEMPERATURE` | 回答随机程度（0..2，越高越发散） | `0.3` |
-| `LLM_MAX_TOKENS` | 单次回答 token 上限 | `1024` |
+| `LLM_MAX_TOKENS` | 单次回答 token 上限 | `2048` |
 | `LLM_TIMEOUT_MS` | 单次调用/流式连接超时 | `60000` |
 | `LLM_MAX_ATTEMPTS` | 仅 429/5xx/超时/IO 的最大尝试次数（4xx 不重试） | `3` |
 | `LLM_BACKOFF_MS` | 重试退避基数（第 n 次等待 `n * backoff`） | `1000` |
@@ -111,11 +117,22 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `EMBEDDING_MAX_ATTEMPTS` | API 失败重试次数 | `3` |
 | `EMBEDDING_BACKOFF_MS` | API 重试退避基数 | `500` |
 | `INDEX_AUTO` | 上传解析完成后是否自动向量入库 | `true` |
-| `RETRIEVAL_TOP_K` | 检索默认 Top-K（请求体可覆盖，1..50） | `5` |
+| `RETRIEVAL_TOP_K` | 检索默认 Top-K（请求体可覆盖，1..50） | `8` |
 | `RETRIEVAL_MIN_SIMILARITY` | 余弦相似度下限，低于即丢弃 | `0.4` |
+| `RETRIEVAL_NEIGHBOR_EXPAND` | 是否对命中块做相邻块扩展 | `true` |
+| `RETRIEVAL_NEIGHBOR_RADIUS` | 前后各扩几块（0 = 关闭） | `1` |
+| `RETRIEVAL_EXPAND_TOP_N` | 只对分数最高的前 N 个命中块做扩展 | `3` |
+| `RETRIEVAL_MAX_CONTEXT_CHUNKS` | 扩展后参与编号的块数上限 | `14` |
+| `RETRIEVAL_MULTI_QUESTION_TOP_K` | 多题连问时每题独立检索的 Top-K | `3` |
+| `RETRIEVAL_MULTI_QUESTION_MAX_PARTS` | 多题连问最多拆成几段 | `6` |
+| `AUDIT_AUTO_ENABLED` | 文档入库后是否自动跑覆盖审计（写报告 + 低于阈值 WARN） | `true` |
+| `AUDIT_DATA_DIR` | 审计金标与报告目录（相对 `src/backend`） | `../../docs/proof/retrieval-audit` |
+| `AUDIT_GOLD_FILE` | 金标文件名 | `gold-408-network.json` |
+| `AUDIT_RECALL_FLOOR` | recall@K 回归护栏阈值 | `0.85` |
 | `CHAT_MAX_QUESTION_CHARS` | 单次提问最大字数 | `2000` |
-| `CHAT_HISTORY_MAX_MESSAGES` | 多轮时注入的历史消息条数上限（0 = 不带历史） | `6` |
-| `CHAT_HISTORY_MAX_CHARS` | 多轮历史的总字数预算，超出从最旧开始丢弃 | `2000` |
+| `CHAT_HISTORY_MAX_MESSAGES` | 多轮时注入的历史消息条数上限（0 = 不带历史） | `12` |
+| `CHAT_HISTORY_MAX_CHARS` | 多轮历史的总字数预算，超出从最旧开始丢弃 | `6000` |
+| `CHAT_STREAM_CORE_SIZE` / `CHAT_STREAM_MAX_SIZE` / `CHAT_STREAM_QUEUE_CAPACITY` | SSE 流式线程池（压测后从 2/4/20 调大） | `8` / `32` / `8` |
 | `CACHE_ENABLED` | 是否开启两级问答缓存（精确哈希 + 向量相似） | `true` |
 | `CACHE_SIMILARITY_THRESHOLD` | 语义缓存命中阈值（0.95 经 10 组同义问法校准） | `0.95` |
 | `CACHE_RETENTION_DAYS` | 缓存行多少天未被命中后清理 | `30` |
@@ -124,13 +141,14 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `RATE_LIMIT_AI_PER_MINUTE` | 问答接口每 IP 每分钟令牌数（单独配额） | `20` |
 | `RATE_LIMIT_AUTH_PER_MINUTE` | 登录接口每 IP 每分钟令牌数（防暴力猜密码） | `10` |
 | `RATE_LIMIT_MAX_TRACKED_IPS` | 内存中最多记录的 IP 数，超出按最久未访问淘汰 | `10000` |
+| `RATE_LIMIT_TRUSTED_PROXIES` | 可信反向代理的 IP / CIDR（逗号分隔）；只有直连来源落在此范围内才解析 `X-Forwarded-For`（从右往左取第一个非可信地址），否则按直连 IP 限流 | `172.16.0.0/12` |
 
 `.env` 已被 `.gitignore` 忽略，**密钥不要写进代码或提交到仓库**。
 
 ## 当前进度
 
-- [x] F0 环境与工程骨架（本地已完成，待推送远程）
-- [x] F1 数据模型（含 knowledge_base_id，Flyway 已建 5 张表 + 种子数据）
+- [x] F0 环境与工程骨架（已完成；Gitee 主仓已公开并同步，GitHub 镜像未开始——本机访问 github.com 超时）
+- [x] F1 数据模型（含 knowledge_base_id；Flyway 已建表 + 种子数据，当前共 22 张表，见 `docs/架构.md`）
 - [x] F2 文档上传（PDF / Word / PPT / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
 - [x] F3 文档解析与分块（PDF / DOCX / PPTX / MD / TXT → chunk + 异步状态 + 最小前端）
 - [x] F4 Embedding 接入（本地 `bge-small-zh-v1.5`，512 维；API 兜底可配置切换，默认不启用）
@@ -144,7 +162,13 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 - [x] F18 多用户独立空间（账号登录 + 行级 `user_id` 隔离 + 每用户自己的 LLM Key 加密存储 + 管理员后台开户；规格见 `.trae/documents/multi-user-isolation/spec.md`）
 - [x] F14 格式扩展（DOCX / PPTX 解析：标题/正文/表格/PPT 备注入分块，PPTX 一页一节；图片跳过并在正文标注；216 项测试全绿，证据见 `docs/proof/f14-format-extension.md`）
 - [x] F11 成本与质量（token 记账 + 两级语义缓存 + 多模型档案/SSRF 防护 + 评测集同题对照/CSV 导出；扩展：保存档案真实探活 + 题库 CSV 导入 + LLM 自动评分；328 项测试全绿，证据见 `docs/proof/f11-cost-quality.md` 与 `docs/proof/f11-ext.md`）
-- [ ] F12 见 `docs/实施计划.md`
+- [x] F12 学习闭环（408 单选出题带引用与干扰项约束 + 间隔重复复习 1→3→7→15→30 天 + 今日待复习 + 薄弱点 + 考点重要度参与出题；12-13 补足出题数量与「换一组」真换题；证据见 `docs/proof/f12-*.md`、`docs/proof/quiz-window-fix/`）
+- [x] F13 外部问答分析（粘贴外部 AI 回答 → 自动拆分题目/答案/我的作答 → 对照原文三档核对 → 确认后写入薄弱点；证据见 `docs/proof/f13-external-analysis.md`）
+- [x] F15 压测与优化（独立压测栈 + mock 模型：100 并发非 AI / 30 并发 AI 错误率 0%，检索 P95 261ms、mock 问答 P95 361ms；修掉 nginx 连接复用与 SSE 线程池两个瓶颈；证据见 `docs/压测报告.md`）
+- [x] F16 部署（部分）：Nginx 三服务 Compose 与局域网响应式（390px）已完成；**公网部署 / HTTPS / PWA 已于 2026-12-25 砍掉（D71）**，见 `BACKLOG.md` Sprint 16 砍需求记录
+- [x] F17 交付物（部分）：`docs/架构.md`、`docs/接口.md`、`docs/部署说明.md` 已完成；PPT / 录屏视频 / 项目总结 / v1.0 发布状态见 `BACKLOG.md` Sprint 16 三态标注（未完成项如实留 `[ ]`）
+
+> 说明：上面 F5–F11 括号里的测试数是各自里程碑完成当时的数字，不是当前总数；当前全量测试数见本轮 `DECISIONS.md` 记录。
 
 ## 账号与多用户（F18）
 
@@ -236,8 +260,11 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 文档解析与 SSE 生成这类异步线程也会带上同一个 id（靠 `TaskDecorator` 传递 MDC）。
 客户端可以自带 `X-Trace-Id`（仅接受 8–64 位字母数字/短横线），不合法则服务端重新生成。
 
-**接口限流**：按客户端 IP（优先取 `X-Forwarded-For` 首段）令牌桶限流，普通接口默认 120 次/分，
-问答接口单独 20 次/分；超限返回 429 + `Retry-After: 60`，同样带统一错误体。
+**接口限流**：按客户端 IP 令牌桶限流，普通接口默认 120 次/分、问答/出题/分析接口 20 次/分、登录 10 次/分；
+超限返回 429 + `Retry-After: 60`，同样带统一错误体。
+Nginx 会把 `X-Forwarded-For` 覆盖为它看到的来源地址（不拼接客户端自带值）；后端只在直连来源属于
+`RATE_LIMIT_TRUSTED_PROXIES`（默认 `172.16.0.0/12`，即 Compose 里的 nginx）时才解析该头，
+并从右往左取第一个非可信地址；否则按直连 IP 限流，客户端伪造请求头换不到新桶。
 调试被挡住时把 `.env` 里的 `RATE_LIMIT_AI_PER_MINUTE` 调大，或临时 `RATE_LIMIT_ENABLED=false`。
 
 **CI**：`.github/workflows/ci.yml` 在 push / PR 时跑两个并行 job：
@@ -255,6 +282,8 @@ npm ci; npm run build
 
 真实模型测试（`LocalEmbeddingServiceTest`、`VectorSearchServiceTest`、`VectorIndexingIntegrationTest`）
 带 `@Tag("real-model")`，CI 用 `-DexcludedGroups=real-model` 排除；交付前本地跑全量 `.\mvnw.cmd -B test`。
+
+> GitHub 镜像仓库目前**未开始**（本机访问 github.com 超时），主仓库在 Gitee；`.github/workflows/ci.yml` 已随仓库提交，但尚未在 GitHub 云端实际跑过。
 
 ## 常见问题
 
@@ -281,6 +310,11 @@ F18 起没有站点级 Key。用当前账号登录后打开「API 设置」，�
 ## 文档
 
 - [实施计划](docs/实施计划.md)
+- [项目总结（含 AI 使用说明）](docs/项目总结.md)
+- [架构说明](docs/架构.md)
+- [接口文档](docs/接口.md)
+- [部署说明](docs/部署说明.md)
+- [压测报告](docs/压测报告.md)
 - [Sprint Backlog](BACKLOG.md)
 - [决策记录](DECISIONS.md)
 - [开源 RAG 方案调研](docs/开源RAG方案调研.md)

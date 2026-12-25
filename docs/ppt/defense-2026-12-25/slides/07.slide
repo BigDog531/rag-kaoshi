@@ -1,0 +1,49 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>02 软件过程与需求分析</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>需求分析（二）：非功能需求、优先级与砍需求</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'row', gap: 16 }}>
+        <Box style={{ width: 640, flexDirection: 'column' }}>
+            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>非功能需求：可量化的约束</Text>
+            <Box style={{ marginTop: 10 }}>
+                <Table
+                    style={{ width: 640, height: 424 }}
+                    defaultTextStyle={{ fontSize: 16, color: '#1A2230', textAlign: 'left' }}
+                    defaultParagraphStyle={{ textAlign: 'left', lineHeight: 1.35 }}
+                    defaultCellStyle={{ border: { left: { width: 1, color: '#E5E7EB' }, right: { width: 1, color: '#E5E7EB' }, top: { width: 1, color: '#E5E7EB' }, bottom: { width: 1, color: '#E5E7EB' } }, padding: '8px 12px' }}
+                    cells={[
+                        [
+                            { text: '维度', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                            { text: '指标 / 约束', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                        ],
+                        ['性能', '100 并发非 AI P95 261ms；30 并发 AI（mock）P95 361ms，错误率 0%'],
+                        [{ text: '安全', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '会话 Cookie、CSRF 双提交、越权 404、Key 加密、SSRF 防护、三档限流', cellStyle: { background: { color: '#F7F9FC' } } }],
+                        ['成本', '本地 Embedding 零调用成本；首轮缓存 0 token；每次调用 token 与费用可追溯'],
+                        [{ text: '可用性', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '解析状态机 + 重启恢复；生成失败也留痕；390px 手机响应式', cellStyle: { background: { color: '#F7F9FC' } } }],
+                        ['可维护', 'Flyway 17 个迁移 / 22 张表；统一错误体 + traceId；测试 529 + 28'],
+                        [{ text: '数据隔离', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '业务表按 user_id 归属校验，越权返回 404 不泄露存在性', cellStyle: { background: { color: '#F7F9FC' } } }],
+                    ]}
+                />
+            </Box>
+        </Box>
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 16 }}>
+            <Box style={{ height: 222, background: '#F0F5FC', borderRadius: 12, padding: '14px 20px' }}>
+                <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>优先级口径（P0 / P1 / P2）</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>P0 不做项目不成立：</span>最小闭环（上传 → 检索 → 带出处回答）、未覆盖拒答、刷题闭环、交付文档。</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>P1 影响可信度或可用性：</span>备份导入导出、多用户隔离、限流修复、自动化测试与压测。</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>P2 锦上添花：</span>多模型评测、考点重要度、PWA（已砍）。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '14px 20px' }}>
+                <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>砍需求记录：砍什么、为什么、何时补</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#D9534F' }}>已砍（D71）：</span>公网部署、HTTPS、PWA。原因：老师无硬性公网要求；沿用「仅本地演示、不买云主机」拍板；死线只剩 6 天。何时补：答辩后若临时要在线链接，再用内网穿透做临时演示。</Text>
+                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>未排期：</span>文档图片 OCR 入库、拍照提问、非 408 学科、数学填空等价判分。</Text>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>07 / 19</Text>
+    </Box>
+</Slide>

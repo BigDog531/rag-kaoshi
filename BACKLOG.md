@@ -5,7 +5,7 @@
 > 总预算 ≤30h（含 2h 缓冲），死线 2026-12-31，独立课程作业（与养老课设无关）。
 
 ## 技术栈
-- 后端：Java 17 + Spring Boot 3 + PostgreSQL + pgvector
+- 后端：Java 17 + Spring Boot 4.1.1（`pom.xml` 实测）+ PostgreSQL 17 + pgvector
 - 前端：Vue 3 + Vite
 - AI：LLM 多 Provider 适配（默认 DeepSeek，走 OpenAI 兼容协议）+ 本地 Embedding 小模型（卡壳时回退 API）
 - 工程：Docker Compose / GitHub Actions(CI) / k6(压测) / JUnit(单测)
@@ -24,20 +24,21 @@
 | SSE | 服务端把回答一段段"流"给前端（打字机效果） |
 
 ## Sprint 0 — 学前预热（~2h）｜目标：环境就绪 + 术语扫盲
-- [ ] 过一遍术语卡，不懂的当场追问
-- [ ] 安装：JDK 17、Maven、Docker Desktop、Node、VS Code
-- [ ] 注册 DeepSeek 拿 API Key，确认其 OpenAI 兼容端点
-- [ ] 用空白模板各跑通一个 Spring Boot 与 Vue 的 Hello
+- [x] 过一遍术语卡，不懂的当场追问（2026-12-25 补勾：后续迭代已反复用到全部术语）
+- [x] 安装：JDK 17、Maven Wrapper、Docker Desktop、Node（2026-12-25 补勾：开发环境持续在用）
+- [x] 注册 DeepSeek 拿 API Key，确认其 OpenAI 兼容端点（真实 DeepSeek 调用与压测已发生，见 D63 与压测报告）
+- [x] 用空白模板各跑通一个 Spring Boot 与 Vue 的 Hello（F0 已完成）
 - **DoD**：两套 HelloWorld 能本地起来
 
 ## Sprint 1（~5h）｜Goal：打通"上传 → 入库 → 提问"最小闭环
 Demo：上传一个 PDF，网页问一句，得到**基于该 PDF** 的回答
-- [ ] 初始化仓库（Gitee 主 + GitHub 镜像、.gitignore、README、分支规范）
-- [ ] Gitee 看板建立 Product Backlog 卡片
-- [ ] 读参考项目 MaxKB4j / langchat 的工程分层，产出"可借鉴点清单"（见 docs/开源RAG方案调研.md）
+- [x] 初始化仓库与 Gitee 主仓库（.gitignore、README、分支规范；Gitee `lea251/kaoyan-rag-qa` 已公开并与本地 main 同步）
+- [ ] GitHub 镜像仓库 —— **未开始**（本机访问 github.com 超时，见 `DECISIONS.md` 三节）
+- [ ] Gitee 看板建立 Product Backlog 卡片 —— **未开始 / 无验收证据**（2026-12-25 核对：无看板链接证据，不虚勾，以仓库内本文件为需求池事实源）
+- [x] 读参考项目 MaxKB4j / langchat 的工程分层，产出"可借鉴点清单"（`docs/开源RAG方案调研.md` 已产出，2026-12-25 补勾；文件按 `.gitignore`「过程性文档只留本地」规则未进公开仓库）
 - [x] 工程骨架：Spring Boot + Vue + Docker Compose（应用 + pgvector）—— F8 补全三服务（`nginx` + `backend` + `db`）一键起
-- [ ] 文档上传接口（PDF / MD / TXT）
-- [ ] 文本解析 + 分块
+- [x] 文档上传接口（PDF / MD / TXT，后续 F14 扩至 DOCX / PPTX）—— F2 / F14 已完成
+- [x] 文本解析 + 分块 —— F3 已完成（400 字 / 60 重叠，Markdown 中间格式统一分块）
 - [x] Embedding 接入（**本地 bge-small-zh-v1.5 / 512 维**；API 兜底实现保留但不启用）
 - [x] 向量入库（pgvector）——F5 已完成（自动入库 + HNSW 余弦索引）
 - [x] 数据模型含 `knowledge_base_id`（多知识库预留）—— F1 已完成
@@ -48,8 +49,8 @@ Demo：上传一个 PDF，网页问一句，得到**基于该 PDF** 的回答
 
 ## Sprint 2（~6h）｜Goal：问答质量与体验
 Demo：多文档库、回答带出处、流式输出
-- [ ] 分块策略优化（长度 / 重叠）
-- [ ] 检索优化（Top-K 调参、相似度阈值）
+- [x] 分块策略优化（长度 / 重叠）—— 400 字 / 60 重叠经官方 tokenizer 实测校准（最大 402 token，远低于 512 上限）；分块标题路径与最小块 80 字已落地
+- [x] 检索优化（Top-K 调参、相似度阈值）—— Top-K 5→8、阈值 0.4、相邻块扩展（前 3 命中块各扩前后 1 块、上限 14 块）、多题拆分检索（每题 Top-3）+ D29 资料侧调参复测
 - [x] 本地 Embedding 小模型上线（替代 API 兜底）——F4 已完成（ONNX Runtime 1.31.1）
 - [x] Prompt 模板：资料充分时"只依据资料回答、并给出处"；不足时用模型常识 + 标注"知识库未覆盖" —— F7 已完成
 - [x] 回答带引用来源（可点开原文片段）—— F8 已完成（`[n]` chip + 出处列表展开）
@@ -85,7 +86,7 @@ Demo：压测报告（达到基线）+ 稳定性数据
 - [ ] 系统操作视频（录制 + 备份）
 - [ ] 项目总结
 - [ ] 开源发布（Gitee / GitHub release，README 写清复现步骤）
-- [ ] 部署到可公网访问的环境（前端响应式，手机浏览器可用）
+- [x] ~~部署到可公网访问的环境~~ **【已砍，2026-12-25，见 D71】**：老师无硬性公网要求，沿用 2026-10-31「仅本地演示、不买云主机/域名」拍板；前端响应式（手机同一 Wi-Fi 访问、390px 无横向溢出）已在 Sprint 11 完成，局域网手机可用。砍了什么 / 为什么 / 何时补见 Sprint 16 砍需求记录
 - [ ] 答辩演练（话术：为什么用 RAG、敏捷怎么落地、压测结果）
 - **DoD**：7 项交付物齐；commit + tag v1.0
 
@@ -227,6 +228,25 @@ Demo：四科各问一个考点，都能召回本学科资料并带引用；审�
 - **本轮不做**：新三科考点重要度 CSV（仍只有计网 44 个考点）；图片 OCR；真题卷录入（无一手题源）
 - **证据**：`docs/proof/retrieval-audit/report.md`、`docs/proof/sprint15-408-completion.md`、`docs/proof/retrieval-audit/gold-408-network.json`
 
+## Sprint 16（2026-12-25 追加）｜Goal：砍范围收口与答辩交付（收尾轮）
+> 背景：距死线 2026-12-31 剩 6 天，F1–F15、F18 与 Sprint 6–15 功能已全部完成；老师确认无硬性公网访问要求。本轮不加新功能，只做交付物与一处安全正确性修复。
+> 分类与优先级：砍公网/PWA（范围治理）；F17 交付物（核心交付 / P0）；`RateLimitFilter` XFF 信任修复（安全 / P1，AGENTS.md 高风险档位）；README / AGENTS 口径同步（工程化 / P2）。均不插队改业务功能。
+
+### 砍需求记录（2026-12-25，用户拍板）
+| 砍了什么 | 原归属 | 为什么砍 | 何时可能补 |
+|---|---|---|---|
+| F16 公网部署：云服务器 / 内网穿透 / HTTPS / `docker-compose.prod.yml`（`docker-compose.yml` 已有 nginx + backend + db 三服务可用形态，`prod` 副本属冗余） | F16 / Sprint 5，P2 演示项 | ① 用户向老师确认无硬性公网要求；② 2026-10-31 已拍板「仅本地演示、不买云主机/域名」；③ 距死线仅 6 天，公网备案/证书/穿透失败风险高于答辩收益；④ 用户数据与 API Key 留在本机更安全 | 答辩后若课程/比赛临时要求在线链接，再用内网穿透做**临时**演示（不写进本次验收承诺） |
+| F16 PWA（`manifest.json` + Service Worker / `vite-plugin-pwa`「添加到主屏幕」） | F16 进阶可选项 | 纯锦上添花；Service Worker 缓存还可能导致演示现场加载旧版前端，增加翻车点；手机访问已由局域网响应式满足 | 明确不做，无补排计划（除非未来改做移动端正式产品） |
+
+- [x] D71 砍公网/PWA 落盘：BACKLOG 与 `docs/实施计划.md` F16 / 决策门 G4 / F17 前置依赖同步改写
+- [x] F17 工程文档 / P0：`docs/架构.md`、`docs/接口.md`（手写核对 18 个 Controller / 61 个接口，不引 Swagger，理由见 D72）、`docs/部署说明.md`（2026-12-25 完成）
+- [x] F17 汇报材料 / P0：新汇报 PPT（不覆盖 11-12 旧版；按「传统软件工程 → AI 赋能软件工程 → 软件本身」顺序）、更新 `docs/录屏字幕.txt` 与录制检查清单（先备份旧字幕）—— 已完成：录屏字幕与检查清单已更新（旧版备份 `docs/proof/录屏字幕-旧版备份-20261225.txt`）；新 PPT `docs/ppt/defense-2026-12-25/考研知识库问答-项目汇报-2026-12-25.pptx`（19 页，学术蓝，含可行性分析、瀑布 vs 敏捷过程模型、需求分析、创新点、AI 赋能、关键决策、架构、演示、质量、部署安全、三态总结），配 11 张 2026-12-25 真实界面截图（`docs/proof/ppt-*.jpg`）
+- [ ] F17 项目总结与答辩演练稿 / P0：基于 D01–D73、`docs/压测报告.md`、`docs/proof/` 写项目总结（含 AI 参与与人改边界）与答辩话术卡 —— **未开始**
+- [ ] F17 开源发布与标签 / P1：Gitee 打 `v1.0`（及补历史里程碑说明），补打 v0.1/v0.2/v0.3 历史 tag 或说明跳号原因；GitHub 镜像维持「未开始（网络受限）」—— **未开始**
+- [x] 安全修复 / P1：`RateLimitFilter` 只在受信代理来源时采信 XFF，并让 Nginx 覆盖 `X-Forwarded-For` 为 `$remote_addr`，防伪造头绕限流；按高风险门禁跑 `RateLimitFilterTest`（13 项）+ JDK 17 后端全量测试（529 项）+ 真实栈实测（160 个轮换伪造头请求 → 119 个 429），证据见 `docs/proof/xff-rate-limit-fix.md` 与 `docs/proof/full-test-after-xff-fix.log`
+- [x] 工程化 / P2：同步 `README.md`（F12/F13/F15/F16/F17 进度、检索 TopK 默认 8、LLM_MAX_TOKENS 2048、历史窗口 12/6000、新增检索/审计/限流可信代理变量、GitHub 镜像未开始）与 `AGENTS.md` 前端测试数（12 → 28）
+- **DoD**：砍需求三要素入档；工程文档与代码一致；PPT 与录屏字幕反映当前真实功能与 UI；限流修复全量测试绿且有证据路径；`DECISIONS.md` 追加 7 字段记录。未完成项在 Sprint 5 保持三态如实标注。
+
 ## 风险与兜底
 - 本地 Embedding 是新手风险 → 已用本地 `bge-small-zh-v1.5` 跑通；API 兜底实现保留，改配置即可切换
 - pgvector 环境 → 一律用 Docker 镜像起，不裸装
@@ -247,4 +267,5 @@ Demo：四科各问一个考点，都能召回本学科资料并带引用；审�
 - **学不到**：训练/微调大模型、深度学习数学（那是算法岗方向）
 
 ## 维护记录
+- 2026-12-25 需求池口径大扫除（工程化 / P2）：补勾有代码/报告证据但漏勾的历史项（Sprint 0 全部、Sprint 1 调研/上传/分块/解析、Sprint 2 分块与检索优化）；GitHub 镜像与 Gitee 看板无完成证据，保持 `[ ]` 并写明「未开始」；Sprint 1 `docs/开源RAG方案调研.md` 补注为本地保留文件；技术栈 Spring Boot 3 更正为 `pom.xml` 实际的 4.1.1；公网部署按 D71 标已砍。另注：`docs/实施计划.md` 全局契约第 9 条原写「登录后接口按 userId 限流」，代码实际（`RateLimitFilter`）为按客户端 IP 限流（登录/AI/普通三档配额），文档以代码事实为准并已同步修正。
 - [x] 2026-12-12 代码精简与前端传输优化（工程化 / P1）：删死代码 3 处、未用 import 8 处、未用前端导出 2 个、未用 CSS 2 条、未引用资源 3 个；`VectorSearchService` 四份重复校验合并为一份；nginx 开 gzip + `/assets/` 一年 immutable 缓存（JS -62.8%）。"删一半"不可达的算术与取舍见 `DECISIONS.md` D65–D67，证据见 `docs/proof/code-slim.md`

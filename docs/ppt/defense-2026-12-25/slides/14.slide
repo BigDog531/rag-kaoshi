@@ -1,0 +1,41 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>04 系统演示与质量验证</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>核心演示 1：有出处、会拒答、能省 token 的 RAG 问答</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ flexDirection: 'row', gap: 20, height: 416 }}>
+            <Box style={{ width: 640, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: 14 }}>
+                <Image src="assets/chat_desktop.jpg" style={{ width: 612, height: 346, borderRadius: 8, objectFit: 'cover' }} />
+                <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 8 }}>真实界面：进程三态回答带编号引用，右侧会话历史与模型 / 知识库切换（docs/proof/sprint15-chat-os.jpg）</Text>
+            </Box>
+            <Box style={{ flex: 1, flexDirection: 'column', gap: 12 }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>从提问到有出处的回答</Text>
+                <Box style={{ flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8' }}>01</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#1A2230', lineHeight: 1.5 }}>问题向量化后检索 Top-K 8 块，相似度低于 0.4 丢弃；命中前 3 块各扩前后 1 块，最多 14 块进 Prompt。</Text>
+                </Box>
+                <Box style={{ flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8' }}>02</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#1A2230', lineHeight: 1.5 }}>回答只依据编号资料，每个结论可展开引用核对原文。</Text>
+                </Box>
+                <Box style={{ flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8' }}>03</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#1A2230', lineHeight: 1.5 }}>多轮带最近 12 条历史（预算 6000 字）；首轮同问命中缓存，0 token 秒回。</Text>
+                </Box>
+                <Box style={{ flexDirection: 'row', gap: 10 }}>
+                    <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8' }}>04</Text>
+                    <Text style={{ flex: 1, fontSize: 16, color: '#1A2230', lineHeight: 1.5 }}>资料未覆盖时 grounded=false，明确拒答并带免责声明，不拿通用知识冒充资料。</Text>
+                </Box>
+            </Box>
+        </Box>
+        <Box style={{ height: 49, background: '#F0F5FC', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1E4FA8' }}>演示顺序：选四大件 → 新会话提问 → 展开引用 → 追问 → 新会话同问命中缓存 → 问无关问题看拒答。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>14 / 19</Text>
+    </Box>
+</Slide>

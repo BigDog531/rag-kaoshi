@@ -1,0 +1,39 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>04 系统演示与质量验证</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>功能地图与界面：4 组入口 · 11 个页面</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'row', gap: 14 }}>
+        <Box style={{ width: 250, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: 12 }}>
+            <Image src="assets/nav.jpg" style={{ width: 226, height: 292, borderRadius: 8, objectFit: 'cover' }} />
+            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1A2230', marginTop: 10 }}>侧边导航</Text>
+            <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.45, marginTop: 4 }}>学习 / 资料 / 数据 / 系统 四组入口，当前页高亮</Text>
+        </Box>
+        <Box style={{ width: 250, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: 12 }}>
+            <Image src="assets/kb.jpg" style={{ width: 226, height: 292, borderRadius: 8, objectFit: 'cover' }} />
+            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1A2230', marginTop: 10 }}>知识库</Text>
+            <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.45, marginTop: 4 }}>四大件 / 数学 / 英语 / 政治分库，独立检索不串味</Text>
+        </Box>
+        <Box style={{ width: 250, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: 12 }}>
+            <Image src="assets/upload.jpg" style={{ width: 226, height: 292, borderRadius: 8, objectFit: 'cover' }} />
+            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#1A2230', marginTop: 10 }}>资料上传</Text>
+            <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.45, marginTop: 4 }}>解析 / 分块 / 向量入库全自动，重复内容按哈希去重</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '14px 18px' }}>
+            <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#0E3F8C' }}>页面清单（11 个）</Text>
+            <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.6, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>学习：</span>问答 / 刷题 / 分析</Text>
+            <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.6, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>资料：</span>资料上传 / 知识库 / 考点</Text>
+            <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.6, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>数据：</span>用量 / 评测</Text>
+            <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.6, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>系统：</span>API 设置 / 用户管理</Text>
+            <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.6, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>入口：</span>登录页（不开放自助注册）</Text>
+            <Box style={{ height: 1, background: '#D6DCE5', marginTop: 12, marginBottom: 10 }} />
+            <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55 }}>界面为 macOS 风格窗口壳：红黄绿控件可收起 / 还原 / 最大化，暗色主题，390px 窄屏自动抽屉导航。</Text>
+            <Text style={{ fontSize: 15, color: '#4A5568', lineHeight: 1.55, marginTop: 6 }}>截图来源：docs/proof/ppt-*.jpg（2026-12-25 真实运行环境截取）。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>13 / 19</Text>
+    </Box>
+</Slide>

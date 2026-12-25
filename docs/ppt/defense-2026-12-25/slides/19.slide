@@ -1,0 +1,9 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 10, background: '#1E4FA8' }} />
+    <Text style={{ fontSize: 56, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.2 }}>谢谢 · 请老师批评指正</Text>
+    <Text style={{ fontSize: 24, color: '#4A5568', marginTop: 18 }}>考研知识库问答 · 基于 RAG 的 408 备考助手</Text>
+    <Box style={{ width: 72, height: 4, background: '#1E4FA8', marginTop: 28, marginBottom: 28 }} />
+    <Text style={{ fontSize: 18, color: '#1A2230', textAlign: 'center', lineHeight: 1.6 }}>证据入口：BACKLOG.md · DECISIONS.md（D01–D73）· docs/架构.md / 接口.md / 部署说明.md</Text>
+    <Text style={{ fontSize: 18, color: '#1A2230', textAlign: 'center', lineHeight: 1.6 }}>验收证据：docs/proof/（测试日志、压测报告、金标审计、界面截图）· Gitee 开源仓库（MIT）</Text>
+    <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 32 }}>汇报人：lea　｜　2026 年 12 月 25 日</Text>
+</Slide>

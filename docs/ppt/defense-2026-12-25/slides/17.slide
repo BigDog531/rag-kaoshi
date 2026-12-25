@@ -1,0 +1,35 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>04 系统演示与质量验证</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>部署与安全：本机一键起，安全边界写清楚</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 416 }}>
+            <Box style={{ width: 560, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>部署形态：本机 Compose + 局域网</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 10 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>一键起：</span>docker compose up -d --build，nginx + backend + db 三服务，入口 :8081。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>三项必填：</span>POSTGRES_PASSWORD、ADMIN_PASSWORD、APP_SECRET_KEY（AES 主密钥）。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>数据位置：</span>上传 data/uploads、模型 data/models、审计 docs/proof/retrieval-audit、数据库 pgdata 卷。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>备份恢复：</span>整库 zip 导出带 manifest，导入时校验分块参数与 Embedding 维度一致。</Text>
+                <Text style={{ fontSize: 15, color: '#D9534F', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold' }}>已砍（D71）：</span>公网部署、HTTPS、PWA。数据留在本机，手机同 Wi-Fi 访问；答辩后如临时需要在线链接，再用内网穿透做临时演示。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>安全清单：按高风险改动逐项验证</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 10 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>登录会话：</span>HttpOnly Cookie + SameSite Lax，30 天滑动续期，可撤销。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>CSRF：</span>双提交 Cookie，写请求必须带同值 X-XSRF-TOKEN 头。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>数据隔离：</span>业务表按 user_id 校验归属，越权一律返回 404。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>密钥：</span>AES-256-GCM 加密存库、页面只显示掩码、保存前真实探活。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>SSRF：</span>拒绝指向私网 / 回环 / 链路本地的 baseUrl。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>限流：</span>登录 10 / AI 20 / 普通 120 每分钟；可信代理白名单，Nginx 覆盖 X-Forwarded-For。</Text>
+            </Box>
+        </Box>
+        <Box style={{ height: 49, background: '#0E3F8C', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 17, fontWeight: 'bold', color: '#FFFFFF' }}>本轮实测（D73）：1.31 秒内 160 个轮换伪造 X-Forwarded-For 请求 → 119 个 429，伪造请求头无法绕过限流。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>17 / 19</Text>
+    </Box>
+</Slide>

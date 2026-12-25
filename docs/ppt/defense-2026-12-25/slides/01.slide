@@ -1,0 +1,22 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', position: 'relative', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ position: 'absolute', top: 0, left: 0, width: 1280, height: 10, background: '#1E4FA8' }} />
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
+        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 2 }}>软件开发课程作业 · 项目答辩</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568' }}>2026.12.25</Text>
+    </Box>
+    <Box style={{ flex: 1, justifyContent: 'center' }}>
+        <Text style={{ fontSize: 72, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.15 }}>考研知识库问答</Text>
+        <Text style={{ fontFamily: 'Times New Roman', fontSize: 28, color: '#4A5568', marginTop: 14, lineHeight: 1.3 }}>A RAG-Based Study Assistant for the 408 CS Exam</Text>
+        <Text style={{ fontSize: 30, color: '#1A2230', marginTop: 30, lineHeight: 1.4 }}>从「有出处的问答」到「能刷题的学习闭环」</Text>
+        <Box style={{ flexDirection: 'row', gap: 12, marginTop: 24 }}>
+            <Box style={{ padding: '8px 16px', background: '#F0F5FC', borderRadius: 999 }}><Text style={{ fontSize: 16, color: '#1E4FA8' }}>本地 Embedding · 零调用成本</Text></Box>
+            <Box style={{ padding: '8px 16px', background: '#F0F5FC', borderRadius: 999 }}><Text style={{ fontSize: 16, color: '#1E4FA8' }}>带引用的 RAG 问答</Text></Box>
+            <Box style={{ padding: '8px 16px', background: '#F0F5FC', borderRadius: 999 }}><Text style={{ fontSize: 16, color: '#1E4FA8' }}>间隔重复刷题</Text></Box>
+            <Box style={{ padding: '8px 16px', background: '#F0F5FC', borderRadius: 999 }}><Text style={{ fontSize: 16, color: '#1E4FA8' }}>外部答案核对</Text></Box>
+        </Box>
+    </Box>
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: '18px 24px', background: '#F0F5FC', borderRadius: 12 }}>
+        <Text style={{ fontSize: 18, color: '#1A2230' }}>汇报人：lea　｜　2026 年 12 月 25 日</Text>
+        <Text style={{ fontSize: 16, color: '#4A5568' }}>本机 Docker Compose 部署 · Gitee 开源（MIT）</Text>
+    </Box>
+</Slide>

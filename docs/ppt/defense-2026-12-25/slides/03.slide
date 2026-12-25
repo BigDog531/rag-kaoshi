@@ -1,0 +1,73 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>01 背景与可行性</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>项目背景与问题定义</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 104 }}>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '14px 20px' }}>
+                <Text style={{ fontSize: 16, color: '#4A5568' }}>真实用户</Text>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8', marginTop: 4 }}>备考 408 的本人</Text>
+                <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 2 }}>单用户为主，多账号互相隔离</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '14px 20px' }}>
+                <Text style={{ fontSize: 16, color: '#4A5568' }}>资料规模</Text>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8', marginTop: 4 }}>4 科 26 章 · 1400 块</Text>
+                <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 2 }}>计网 / 数据结构 / 操作系统 / 组成原理</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '14px 20px' }}>
+                <Text style={{ fontSize: 16, color: '#4A5568' }}>产品目标</Text>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8', marginTop: 4 }}>有出处 · 可核对 · 能复习</Text>
+                <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 2 }}>拒绝无出处的通用回答</Text>
+            </Box>
+        </Box>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 281 }}>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '16px 22px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>要解决的四个问题</Text>
+                <Box style={{ marginTop: 12, gap: 10 }}>
+                    <Box style={{ flexDirection: 'row', gap: 10 }}>
+                        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>01</Text>
+                        <Text style={{ flex: 1, fontSize: 19, color: '#1A2230', lineHeight: 1.45 }}>408 资料分散在 26 章，找不全，也串不起来</Text>
+                    </Box>
+                    <Box style={{ flexDirection: 'row', gap: 10 }}>
+                        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>02</Text>
+                        <Text style={{ flex: 1, fontSize: 19, color: '#1A2230', lineHeight: 1.45 }}>通用 AI 会编造，答案没有原文出处可以核对</Text>
+                    </Box>
+                    <Box style={{ flexDirection: 'row', gap: 10 }}>
+                        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>03</Text>
+                        <Text style={{ flex: 1, fontSize: 19, color: '#1A2230', lineHeight: 1.45 }}>错题做完就忘，没有稳定的复习节奏</Text>
+                    </Box>
+                    <Box style={{ flexDirection: 'row', gap: 10 }}>
+                        <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1E4FA8' }}>04</Text>
+                        <Text style={{ flex: 1, fontSize: 19, color: '#1A2230', lineHeight: 1.45 }}>外部 AI 的答案对错难辨，人工核对成本高</Text>
+                    </Box>
+                </Box>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '16px 22px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1A2230' }}>现有方案的缺口</Text>
+                <Box style={{ marginTop: 12, gap: 12 }}>
+                    <Box>
+                        <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#1E4FA8' }}>通用聊天</Text>
+                        <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.45 }}>不基于你的资料，无引用，也不会承认「资料没覆盖」</Text>
+                    </Box>
+                    <Box>
+                        <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#1E4FA8' }}>题库 App</Text>
+                        <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.45 }}>题目通用，解析不指向你的原文，错题复习弱</Text>
+                    </Box>
+                    <Box>
+                        <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#1E4FA8' }}>开源 RAG</Text>
+                        <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.45 }}>能问答，但缺覆盖审计、刷题闭环与外部答案核对</Text>
+                    </Box>
+                </Box>
+            </Box>
+        </Box>
+        <Box style={{ height: 64, background: '#0E3F8C', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#FFFFFF' }}>结论：做一个能引用原文、承认未覆盖、并把错题接进复习节奏的 RAG 学习助手。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>03 / 19</Text>
+    </Box>
+</Slide>
