@@ -61,3 +61,6 @@ release/
 /package.json
 # 11-12 旧版汇报 PPT 仅本地备份，不覆盖也不入库
 docs/考研知识库问答-项目汇报-修订版.pptx
+# PPT 生成工具缓存
+docs/ppt/**/.cache/
+docs/ppt/**/.slidep/
