@@ -176,6 +176,10 @@ app:
     auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:10}
     # 内存里最多记多少个 IP，超出后按最久未访问淘汰
     max-tracked-ips: ${RATE_LIMIT_MAX_TRACKED_IPS:10000}
+    # 可信反向代理（IP/CIDR，逗号分隔）：仅当直连来源在此列表内才解析 X-Forwarded-For，
+    # 并从右往左取第一个非可信地址；否则按直连 IP 限流，防止伪造请求头绕过。
+    # 默认 172.16.0.0/12 覆盖 Docker 默认网桥与 Compose 网络（nginx 容器地址）。
+    trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:172.16.0.0/12}
   backup:
     # 导出包 / 导入包大小上限（MB）；导入时包超过即 400
     max-package-mb: ${BACKUP_MAX_PACKAGE_MB:200}

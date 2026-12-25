@@ -61,6 +61,8 @@ services:
       RATE_LIMIT_DEFAULT_PER_MINUTE: ${RATE_LIMIT_DEFAULT_PER_MINUTE:-120}
       RATE_LIMIT_AI_PER_MINUTE: ${RATE_LIMIT_AI_PER_MINUTE:-20}
       RATE_LIMIT_AUTH_PER_MINUTE: ${RATE_LIMIT_AUTH_PER_MINUTE:-10}
+      # 只有来自可信代理网段（nginx 容器所在的 Compose 网络）才解析 X-Forwarded-For
+      RATE_LIMIT_TRUSTED_PROXIES: ${RATE_LIMIT_TRUSTED_PROXIES:-172.16.0.0/12}
       TZ: Asia/Shanghai
     volumes:
       # 上传文件与模型都留在宿主机，容器重建不丢

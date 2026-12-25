@@ -17,6 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -43,11 +44,13 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitProperties properties;
     private final ObjectMapper objectMapper;
+    private final List<IpCidr> trustedProxies;
     private final ConcurrentHashMap<String, IpLimit> limits = new ConcurrentHashMap<>();
 
     public RateLimitFilter(RateLimitProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.trustedProxies = IpCidr.parseList(properties.trustedProxies());
     }
 
     @Override
@@ -82,20 +85,47 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Nginx 反代后 getRemoteAddr() 拿到的是容器 IP，所有用户会共享一个桶，
-     * 所以优先取 X-Forwarded-For 的第一段。
+     * 取真实客户端 IP：
+     * <ol>
+     *   <li>直连来源（getRemoteAddr）不在可信代理列表里 → 直接用直连 IP，完全忽略 X-Forwarded-For，
+     *       客户端伪造请求头也换不到新桶；</li>
+     *   <li>直连来源是可信代理（如 Compose 里的 nginx）→ 从 X-Forwarded-For 右侧往左找第一个
+     *       非可信代理地址。nginx 用 $proxy_add_x_forwarded_for 把真实客户端追加在最右，
+     *       客户端自己塞在前面的伪造段会被跳过，不会用来分桶。</li>
+     * </ol>
      */
-    private static String clientIp(HttpServletRequest request) {
+    private String clientIp(HttpServletRequest request) {
+        String remote = request.getRemoteAddr();
+        if (!isTrustedProxy(remote)) {
+            return remote;
+        }
         String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null) {
-            for (String part : forwarded.split(",")) {
-                String candidate = part.trim();
-                if (!candidate.isEmpty()) {
-                    return candidate;
-                }
+        if (forwarded == null || forwarded.isBlank()) {
+            return remote;
+        }
+        String fallback = remote;
+        String[] parts = forwarded.split(",");
+        for (int i = parts.length - 1; i >= 0; i--) {
+            String candidate = parts[i].trim();
+            if (candidate.isEmpty()) {
+                continue;
+            }
+            if (!isTrustedProxy(candidate)) {
+                return candidate;
+            }
+            fallback = candidate;
+        }
+        // 整条链都是可信代理时退回到最左端（发起请求的那一跳）
+        return fallback;
+    }
+
+    private boolean isTrustedProxy(String ip) {
+        for (IpCidr cidr : trustedProxies) {
+            if (cidr.matches(ip)) {
+                return true;
             }
         }
-        return request.getRemoteAddr();
+        return false;
     }
 
     /** 定期清掉长时间没访问的 IP，避免内存随历史访客无限增长。 */
