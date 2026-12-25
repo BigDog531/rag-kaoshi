@@ -242,7 +242,8 @@ Demo：四科各问一个考点，都能召回本学科资料并带引用；审�
 - [x] F17 工程文档 / P0：`docs/架构.md`、`docs/接口.md`（手写核对 18 个 Controller / 61 个接口，不引 Swagger，理由见 D72）、`docs/部署说明.md`（2026-12-25 完成）
 - [x] F17 汇报材料 / P0：新汇报 PPT（不覆盖 11-12 旧版；按「传统软件工程 → AI 赋能软件工程 → 软件本身」顺序）、更新 `docs/录屏字幕.txt` 与录制检查清单（先备份旧字幕）—— 已完成：录屏字幕与检查清单已更新（旧版备份 `docs/proof/录屏字幕-旧版备份-20261225.txt`）；新 PPT `docs/ppt/defense-2026-12-25/考研知识库问答-项目汇报-2026-12-25.pptx`（19 页，学术蓝，含可行性分析、瀑布 vs 敏捷过程模型、需求分析、创新点、AI 赋能、关键决策、架构、演示、质量、部署安全、三态总结），配 11 张 2026-12-25 真实界面截图（`docs/proof/ppt-*.jpg`）
 - [ ] F17 项目总结与答辩演练稿 / P0：基于 D01–D73、`docs/压测报告.md`、`docs/proof/` 写项目总结（含 AI 参与与人改边界）与答辩话术卡 —— **未开始**
-- [ ] F17 开源发布与标签 / P1：Gitee 打 `v1.0`（及补历史里程碑说明），补打 v0.1/v0.2/v0.3 历史 tag 或说明跳号原因；GitHub 镜像维持「未开始（网络受限）」—— **未开始**
+- [x] F17 开源发布与标签 / P1：Gitee 打 `v1.0`（2026-12-26，annotated tag 指向 main 最新提交，已推送）；历史 tag 说明：早期里程碑未打 tag（仅本地 `v0.4`），故 `v0.1`–`v0.3` 跳号不补；GitHub 镜像维持「未开始（本机访问 github.com CONNECT 502，无 gh CLI）」，推送命令已备好，网络可达后执行
+- [x] 部署包：`release/kaoyan-rag-qa-v1.0.zip`（`git archive v1.0`，约 4.4MB；`release/` 已 gitignore，不进仓库；校验值见 `docs/proof/release-v1.0.md`）
 - [x] 安全修复 / P1：`RateLimitFilter` 只在受信代理来源时采信 XFF，并让 Nginx 覆盖 `X-Forwarded-For` 为 `$remote_addr`，防伪造头绕限流；按高风险门禁跑 `RateLimitFilterTest`（13 项）+ JDK 17 后端全量测试（529 项）+ 真实栈实测（160 个轮换伪造头请求 → 119 个 429），证据见 `docs/proof/xff-rate-limit-fix.md` 与 `docs/proof/full-test-after-xff-fix.log`
 - [x] 工程化 / P2：同步 `README.md`（F12/F13/F15/F16/F17 进度、检索 TopK 默认 8、LLM_MAX_TOKENS 2048、历史窗口 12/6000、新增检索/审计/限流可信代理变量、GitHub 镜像未开始）与 `AGENTS.md` 前端测试数（12 → 28）
 - **DoD**：砍需求三要素入档；工程文档与代码一致；PPT 与录屏字幕反映当前真实功能与 UI；限流修复全量测试绿且有证据路径；`DECISIONS.md` 追加 7 字段记录。未完成项在 Sprint 5 保持三态如实标注。
