@@ -244,7 +244,7 @@ Demo：四科各问一个考点，都能召回本学科资料并带引用；审�
 - [ ] F17 项目总结与答辩演练稿 / P0：基于 D01–D73、`docs/压测报告.md`、`docs/proof/` 写项目总结（含 AI 参与与人改边界）与答辩话术卡 —— **未开始**
 - [x] F17 开源发布与标签 / P1：Gitee 打 `v1.0`（2026-12-26，annotated tag `86e4ae8` 指向 `60848f6`，已推送）；GitHub 镜像 <https://github.com/BigDog531/rag-kaoshi> 于 2026-12-26 推送 `main` 与 `v0.4`/`v1.0`，两仓 refs 完全一致；历史 tag 说明：早期里程碑未打 tag（仅本地 `v0.4`），故 `v0.1`–`v0.3` 跳号不补；公开前已按 D74 脱敏历史邮箱与本机路径
 - [x] 部署包：`release/kaoyan-rag-qa-v1.0.zip`（`git archive v1.0`，约 4.4MB；`release/` 已 gitignore，不进仓库；校验值见 `docs/proof/release-v1.0.md`）
-- [x] 安全修复 / P1：`RateLimitFilter` 只在受信代理来源时采信 XFF，并让 Nginx 覆盖 `X-Forwarded-For` 为 `$remote_addr`，防伪造头绕限流；按高风险门禁跑 `RateLimitFilterTest`（13 项）+ JDK 17 后端全量测试（529 项）+ 真实栈实测（160 个轮换伪造头请求 → 119 个 429），证据见 `docs/proof/xff-rate-limit-fix.md` 与 `docs/proof/full-test-after-xff-fix.log`
+- [x] 安全修复 / P1：`RateLimitFilter` 只在受信代理来源时采信 XFF，并让 Nginx 覆盖 `X-Forwarded-For` 为 `$remote_addr`，防伪造头绕限流；按高风险门禁跑 `RateLimitFilterTest`（13 项）+ JDK 17 后端测试（当时 529 项；补 real-model 标签后 CI 口径 528 项、本地全量 553 项）+ 真实栈实测（160 个轮换伪造头请求 → 119 个 429），证据见 `docs/proof/xff-rate-limit-fix.md` 与 `docs/proof/full-test-after-xff-fix.log`
 - [x] 工程化 / P2：同步 `README.md`（F12/F13/F15/F16/F17 进度、检索 TopK 默认 8、LLM_MAX_TOKENS 2048、历史窗口 12/6000、新增检索/审计/限流可信代理变量、双仓地址）与 `AGENTS.md` 前端测试数（12 → 28）
 - **DoD**：砍需求三要素入档；工程文档与代码一致；PPT 与录屏字幕反映当前真实功能与 UI；限流修复全量测试绿且有证据路径；`DECISIONS.md` 追加 7 字段记录。未完成项在 Sprint 5 保持三态如实标注。
 
