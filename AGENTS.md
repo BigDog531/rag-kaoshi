@@ -53,7 +53,7 @@
 
 ### 提交前必跑
 
-前置：Docker Desktop 已启动并 `docker compose up -d db`；`JAVA_HOME` 指向 JDK 17（本机可用 `D:\IT\04_Dev_Programs\Dev_Middleware\Java_JDK\jdk-17` 或 `C:\Users\Lin\.jdks`），不能用默认的 JDK 23。
+前置：Docker Desktop 已启动并 `docker compose up -d db`；`JAVA_HOME` 指向 JDK 17（不要用默认的 JDK 23）。
 
 后端（与 CI 同口径）：
 
