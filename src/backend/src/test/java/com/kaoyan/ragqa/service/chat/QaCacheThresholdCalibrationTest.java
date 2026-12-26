@@ -11,9 +11,11 @@ import java.util.List;
 /**
  * 0.95 阈值的校准工具：跑真实的本地 embedding，打印同义/无关问法的余弦相似度。
  * 不做硬断言——阈值是产品取舍，结论写进 docs/proof/f11-cache-calibration.md。
- * 默认构建排除，手动执行：-Dgroups=calibration
+ * 依赖本地 90MB bge 模型文件，CI 不下载：另打 real-model 标签以随 -DexcludedGroups=real-model 排除；
+ * 手动执行：-Dgroups=calibration
  */
 @Tag("calibration")
+@Tag("real-model")
 @SpringBootTest
 class QaCacheThresholdCalibrationTest {
 
