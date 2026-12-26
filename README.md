@@ -2,7 +2,7 @@
 
 基于 RAG（检索增强生成）的多知识库问答系统：上传 PDF / Word / PPT / Markdown / TXT，按知识库检索资料，再让大模型基于资料作答并给出处；并补齐刷题复习闭环与外部答案核对。
 
-- 开源仓库：<https://gitee.com/lea251/kaoyan-rag-qa>
+- 开源仓库：Gitee（主）<https://gitee.com/lea251/kaoyan-rag-qa> · GitHub（镜像）<https://github.com/BigDog531/rag-kaoshi>（两仓同步，tag `v1.0`）
 - 开源协议：MIT（Copyright © 2026 lea）
 - 项目总结（含 AI 使用说明）：[docs/项目总结.md](docs/项目总结.md)
 - 工程文档：[架构说明](docs/架构.md) · [接口文档](docs/接口.md) · [部署说明](docs/部署说明.md)
@@ -147,7 +147,7 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 
 ## 当前进度
 
-- [x] F0 环境与工程骨架（已完成；Gitee 主仓已公开并同步，GitHub 镜像未开始——本机访问 github.com 超时）
+- [x] F0 环境与工程骨架（已完成；Gitee 主仓与 GitHub 镜像均已公开并同步）
 - [x] F1 数据模型（含 knowledge_base_id；Flyway 已建表 + 种子数据，当前共 22 张表，见 `docs/架构.md`）
 - [x] F2 文档上传（PDF / Word / PPT / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
 - [x] F3 文档解析与分块（PDF / DOCX / PPTX / MD / TXT → chunk + 异步状态 + 最小前端）
@@ -283,7 +283,7 @@ npm ci; npm run build
 真实模型测试（`LocalEmbeddingServiceTest`、`VectorSearchServiceTest`、`VectorIndexingIntegrationTest`）
 带 `@Tag("real-model")`，CI 用 `-DexcludedGroups=real-model` 排除；交付前本地跑全量 `.\mvnw.cmd -B test`。
 
-> GitHub 镜像仓库目前**未开始**（本机访问 github.com 超时），主仓库在 Gitee；`.github/workflows/ci.yml` 已随仓库提交，但尚未在 GitHub 云端实际跑过。
+> 双仓同步：Gitee 主仓 <https://gitee.com/lea251/kaoyan-rag-qa> 与 GitHub 镜像 <https://github.com/BigDog531/rag-kaoshi> 的 `main` 和 `v0.4`/`v1.0` 完全一致；`.github/workflows/ci.yml` 已随仓库提交，推送后已在 GitHub Actions 触发（运行结果以 Actions 页面为准）。
 
 ## 常见问题
 
