@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>青瓷书房 · 考研知识库 RAG 前端方案 4</title>
+  <style>
+    :root {
+      --bg: #EFF3EE;
+      --surface: #FCFDFB;
+      --surface-2: #E6ECE4;
+      --ink: #1C2922;
+      --ink-2: #526359;
+      --ink-3: #7A8B81;
+      --line: rgba(28, 41, 34, 0.09);
+      --pine: #2B6E4F;
+      --pine-soft: rgba(43, 110, 79, 0.11);
+      --sand: #EFE8D8;
+      --sand-ink: #7C5C23;
+      --radius: 20px;
+      --sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.7;
+      padding: 16px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .frame {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 16px;
+      height: calc(100vh - 32px);
+      max-width: 1380px;
+      margin: 0 auto;
+    }
+
+    /* Detached Floating Pill Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 20px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: 0 8px 28px rgba(28, 41, 34, 0.05);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 8px;
+    }
+    .seal {
+      width: 34px;
+      height: 34px;
+      border-radius: 12px;
+      background: var(--pine);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 12px;
+    }
+    .brand-title { font-weight: 700; font-size: 14.5px; line-height: 1.25; }
+    .brand-sub { font-size: 11.5px; color: var(--ink-3); }
+
+    .nav { display: flex; flex-direction: column; gap: 4px; }
+    .nav-item {
+      border: 0;
+      background: transparent;
+      color: var(--ink-2);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: all 0.16s;
+    }
+    .nav-item:hover { background: var(--surface-2); color: var(--ink); }
+    .nav-item.active {
+      background: var(--pine-soft);
+      color: var(--pine);
+      font-weight: 600;
+    }
+    .badge {
+      font-size: 11px;
+      background: var(--sand);
+      color: var(--sand-ink);
+      padding: 1px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+    }
+
+    .study-card {
+      margin-top: auto;
+      background: var(--surface-2);
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 12px;
+      color: var(--ink-2);
+    }
+    .study-card strong { color: var(--pine); font-size: 13px; display: block; margin-bottom: 4px; }
+    .back-link {
+      display: block;
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-3);
+      text-decoration: none;
+      padding-top: 6px;
+    }
+    .back-link:hover { color: var(--pine); }
+
+    /* Main Airy Canvas */
+    .canvas {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 8px 28px rgba(28, 41, 34, 0.05);
+      position: relative;
+    }
+    .canvas-head {
+      padding: 16px 28px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .canvas-head h1 { font-size: 16px; margin: 0; font-weight: 650; }
+    .soft-tag {
+      font-size: 12px;
+      color: var(--pine);
+      background: var(--pine-soft);
+      padding: 3px 11px;
+      border-radius: 999px;
+      font-weight: 500;
+    }
+
+    .view { display: none; flex: 1; overflow-y: auto; padding: 28px 36px 110px; }
+    .view.active { display: block; }
+    .inner { max-width: 780px; margin: 0 auto; }
+
+    .user-note {
+      background: var(--sand);
+      color: var(--sand-ink);
+      padding: 12px 18px;
+      border-radius: 16px 16px 4px 16px;
+      margin: 0 0 22px auto;
+      max-width: 76%;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .ai-note {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 18px;
+    }
+    .ai-note p { margin: 0 0 12px; }
+    .formula-pill {
+      display: block;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 16px;
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--pine);
+      margin: 12px 0;
+    }
+    .cite-btn {
+      border: 0;
+      background: var(--pine-soft);
+      color: var(--pine);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      cursor: pointer;
+      margin: 0 2px;
+    }
+    .cite-btn.open { background: var(--pine); color: #fff; }
+
+    .drawer {
+      display: none;
+      margin-top: 14px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: var(--surface);
+      border-left: 3px solid var(--pine);
+      font-size: 13px;
+      color: var(--ink-2);
+    }
+    .drawer.show { display: block; }
+
+    /* Floating Bottom Composer */
+    .floating-bar {
+      position: absolute;
+      left: 50%;
+      bottom: 20px;
+      transform: translateX(-50%);
+      width: min(740px, calc(100% - 48px));
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 8px 7px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 12px 32px rgba(28, 41, 34, 0.1);
+    }
+    .floating-bar input {
+      flex: 1;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .round-send {
+      border: 0;
+      background: var(--pine);
+      color: #fff;
+      padding: 8px 20px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Quiz Card */
+    .deck-card {
+      background: var(--bg);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 24px;
+    }
+    .deck-opt {
+      width: 100%;
+      text-align: left;
+      padding: 13px 16px;
+      margin-top: 9px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+      cursor: pointer;
+      font-size: 14px;
+      color: var(--ink);
+    }
+    .deck-opt.right { border-color: var(--pine); background: var(--pine-soft); color: var(--pine); font-weight: 600; }
+    .deck-opt.miss { border-color: #B94A48; background: #FAF0EF; color: #B94A48; }
+
+    @media (max-width: 900px) {
+      .frame { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="seal">研</div>
+        <div>
+          <div class="brand-title">青瓷书房</div>
+          <div class="brand-sub">护眼 · 沉浸复习</div>
+        </div>
+      </div>
+
+      <nav class="nav">
+        <button class="nav-item active" data-view="chat"><span>专注问答</span></button>
+        <button class="nav-item" data-view="quiz"><span>今日复习</span><span class="badge">6 题</span></button>
+        <button class="nav-item" data-view="kb"><span>知识库书架</span></button>
+        <button class="nav-item" data-view="eval"><span>用量与评测</span></button>
+      </nav>
+
+      <div class="study-card">
+        <strong>四大件 · Recall 100%</strong>
+        共 1,400 个向量块，26 章全部就绪。晚间学习护眼配色。
+      </div>
+      <a class="back-link" href="./index.html">← 返回 4 套方案对比</a>
+    </aside>
+
+    <main class="canvas">
+      <header class="canvas-head">
+        <h1 id="head-title">专注问答 · 四大件</h1>
+        <span class="soft-tag">deepseek-chat · 本地向量库</span>
+      </header>
+
+      <section class="view active" id="view-chat">
+        <div class="inner">
+          <div class="user-note">CSMA/CD 的争用期和最短帧长是什么关系？10Mb/s 以太网为什么是 64 字节？</div>
+          <div class="ai-note">
+            <p>为了保证发送端在<strong>整个帧发完之前</strong>就能察觉冲突，必须等待一个完整的往返传播时延 <strong>2τ</strong>（争用期）。
+              <button class="cite-btn open" data-doc="1">[1]</button>
+            </p>
+            <code class="formula-pill">最短帧长 = 争用期(2τ) × 速率 = 51.2μs × 10Mb/s = 512 bit = 64 字节</code>
+            <p style="margin-bottom:0;">任何小于 64 字节的帧都会被视为冲突后的碎片帧并直接丢弃。
+              <button class="cite-btn" data-doc="2">[2]</button>
+            </p>
+            <div class="drawer show" id="cite-drawer">
+              <strong style="color:var(--pine);">原文出处 [1] · 数据链路层 › 3.5.2（相似度 0.842）</strong><br />
+              “发送端最多经过 2τ 即可知道是否发生碰撞，故把 2τ 称为争用期或冲突窗口……”
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-quiz">
+        <div class="inner">
+          <div class="deck-card">
+            <div style="font-size:12px;color:var(--ink-3);margin-bottom:8px;">掌握度 2/5 · 考点：<strong style="color:var(--pine)">重点</strong></div>
+            <p style="font-size:16px;font-weight:600;margin:0 0 12px;">
+              10Mb/s CSMA/CD 以太网中，两站点相距 1km，信号速度 2×10⁸m/s，最短帧长至少为多少？
+            </p>
+            <button class="deck-opt" data-ok="false">A. 50 bit</button>
+            <button class="deck-opt" data-ok="true">B. 100 bit</button>
+            <button class="deck-opt" data-ok="false">C. 200 bit</button>
+            <button class="deck-opt" data-ok="false">D. 512 bit</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-kb">
+        <div class="inner">
+          <div class="deck-card">
+            <h3 style="margin:0 0 10px;">四大件书架 · 27 份资料</h3>
+            <p style="color:var(--ink-2);margin:0;">数据结构（340 块） · 组成原理（365 块） · 操作系统（262 块） · 计算机网络（433 块）</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="view-eval">
+        <div class="inner">
+          <div class="deck-card">
+            <h3 style="margin:0 0 10px;">语义缓存与评测摘要</h3>
+            <p style="color:var(--ink-2);margin:0;">缓存命中率 <strong>34%</strong> · deepseek-chat 均分 <strong>4.6/5</strong> · 引用准确率 <strong>100%</strong></p>
+          </div>
+        </div>
+      </section>
+
+      <div class="floating-bar">
+        <input type="text" placeholder="慢慢问，系统只依据你的 408 资料作答..." />
+        <button class="round-send" type="button">提问</button>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const excerpts = {
+      1: '<strong style="color:var(--pine);">原文出处 [1] · 数据链路层 › 3.5.2（相似度 0.842）</strong><br />“发送端最多经过 2τ 即可知道是否发生碰撞，故把 2τ 称为争用期或冲突窗口……”',
+      2: '<strong style="color:var(--pine);">原文出处 [2] · 数据链路层 › 3.5.3（相似度 0.764）</strong><br />“凡长度小于 64 字节的帧，都是由于冲突而异常中止的无效帧，接收端应直接丢弃。”'
+    };
+    const titles = { chat: '专注问答 · 四大件', quiz: '今日复习 · 间隔重复', kb: '知识库书架', eval: '用量与评测' };
+    document.querySelectorAll('.nav-item').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById('view-' + btn.dataset.view).classList.add('active');
+        document.getElementById('head-title').textContent = titles[btn.dataset.view];
+      });
+    });
+    document.querySelectorAll('.cite-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.cite-btn').forEach(x => x.classList.remove('open'));
+        btn.classList.add('open');
+        const drawer = document.getElementById('cite-drawer');
+        drawer.innerHTML = excerpts[btn.dataset.doc];
+        drawer.classList.add('show');
+      });
+    });
+    document.querySelectorAll('.deck-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.deck-opt').forEach(x => x.classList.remove('right', 'miss'));
+        btn.classList.add(btn.dataset.ok === 'true' ? 'right' : 'miss');
+        if (btn.dataset.ok !== 'true') document.querySelector('.deck-opt[data-ok="true"]').classList.add('right');
+      });
+    });
+  </script>
+</body>
+</html>

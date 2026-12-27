@@ -25,8 +25,35 @@ const error = ref('')
 // 没配 Key 时后端在流开始前返回 400，这里转成可点击的「去设置」提示
 const settingsHint = ref(false)
 const listRef = ref(null)
+const activeNoteIndex = ref(null)
+const activeCitationMessageIdx = ref(null)
 
 let controller = null
+
+const marginNotesMessage = computed(() => {
+  if (
+    activeCitationMessageIdx.value !== null &&
+    messages.value[activeCitationMessageIdx.value]?.citations?.length
+  ) {
+    return messages.value[activeCitationMessageIdx.value]
+  }
+  for (let i = messages.value.length - 1; i >= 0; i--) {
+    const m = messages.value[i]
+    if (m.role === 'assistant' && m.citations?.length) return m
+  }
+  return null
+})
+
+const marginCitations = computed(() => marginNotesMessage.value?.citations ?? [])
+
+function focusCitation(msgIndex, citeIndex) {
+  activeCitationMessageIdx.value = msgIndex
+  activeNoteIndex.value = citeIndex
+  const msg = messages.value[msgIndex]
+  if (msg && window.matchMedia?.('(max-width: 1199px)').matches) {
+    msg.showCitations = !msg.showCitations
+  }
+}
 
 const ASIDE_KEY = 'kaoyan-chat-aside-open'
 const asideOpen = ref(readAsideOpen())
@@ -434,8 +461,8 @@ function scrollToBottom() {
               <span
                 v-if="part.index"
                 class="cite-ref"
-                :class="{ active: msg.showCitations }"
-                @click="toggleCitations(msg)"
+                :class="{ active: activeNoteIndex === part.index && (activeCitationMessageIdx === i || marginNotesMessage === msg) }"
+                @click="focusCitation(i, part.index)"
                 >{{ part.text }}</span
               >
               <span v-else>{{ part.text }}</span>
@@ -488,5 +515,31 @@ function scrollToBottom() {
         <p v-if="error" class="message error">{{ error }}</p>
       </footer>
     </section>
+
+    <aside class="margin-notes" aria-label="原文批注">
+      <div class="notes-header">
+        <h3>原文批注{{ marginCitations.length ? ` · ${marginCitations.length} 条` : '' }}</h3>
+        <span class="notes-tag">溯源</span>
+      </div>
+
+      <p v-if="!marginCitations.length" class="notes-empty">
+        提问后，命中的知识库原文片段会作为边栏批注展示在此处，方便对照精读。
+      </p>
+
+      <article
+        v-for="citation in marginCitations"
+        :key="citation.chunkId"
+        class="note-card"
+        :class="{ active: activeNoteIndex === citation.index }"
+        @click="activeNoteIndex = citation.index"
+      >
+        <div class="note-top">
+          <span class="note-num">[{{ citation.index }}]</span>
+          <span class="note-score">cos {{ Number(citation.score).toFixed(3) }}</span>
+        </div>
+        <div class="note-path">{{ citation.fileName }}</div>
+        <p class="note-excerpt">{{ citation.text }}</p>
+      </article>
+    </aside>
   </main>
 </template>
