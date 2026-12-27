@@ -34,7 +34,7 @@
 Demo：上传一个 PDF，网页问一句，得到**基于该 PDF** 的回答
 - [x] 初始化仓库与 Gitee 主仓库（.gitignore、README、分支规范；Gitee `lea251/kaoyan-rag-qa` 已公开并与本地 main 同步）
 - [x] GitHub 镜像仓库 —— 2026-12-26 已推送 <https://github.com/BigDog531/rag-kaoshi>（与 Gitee 一致，详见 `DECISIONS.md` 十八节）
-- [ ] Gitee 看板建立 Product Backlog 卡片 —— **未开始 / 无验收证据**（2026-12-25 核对：无看板链接证据，不虚勾，以仓库内本文件为需求池事实源）
+- [ ] Gitee 看板建立 Product Backlog 卡片 —— **进行中 / 无看板链接证据**（20 张可直接粘贴的卡片清单已产出：`docs/gitee-看板卡片清单.md`；2026-12-27 用户选择「稍后我来建，给清单即可」，本人建完贴回看板链接后再勾，不虚勾）
 - [x] 读参考项目 MaxKB4j / langchat 的工程分层，产出"可借鉴点清单"（`docs/开源RAG方案调研.md` 已产出，2026-12-25 补勾；文件按 `.gitignore`「过程性文档只留本地」规则未进公开仓库）
 - [x] 工程骨架：Spring Boot + Vue + Docker Compose（应用 + pgvector）—— F8 补全三服务（`nginx` + `backend` + `db`）一键起
 - [x] 文档上传接口（PDF / MD / TXT，后续 F14 扩至 DOCX / PPTX）—— F2 / F14 已完成

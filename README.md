@@ -2,7 +2,7 @@
 
 基于 RAG（检索增强生成）的多知识库问答系统：上传 PDF / Word / PPT / Markdown / TXT，按知识库检索资料，再让大模型基于资料作答并给出处；并补齐刷题复习闭环与外部答案核对。
 
-- 开源仓库：Gitee（主）<https://gitee.com/lea251/kaoyan-rag-qa> · GitHub（镜像）<https://github.com/BigDog531/rag-kaoshi>（两仓同步，tag `v1.0`）
+- 开源仓库：Gitee（主）<https://gitee.com/lea251/kaoyan-rag-qa> · GitHub（镜像）<https://github.com/BigDog531/rag-kaoshi>（两仓同步，tag `v1.0` / `v1.0.1`）
 - 开源协议：MIT（Copyright © 2026 lea）
 - 项目总结（含 AI 使用说明）：[docs/项目总结.md](docs/项目总结.md)
 - 工程文档：[架构说明](docs/架构.md) · [接口文档](docs/接口.md) · [部署说明](docs/部署说明.md)
@@ -283,7 +283,7 @@ npm ci; npm run build
 真实模型测试（`LocalEmbeddingServiceTest`、`VectorSearchServiceTest`、`VectorIndexingIntegrationTest`）
 带 `@Tag("real-model")`，CI 用 `-DexcludedGroups=real-model` 排除；交付前本地跑全量 `.\mvnw.cmd -B test`。
 
-> 双仓同步：Gitee 主仓 <https://gitee.com/lea251/kaoyan-rag-qa> 与 GitHub 镜像 <https://github.com/BigDog531/rag-kaoshi> 的 `main` 和 `v0.4`/`v1.0` 完全一致；`.github/workflows/ci.yml` 已随仓库提交，推送后已在 GitHub Actions 触发（运行结果以 Actions 页面为准）。
+> 双仓同步：Gitee 主仓 <https://gitee.com/lea251/kaoyan-rag-qa> 与 GitHub 镜像 <https://github.com/BigDog531/rag-kaoshi> 的 `main` 和 `v0.4`/`v1.0`/`v1.0.1` 完全一致；`.github/workflows/ci.yml` 已随仓库提交，推送后已在 GitHub Actions 触发（运行结果以 Actions 页面为准）。
 
 ## 常见问题
 
@@ -317,6 +317,7 @@ F18 起没有站点级 Key。用当前账号登录后打开「API 设置」，�
 - [压测报告](docs/压测报告.md)
 - [Sprint Backlog](BACKLOG.md)
 - [决策记录](DECISIONS.md)
+- [Gitee 看板卡片清单](docs/gitee-看板卡片清单.md)
 - [开源 RAG 方案调研](docs/开源RAG方案调研.md)
 
 ## License
