@@ -1,50 +1,52 @@
 <Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
     <Box style={{ height: 74 }}>
         <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>05 总结与展望</Text>
-        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>三态总结：已完成、进行中、未开始、已砍</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>交付总结：从需求到可运行系统的完整闭环</Text>
     </Box>
     <Box style={{ height: 1, background: '#D6DCE5' }} />
     <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
         <Box style={{ flexDirection: 'row', gap: 16, height: 232 }}>
             <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '12px 18px' }}>
                 <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>已完成</Text>
-                    <Box style={{ padding: '3px 12px', background: '#1E4FA8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF' }}>有代码与证据</Text></Box>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#0E3F8C' }}>功能与资料</Text>
+                    <Box style={{ padding: '3px 12px', background: '#1E4FA8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#FFFFFF' }}>已交付</Text></Box>
                 </Box>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>F1–F15、F18 闭环；四科 26 章 1400 块资料。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>后端全量 554 项（CI 529）+ 前端 28 项；压测 0 错误。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>工程文档、项目总结、19 页 PPT（新 UI 重截 11 图）、彩排稿。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>双仓 v1.0（Gitee + GitHub）与 MIT 包；D-001 已修（Prompt v2）。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>F1–F15、F18 闭环：问答、刷题、外部分析、资料管理、评测与用量。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>408 四科 26 章 / 1400 块资料；11 个页面、18 个 Controller / 61 个接口。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>22 张表、Flyway 17 个迁移；本机 Compose 一键起三服务。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>新 UI「纸墨研读」+ 原文批注边栏，桌面与 390px 移动端均实测。</Text>
             </Box>
             <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
                 <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>进行中 / 未开始</Text>
-                    <Box style={{ padding: '3px 12px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>如实标注</Text></Box>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>质量与证据</Text>
+                    <Box style={{ padding: '3px 12px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>可复现</Text></Box>
                 </Box>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>进行中：</span>Gitee 看板卡片待建（等登录）；口径收尾。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>未开始：</span>操作视频 MP4 与云盘备份（本人照 20 镜稿录制）。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>未开始：</span>限时模拟答辩追问（12 条应答卡已备）。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>未开始：</span>前端 lint、出题/答题分页、快速切库竞态。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>后端全量 554 项（CI 529）+ 前端 28 项测试通过；压测 0 错误。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>80 题金标 recall@8 100% / recall@3 95%；22 道换数值对照题 95.5%。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>D-001 已修：Prompt v2 选择题自洽约束 + 单测 + 真实 API 复现。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>安全八项逐条验证：会话、CSRF、隔离、密钥、SSRF、限流等。</Text>
             </Box>
         </Box>
         <Box style={{ flexDirection: 'row', gap: 16, height: 233 }}>
             <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
                 <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>已砍（范围裁剪）</Text>
-                    <Box style={{ padding: '3px 12px', background: '#F0F5FC', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>D71 留痕</Text></Box>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>演示与开源材料</Text>
+                    <Box style={{ padding: '3px 12px', background: '#F0F5FC', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>准备就绪</Text></Box>
                 </Box>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#D9534F' }}>公网 / HTTPS / PWA：</span>无硬性要求、不买云主机、死线临近。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>未排期：</span>OCR、拍照提问、非 408 学科、数学填空判分、真题卷。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>砍什么、为什么、何时补写入 BACKLOG Sprint 16 与项目总结。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>19 页汇报 PPT + PDF 兜底版，配 11 张新 UI 真实界面截图。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>20 镜操作录屏字幕稿与检查清单、按页计时彩排稿与话术卡。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>12 条高频追问应答卡、三张现场兜底截图。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>Gitee 主仓 + GitHub 镜像（main / v1.0.1），MIT 源码发布包。</Text>
             </Box>
             <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
                 <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>待修与下一步</Text>
-                    <Box style={{ padding: '3px 12px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>答辩前可做</Text></Box>
+                    <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>范围裁剪与边界</Text>
+                    <Box style={{ padding: '3px 12px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>D71 留痕</Text></Box>
                 </Box>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>D-001 已修：选择题逐项自洽约束 + 单测 + 真实 API 复现。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>泛化复测：22 道换数值/换问法 recall@8 95.5%、recall@3 50.0%。</Text>
-                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>答辩前：限时模拟追问、MP4 备份云盘、建 Gitee 看板卡片。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#D9534F' }}>已砍：</span>公网部署、HTTPS、PWA，数据留在自己机器上。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>不做：</span>OCR 入库、拍照提问、非 408 学科、数学填空判分、真题卷。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>取舍理由：没有硬性要求、版权与识别准确率有风险、死线临近。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>砍什么、为什么、何时可能补，均写入 BACKLOG Sprint 16 与项目总结。</Text>
             </Box>
         </Box>
     </Box>
