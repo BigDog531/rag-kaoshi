@@ -78,6 +78,24 @@ class RagPromptBuilderTest {
                 .contains("最短取①（τ），最长取②（2τ）");
     }
 
+    /** 2026-12-27：D-001 子网划分题「先判不可行、结论又选它」，锁住选择题逐项判定与方向一致约束。 */
+    @Test
+    void groundedSystemPromptRequiresChoiceConsistency() {
+        String prompt = RagPromptBuilder.systemPrompt(true);
+
+        assertThat(RagPromptBuilder.PROMPT_VERSION).isEqualTo("2");
+        assertThat(prompt)
+                .contains("选择题规则")
+                .contains("逐项判定")
+                .contains("答案：X")
+                .contains("逐项判定必须与最终答案方向一致")
+                .contains("禁止先论证某选项不可行、却在结论里又选它")
+                .contains("若资料不足以逐项判定");
+        assertThat(RagPromptBuilder.systemPrompt(false))
+                .contains("选择题先逐项判定选项")
+                .contains("保证结论与推导方向一致");
+    }
+
     @Test
     void ungroundedSystemPromptAlsoRequiresCalculationTrace() {
         String prompt = RagPromptBuilder.systemPrompt(false);
