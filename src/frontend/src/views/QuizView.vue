@@ -13,6 +13,7 @@ const {
   answers,
   loading,
   refreshingPractice,
+  deletingQuestionId,
   error,
   notice,
   generateCount,
@@ -34,6 +35,7 @@ const {
   generate,
   continuePolling,
   choose,
+  removeQuestion,
   optionClass,
   masteryLabel,
   formatTime,
@@ -177,6 +179,15 @@ const {
           <span class="badge badge-indexed">{{ item.tag }}</span>
           <span v-if="item.sourceDeleted" class="badge badge-failed">来源已删除</span>
           <span v-if="item.chapterPath" class="hint">{{ item.chapterPath }}</span>
+          <button
+            class="danger-button quiz-delete-button"
+            type="button"
+            :disabled="deletingQuestionId === item.questionId"
+            title="删除这道题（作答记录一并删除）"
+            @click.stop="removeQuestion(item)"
+          >
+            {{ deletingQuestionId === item.questionId ? '删除中…' : '删除' }}
+          </button>
         </div>
 
         <p class="quiz-stem">{{ item.stem }}</p>
@@ -332,6 +343,13 @@ const {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.quiz-delete-button {
+  margin-left: auto;
+  min-height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
 }
 
 .quiz-index {

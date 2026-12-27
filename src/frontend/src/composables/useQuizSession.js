@@ -1,6 +1,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
   answerQuestion,
+  deleteQuestion,
   generateQuestions,
   getGenerationJob,
   getOverview,
@@ -36,6 +37,7 @@ export function useQuizSession() {
   const answers = ref({})
   const loading = ref(false)
   const refreshingPractice = ref(false)
+  const deletingQuestionId = ref(null)
   const error = ref('')
   const notice = ref('')
 
@@ -383,6 +385,34 @@ export function useQuizSession() {
     }
   }
 
+  /** 删除单题：资料过时或来源已删除时由用户决定是否移除，避免旧题一直留在练习队列。 */
+  async function removeQuestion(item) {
+    if (!item || deletingQuestionId.value) return
+    const hint = item.sourceDeleted
+      ? '该题的资料已删除，删除后题目与当时的资料快照都会移除。'
+      : '删除后题目和它的作答记录会一并移除（薄弱点统计保留）。'
+    if (!window.confirm(`确认删除这道题？\n\n${hint}`)) return
+    error.value = ''
+    notice.value = ''
+    deletingQuestionId.value = item.questionId
+    try {
+      await deleteQuestion(item.questionId)
+      practice.value = {
+        ...practice.value,
+        items: practice.value.items.filter((question) => question.questionId !== item.questionId),
+      }
+      const nextAnswers = { ...answers.value }
+      delete nextAnswers[item.questionId]
+      answers.value = nextAnswers
+      notice.value = '已删除该题目'
+      await Promise.all([loadOverview(), loadWeakPoints()])
+    } catch (e) {
+      error.value = errorMessage(e, '删除题目失败')
+    } finally {
+      deletingQuestionId.value = null
+    }
+  }
+
   function optionClass(item, option) {
     const state = answers.value[item.questionId]
     if (!state) return ''
@@ -405,6 +435,7 @@ export function useQuizSession() {
     answers,
     loading,
     refreshingPractice,
+    deletingQuestionId,
     error,
     notice,
     generateCount,
@@ -427,6 +458,7 @@ export function useQuizSession() {
     generate,
     continuePolling,
     choose,
+    removeQuestion,
     optionClass,
     masteryLabel,
     formatTime,

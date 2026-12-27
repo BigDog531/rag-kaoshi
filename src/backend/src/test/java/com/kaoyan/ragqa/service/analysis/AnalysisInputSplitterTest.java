@@ -114,6 +114,69 @@ class AnalysisInputSplitterTest {
     }
 
     @Test
+    void splitsLeadingQuestionLineFromFollowingExplanation() {
+        String text = """
+                进程是什么
+                进程（Process）是操作系统对正在运行的程序的一种抽象，简单说就是程序的一次执行实例。程序是静态的代码文件，进程是动态的、被加载到内存中并正在执行的状态。
+                
+                核心构成：
+                
+                地址空间：进程看到的独立内存空间，包括代码段、数据段、堆和栈。
+                
+                进程控制块（PCB）：操作系统内核中记录进程信息的数据结构。
+                
+                为什么需要进程：
+                
+                进程提供了隔离性和抽象：一个进程崩溃通常不会直接破坏其他进程的内存。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_LEADING_QUESTION);
+        assertThat(result.question()).isEqualTo("进程是什么");
+        assertThat(result.externalAnswer())
+                .startsWith("进程（Process）是操作系统对正在运行的程序的一种抽象")
+                .contains("核心构成：")
+                .contains("进程控制块（PCB）")
+                .contains("为什么需要进程：");
+        assertThat(result.userAnswer()).isEmpty();
+    }
+
+    @Test
+    void stripsMarkdownHeadingFromLeadingQuestionLine() {
+        String text = """
+                ## 进程和线程的区别是什么？
+                进程是资源分配的基本单位，线程是 CPU 调度的基本单位。
+                
+                线程共享进程的地址空间。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_LEADING_QUESTION);
+        assertThat(result.question()).isEqualTo("进程和线程的区别是什么？");
+        assertThat(result.externalAnswer())
+                .startsWith("进程是资源分配的基本单位")
+                .contains("线程共享进程的地址空间");
+    }
+
+    @Test
+    void doesNotSplitLeadingStatementSentenceFromParagraph() {
+        String text = """
+                进程是程序的一次执行实例。
+                它包含地址空间和进程控制块。
+                
+                补充说明。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_PARAGRAPHS);
+        assertThat(result.question()).startsWith("进程是程序的一次执行实例。");
+        assertThat(result.externalAnswer()).isEqualTo("补充说明。");
+    }
+
+    @Test
     void handlesEmptyInput() {
         AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split("   ");
 

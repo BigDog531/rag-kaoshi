@@ -72,6 +72,9 @@ class TenantIsolationTest {
     private com.kaoyan.ragqa.repository.ExamPointRepository examPointRepository;
 
     @Autowired
+    private com.kaoyan.ragqa.repository.QuizRepository quizRepository;
+
+    @Autowired
     private PasswordHasher passwordHasher;
 
     private AppUser admin;
@@ -170,6 +173,21 @@ class TenantIsolationTest {
                 .andExpect(status().isNotFound());
         mockMvc.perform(delete("/api/exam-points/{id}", pointId).cookie(cookieB))
                 .andExpect(status().isNotFound());
+
+        // 题目删除：B 不能删 A 的题（404），A 自己删返回 204
+        Long questionId = quizRepository.insertQuestion(new com.kaoyan.ragqa.repository.QuizRepository.NewQuestion(
+                userOf(usernameA).getId(), kb.getId(), null, null, "a.md",
+                "进程是资源分配的基本单位", "进程是资源分配的基本单位", "CHOICE",
+                "进程和线程的核心区别是什么？", "b".repeat(64),
+                "[{\"key\":\"A\",\"text\":\"进程是资源分配的基本单位\"},"
+                        + "{\"key\":\"B\",\"text\":\"线程是资源分配的基本单位\"},"
+                        + "{\"key\":\"C\",\"text\":\"两者完全相同\"},"
+                        + "{\"key\":\"D\",\"text\":\"以上都不对\"}]",
+                "A", null, "解析", "进程管理", "第1章 操作系统", "3", null, "test-model", null, null));
+        mockMvc.perform(delete("/api/quiz/questions/{id}", questionId).cookie(cookieB))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/api/quiz/questions/{id}", questionId).cookie(cookieA))
+                .andExpect(status().isNoContent());
 
         // 管理员也改不动普通用户的库
         mockMvc.perform(put("/api/knowledge-bases/{id}", kb.getId())

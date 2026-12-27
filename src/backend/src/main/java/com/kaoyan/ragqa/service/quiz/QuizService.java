@@ -175,6 +175,17 @@ public class QuizService {
                 decision.mastery(), decision.nextReviewAt(), decision.mastered());
     }
 
+    /**
+     * 删除单题：资料删除后题目保留为快照，但是否继续练由用户决定；
+     * 越权或不存在统一 404；作答流水随外键级联删除。
+     */
+    @Transactional
+    public void deleteQuestion(Long userId, Long questionId) {
+        if (!quizRepository.deleteQuestion(questionId, userId)) {
+            throw notFound("题目不存在");
+        }
+    }
+
     public List<QuizWeakPointResponse> weakPoints(Long userId, Long knowledgeBaseId) {
         if (knowledgeBaseId != null) {
             accessService.requireOwnedKb(knowledgeBaseId, userId);

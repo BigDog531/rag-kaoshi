@@ -84,6 +84,12 @@ public class RagChatService {
         ChatSession existingSession = request.sessionId() == null
                 ? null : chatSessionService.requireSession(
                         request.sessionId(), knowledgeBaseId, userId);
+        // 历史必须在保存本次问题之前读取，否则本次问题会被重复注入；
+        // 且必须在检索之前读出，追问才能把「刚刚说的主题」拼回检索 query。
+        List<ChatTurn> history = existingSession == null
+                ? List.of() : chatSessionService.loadHistory(existingSession.getId());
+        ConversationQueryResolver.ContextualQuery contextual =
+                ConversationQueryResolver.resolve(question, history);
 
         // 只缓存“无历史的首轮提问”：多轮答案依赖上文，复用会答错
         boolean cacheEligible = existingSession == null && cacheProperties.enabled();
@@ -107,7 +113,8 @@ public class RagChatService {
 
         List<SearchResultResponse> hits = List.of();
         if (cached == null) {
-            hits = vectorSearchService.searchMulti(knowledgeBaseId, question, null, queryVector);
+            hits = vectorSearchService.searchMulti(
+                    knowledgeBaseId, contextual.retrievalQuery(), null, queryVector);
         }
 
         boolean grounded = cached != null ? cached.grounded() : !hits.isEmpty();
@@ -117,13 +124,10 @@ public class RagChatService {
         Long sessionId = existingSession == null
                 ? chatSessionService.createSession(knowledgeBaseId, userId, question)
                 : existingSession.getId();
-        // 历史必须在保存本次问题之前读取，否则本次问题会被重复注入
-        List<ChatTurn> history = existingSession == null
-                ? List.of() : chatSessionService.loadHistory(sessionId);
 
         ChatRequest chatRequest = cached != null ? null : new ChatRequest(
                 RagPromptBuilder.systemPrompt(grounded),
-                RagPromptBuilder.userPrompt(question, hits),
+                RagPromptBuilder.userPrompt(question, hits, contextual.topicHint()),
                 null,
                 history);
 

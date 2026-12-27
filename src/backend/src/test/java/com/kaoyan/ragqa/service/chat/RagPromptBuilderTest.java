@@ -83,7 +83,7 @@ class RagPromptBuilderTest {
     void groundedSystemPromptRequiresChoiceConsistency() {
         String prompt = RagPromptBuilder.systemPrompt(true);
 
-        assertThat(RagPromptBuilder.PROMPT_VERSION).isEqualTo("2");
+        assertThat(RagPromptBuilder.PROMPT_VERSION).isEqualTo("3");
         assertThat(prompt)
                 .contains("选择题规则")
                 .contains("逐项判定")
@@ -125,5 +125,40 @@ class RagPromptBuilderTest {
 
         assertThat(prompt).isEqualTo("问题：红烧肉怎么做");
         assertThat(prompt).doesNotContain("<资料>");
+    }
+
+    /** 2026-12-27：多轮追问「围绕刚刚说的出题」出的题跑题，Prompt 必须带上文主题与出题约束。 */
+    @Test
+    void promptsRequireFollowingHistoryTopicWhenGeneratingQuestions() {
+        assertThat(RagPromptBuilder.systemPrompt(true))
+                .contains("多轮对话与出题规则")
+                .contains("主题必须是刚才讨论的主题")
+                .contains("不得为了使用资料而把题目改成无关章节的话题")
+                .contains("不受上面【结论】【资料】【延伸】三段格式限制");
+        assertThat(RagPromptBuilder.systemPrompt(false))
+                .contains("多轮对话与出题规则")
+                .contains("围绕刚才讨论的主题出题")
+                .contains("「答案：X」与解析");
+    }
+
+    @Test
+    void userPromptWithTopicHintAddsTopicLineBeforeQuestion() {
+        String prompt = RagPromptBuilder.userPrompt(
+                "请出一个简单的选择题，内容围绕刚刚说的事情",
+                List.of(FIRST),
+                "进程和线程有什么区别");
+
+        assertThat(prompt).contains("上文主题：进程和线程有什么区别")
+                .contains("本次是追问")
+                .contains("问题：请出一个简单的选择题，内容围绕刚刚说的事情");
+        assertThat(prompt.indexOf("上文主题")).isLessThan(prompt.indexOf("问题："));
+    }
+
+    @Test
+    void userPromptWithoutHitsStillIncludesTopicHint() {
+        String prompt = RagPromptBuilder.userPrompt("再出一道", List.of(), "进程调度算法");
+
+        assertThat(prompt).isEqualTo(
+                "上文主题：进程调度算法（本次是追问，回答或出题必须围绕该主题）\n问题：再出一道");
     }
 }

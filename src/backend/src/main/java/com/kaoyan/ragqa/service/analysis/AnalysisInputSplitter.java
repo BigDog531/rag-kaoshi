@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
 /**
  * 把用户粘贴的一整段对话拆成「题目 / 待判定内容 / 我的作答」。
  *
- * 只做确定性规则，不调模型（DECISIONS D19）：先认角色标记，再认分隔线，最后按空行分段。
+ * 只做确定性规则，不调模型（DECISIONS D19）：先认角色标记，再认分隔线，最后按空行分段；
+ * 首段多行且首行是短问句/标题时，把首行当题目、其余全部当待判定内容。
  * 拆不准也没关系：前端三栏始终可编辑，用户改完再分析。
  */
 public final class AnalysisInputSplitter {
@@ -20,6 +21,7 @@ public final class AnalysisInputSplitter {
 
     public static final String STRATEGY_MARKERS = "MARKERS";
     public static final String STRATEGY_SEPARATORS = "SEPARATORS";
+    public static final String STRATEGY_LEADING_QUESTION = "LEADING_QUESTION";
     public static final String STRATEGY_PARAGRAPHS = "PARAGRAPHS";
 
     /** 行首角色标记：支持 Markdown 标题与加粗包裹，如 "## 题目："、"**答**："。 */
@@ -33,6 +35,13 @@ public final class AnalysisInputSplitter {
             "^\\s*(?:-{3,}|\\*{3,}|={3,})\\s*$", Pattern.MULTILINE);
 
     private static final Pattern PARAGRAPH_BREAK = Pattern.compile("\\n\\s*\\n+");
+
+    /** 首行像不像一个问句/小标题；用来把「问题 + 紧接着的解释」拆开，避免解释被塞进题目栏。 */
+    private static final Pattern QUESTION_CUE = Pattern.compile(
+            "什么|为什么|为何|怎么|怎样|如何|哪些|哪个|哪种|哪几|区别|不同|含义|概念|作用|原理|"
+                    + "是否|多少|吗[？?]?$|呢[？?]?$");
+
+    private static final Pattern MARKDOWN_HEADING = Pattern.compile("^#{1,6}\\s+");
 
     private AnalysisInputSplitter() {
     }
@@ -117,11 +126,49 @@ public final class AnalysisInputSplitter {
         if (paragraphs.isEmpty()) {
             return new SplitResult("", "", "", STRATEGY_PARAGRAPHS);
         }
-        String question = paragraphs.get(0);
+        String first = paragraphs.get(0);
+        int firstLineEnd = first.indexOf('\n');
+        if (firstLineEnd > 0) {
+            String firstLine = first.substring(0, firstLineEnd).strip();
+            String restOfFirst = first.substring(firstLineEnd + 1).strip();
+            if (looksLikeLeadingQuestion(firstLine)) {
+                String question = cleanHeading(firstLine);
+                String external = restOfFirst;
+                if (paragraphs.size() > 1) {
+                    String rest = String.join("\n\n", paragraphs.subList(1, paragraphs.size()));
+                    external = external.isEmpty() ? rest : external + "\n\n" + rest;
+                }
+                return new SplitResult(question, external, "", STRATEGY_LEADING_QUESTION);
+            }
+        }
+        String question = first;
         String external = paragraphs.size() > 1
                 ? String.join("\n\n", paragraphs.subList(1, paragraphs.size()))
                 : "";
         return new SplitResult(question, external, "", STRATEGY_PARAGRAPHS);
+    }
+
+    /**
+     * 首行是短问句（「进程是什么」「什么是 PCB？」）或 Markdown 小标题时，视为题目行。
+     * 普通陈述句（如「进程是程序的一次执行实例。」）不算，避免把正文第一句误当题目。
+     */
+    private static boolean looksLikeLeadingQuestion(String line) {
+        String candidate = line.strip();
+        if (candidate.isEmpty() || candidate.length() > 120) {
+            return false;
+        }
+        if (candidate.endsWith("?") || candidate.endsWith("？")) {
+            return true;
+        }
+        String plain = MARKDOWN_HEADING.matcher(candidate).replaceFirst("").strip();
+        if (plain.isEmpty()) {
+            return false;
+        }
+        return plain.length() <= 40 && QUESTION_CUE.matcher(plain).find();
+    }
+
+    private static String cleanHeading(String line) {
+        return MARKDOWN_HEADING.matcher(line.strip()).replaceFirst("").strip();
     }
 
     private static Role roleOf(String marker) {

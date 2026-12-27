@@ -360,6 +360,69 @@ class QuizServiceIntegrationTest {
                 .count()).isEqualTo(2);
     }
 
+    @Test
+    void deletesOwnQuestionWithAnswerRecordsAndStats() {
+        long questionId = insertQuestion("进程管理", "A", "CHOICE", "进程和线程在资源分配上的区别是什么？");
+        quizService.answer(USER_ID, questionId, new QuizAnswerRequest("A"));
+        assertThat(quizRepository.findQuestion(questionId, USER_ID)).isPresent();
+
+        quizService.deleteQuestion(USER_ID, questionId);
+
+        assertThat(quizRepository.findQuestion(questionId, USER_ID)).isEmpty();
+        Integer records = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM quiz_record WHERE question_id = ?", Integer.class, questionId);
+        assertThat(records).isZero();
+        assertThat(quizRepository.countUnansweredQuestions(USER_ID, knowledgeBaseId)).isZero();
+        assertThat(quizService.overview(USER_ID, knowledgeBaseId).totalQuestions()).isZero();
+        assertThatThrownBy(() -> quizService.answer(
+                USER_ID, questionId, new QuizAnswerRequest("A")))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void deletesArchivedQuestionAfterKnowledgeBaseDeletion() {
+        long questionId = insertQuestion("进程管理", "A", "CHOICE", "归档题目也应该允许删除吗？");
+        jdbcTemplate.update("DELETE FROM knowledge_base WHERE id = ?", knowledgeBaseId);
+        assertThat(quizRepository.findQuestion(questionId, USER_ID).orElseThrow()
+                .knowledgeBaseId()).isNull();
+
+        quizService.deleteQuestion(USER_ID, questionId);
+
+        assertThat(quizRepository.findQuestion(questionId, USER_ID)).isEmpty();
+        assertThat(quizService.practice(USER_ID, null, 10, null).items())
+                .extracting(QuizPracticeItemResponse::questionId)
+                .doesNotContain(questionId);
+    }
+
+    @Test
+    void deletingLastQuestionAlsoClearsPhantomDueCount() {
+        long questionId = insertQuestion("进程管理", "A", "CHOICE", "删除唯一题目后不应再有待复习计数。");
+        quizService.answer(USER_ID, questionId, new QuizAnswerRequest("B"));
+        jdbcTemplate.update("""
+                UPDATE weak_point SET next_review_at = NOW() - INTERVAL '1 minute'
+                WHERE user_id = ? AND knowledge_base_id = ? AND tag = ?
+                """, USER_ID, knowledgeBaseId, "进程管理");
+        assertThat(quizService.overview(USER_ID, knowledgeBaseId).dueCount()).isEqualTo(1);
+        assertThat(quizService.practice(USER_ID, knowledgeBaseId, 10, null).dueCount()).isEqualTo(1);
+
+        quizService.deleteQuestion(USER_ID, questionId);
+
+        assertThat(quizService.overview(USER_ID, knowledgeBaseId).dueCount()).isZero();
+        assertThat(quizService.practice(USER_ID, knowledgeBaseId, 10, null).dueCount()).isZero();
+        assertThat(quizService.practice(USER_ID, null, 10, null).dueCount()).isZero();
+    }
+
+    @Test
+    void hidesOtherUsersQuestionDeletionBehindNotFound() {
+        long questionId = insertQuestion("进程管理", "A", "CHOICE", "不能删除别人的题目。");
+
+        assertThatThrownBy(() -> quizService.deleteQuestion(OTHER_USER_ID, questionId))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        assertThat(quizRepository.findQuestion(questionId, USER_ID)).isPresent();
+    }
+
     private long insertQuestion(String tag, String correctOption, String type, String stem) {
         return quizRepository.insertQuestion(new QuizRepository.NewQuestion(
                 USER_ID, knowledgeBaseId, documentId, chunkId, "进程管理.md",

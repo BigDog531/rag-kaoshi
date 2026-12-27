@@ -30,7 +30,7 @@ const errorItems = computed(
 const canAnalyze = computed(
   () =>
     Boolean(selectedKbId.value) &&
-    question.value.trim().length >= 10 &&
+    question.value.trim().length >= 2 &&
     externalAnswer.value.trim().length >= 10 &&
     !analyzing.value,
 )
@@ -39,6 +39,7 @@ const strategyLabel = computed(
     ({
       MARKERS: '已按“题目 / 回答 / 我的作答”标记拆分',
       SEPARATORS: '已按分隔线拆分',
+      LEADING_QUESTION: '已按首行问题 + 后续内容拆分',
       PARAGRAPHS: '已按空行分段',
     })[strategy.value] || '',
 )
@@ -257,7 +258,7 @@ async function confirmWrite() {
         <button class="primary-button" :disabled="!canAnalyze" @click="runAnalysis">
           {{ analyzing ? '分析中，通常需要 10–30 秒…' : '开始分析' }}
         </button>
-        <span class="hint">题目和待判定内容各至少 10 个字。</span>
+        <span class="hint">题目至少 2 个字，待判定内容至少 10 个字。</span>
       </div>
     </section>
 

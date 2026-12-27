@@ -48,7 +48,7 @@ import java.util.TreeMap;
 @Service
 public class AnalysisService {
 
-    static final int MIN_QUESTION = 10;
+    static final int MIN_QUESTION = 2;
     static final int MAX_QUESTION = 2000;
     static final int MIN_EXTERNAL = 10;
     static final int MAX_EXTERNAL = 8000;

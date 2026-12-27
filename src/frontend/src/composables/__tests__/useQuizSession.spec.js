@@ -6,6 +6,7 @@ import { useKnowledgeBaseStore } from '../../stores/knowledgeBase'
 
 vi.mock('../../api/quiz', () => ({
   answerQuestion: vi.fn(),
+  deleteQuestion: vi.fn(),
   generateQuestions: vi.fn(),
   getGenerationJob: vi.fn(),
   getOverview: vi.fn(),
@@ -14,7 +15,7 @@ vi.mock('../../api/quiz', () => ({
   listWeakPoints: vi.fn(),
 }))
 
-import { getOverview, getPractice, getRunningJob, listWeakPoints } from '../../api/quiz'
+import { deleteQuestion, getOverview, getPractice, getRunningJob, listWeakPoints } from '../../api/quiz'
 
 let wrapper
 let session
@@ -114,5 +115,33 @@ describe('useQuizSession', () => {
 
     expect(session.practice.value.items.map((item) => item.questionId)).toEqual([1, 2])
     expect(session.notice.value).toContain('没有更多新题')
+  })
+
+  it('删除单题后从练习列表移除并刷新统计', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    deleteQuestion.mockResolvedValue()
+    wrapper = mount(Harness)
+    await flushPromises()
+    const overviewCalls = getOverview.mock.calls.length
+
+    await session.removeQuestion({ questionId: 1, sourceDeleted: true })
+
+    expect(deleteQuestion).toHaveBeenCalledWith(1)
+    expect(session.practice.value.items.map((item) => item.questionId)).toEqual([2])
+    expect(session.notice.value).toContain('已删除')
+    expect(getOverview.mock.calls.length).toBeGreaterThan(overviewCalls)
+    confirmSpy.mockRestore()
+  })
+
+  it('取消确认时不删除题目', async () => {
+    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    wrapper = mount(Harness)
+    await flushPromises()
+
+    await session.removeQuestion({ questionId: 1 })
+
+    expect(deleteQuestion).not.toHaveBeenCalled()
+    expect(session.practice.value.items.map((item) => item.questionId)).toEqual([1, 2])
+    confirmSpy.mockRestore()
   })
 })

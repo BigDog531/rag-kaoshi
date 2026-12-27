@@ -35,6 +35,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -152,6 +153,39 @@ class RagChatServiceIntegrationTest {
                 .containsExactly(QUESTION, "第一轮回答");
         assertThat(secondRequest.userPrompt()).contains(followUp);
         assertThat(second.sessionId()).isEqualTo(first.sessionId());
+    }
+
+    @Test
+    void followUpQuizRequestRetrievesPreviousTopicAndPassesTopicHint() {
+        String topic = "进程和线程有什么区别";
+        String followUp = "请出一个简单的选择题，内容围绕刚刚说的事情";
+        stubHits(knowledgeBaseId, topic);
+        when(llmGateway.chat(any(), any(), any()))
+                .thenReturn(new ChatResult("进程是资源分配的基本单位[1]", "deepseek-chat", false));
+        RagChatResponse first = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(topic, null), 1L));
+
+        when(vectorSearchService.searchMulti(knowledgeBaseId, topic, null, null)).thenReturn(List.of(
+                new SearchResultResponse(2001L, 300L, "408-操作系统-进程与线程.md",
+                        "进程是资源分配的基本单位，线程是CPU调度的基本单位", 0.82)));
+        when(llmGateway.chat(any(), any(), any()))
+                .thenReturn(new ChatResult("题目：……\n答案：A", "deepseek-chat", false));
+        ragChatService.chat(ragChatService.prepare(knowledgeBaseId,
+                new RagChatRequest(followUp, first.sessionId()), 1L));
+
+        // 检索必须用「上一轮主题」而不是「请出一道选择题」这句泛化指令（首轮 + 追问共 2 次）
+        verify(vectorSearchService, times(2)).searchMulti(knowledgeBaseId, topic, null, null);
+        verify(vectorSearchService, never()).searchMulti(knowledgeBaseId, followUp, null, null);
+
+        ArgumentCaptor<ChatRequest> captor = ArgumentCaptor.forClass(ChatRequest.class);
+        verify(llmGateway, times(2)).chat(any(), captor.capture(), any());
+        ChatRequest secondRequest = captor.getAllValues().get(1);
+        assertThat(secondRequest.userPrompt())
+                .contains("上文主题：" + topic)
+                .contains("问题：" + followUp)
+                .contains("进程是资源分配的基本单位");
+        assertThat(secondRequest.history()).extracting(ChatTurn::content)
+                .containsExactly(topic, "进程是资源分配的基本单位[1]");
     }
 
     @Test

@@ -110,6 +110,7 @@ class QuizRepositoryIntegrationTest {
 
     @Test
     void weakPointDueQueryAndUpdate() {
+        repository.insertQuestion(question());
         repository.insertWeakPoint(new QuizRepository.WeakPointValues(
                 USER_ID, knowledgeBaseId, "进程管理", "第1章 操作系统 > 1.2 进程管理",
                 1, 1, 0, Instant.now(), Instant.now().minusSeconds(60)));

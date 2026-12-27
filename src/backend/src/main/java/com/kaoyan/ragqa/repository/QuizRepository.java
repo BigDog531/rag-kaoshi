@@ -176,6 +176,16 @@ public class QuizRepository {
                 QUESTION_MAPPER, questionId, userId).stream().findFirst();
     }
 
+    /**
+     * 删除单题：只允许删自己的题；quiz_record 随外键 ON DELETE CASCADE 一并删除。
+     * weak_point 是按标签聚合的学习统计，不随单题删除（它也可能由外部分析确认写入）。
+     */
+    public boolean deleteQuestion(Long questionId, Long userId) {
+        int deleted = jdbcTemplate.update(
+                "DELETE FROM quiz_question WHERE id = ? AND user_id = ?", questionId, userId);
+        return deleted > 0;
+    }
+
     public boolean existsStemHash(Long userId, Long knowledgeBaseId, String stemHash) {
         Boolean exists = jdbcTemplate.queryForObject("""
                 SELECT EXISTS(
@@ -425,12 +435,21 @@ public class QuizRepository {
     // ---------- 薄弱点 ----------
 
     public List<WeakPointRow> listDueWeakPoints(Long userId, Long knowledgeBaseId, int limit) {
+        String dueQuestionExists = """
+                  AND EXISTS (
+                      SELECT 1 FROM quiz_question q
+                      WHERE q.user_id = w.user_id
+                        AND q.tag = w.tag
+                        AND q.knowledge_base_id IS NOT DISTINCT FROM w.knowledge_base_id
+                  )
+                """;
         if (knowledgeBaseId == null) {
             return jdbcTemplate.query(WEAK_POINT_SELECT + """
                             WHERE w.user_id = ?
                               AND w.mastery < 5
                               AND w.next_review_at IS NOT NULL
                               AND w.next_review_at <= NOW()
+                            """ + dueQuestionExists + """
                             ORDER BY w.next_review_at ASC, w.id ASC
                             LIMIT ?
                             """,
@@ -441,6 +460,7 @@ public class QuizRepository {
                           AND w.mastery < 5
                           AND w.next_review_at IS NOT NULL
                           AND w.next_review_at <= NOW()
+                        """ + dueQuestionExists + """
                         ORDER BY w.next_review_at ASC, w.id ASC
                         LIMIT ?
                         """,
@@ -534,19 +554,27 @@ public class QuizRepository {
     }
 
     public int countDueWeakPoints(Long userId, Long knowledgeBaseId) {
+        String dueQuestionExists = """
+                AND EXISTS (
+                    SELECT 1 FROM quiz_question q
+                    WHERE q.user_id = w.user_id
+                      AND q.tag = w.tag
+                      AND q.knowledge_base_id IS NOT DISTINCT FROM w.knowledge_base_id
+                )
+                """;
         if (knowledgeBaseId == null) {
             Integer count = jdbcTemplate.queryForObject("""
-                    SELECT COUNT(*) FROM weak_point
-                    WHERE user_id = ?
-                      AND mastery < 5 AND next_review_at IS NOT NULL AND next_review_at <= NOW()
-                    """, Integer.class, userId);
+                    SELECT COUNT(*) FROM weak_point w
+                    WHERE w.user_id = ?
+                      AND w.mastery < 5 AND w.next_review_at IS NOT NULL AND w.next_review_at <= NOW()
+                    """ + dueQuestionExists, Integer.class, userId);
             return count == null ? 0 : count;
         }
         Integer count = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*) FROM weak_point
-                WHERE user_id = ? AND knowledge_base_id = ?
-                  AND mastery < 5 AND next_review_at IS NOT NULL AND next_review_at <= NOW()
-                """, Integer.class, userId, knowledgeBaseId);
+                SELECT COUNT(*) FROM weak_point w
+                WHERE w.user_id = ? AND w.knowledge_base_id = ?
+                  AND w.mastery < 5 AND w.next_review_at IS NOT NULL AND w.next_review_at <= NOW()
+                """ + dueQuestionExists, Integer.class, userId, knowledgeBaseId);
         return count == null ? 0 : count;
     }
 
@@ -575,13 +603,22 @@ public class QuizRepository {
 
     /** 概览：一次查询拿全五个计数，避免概览页连打五次库。knowledgeBaseId 为空表示全库（含归档）。 */
     public OverviewRow overview(Long userId, Long knowledgeBaseId) {
+        String dueQuestionExists = """
+                  AND EXISTS (
+                      SELECT 1 FROM quiz_question q
+                      WHERE q.user_id = w.user_id
+                        AND q.tag = w.tag
+                        AND q.knowledge_base_id IS NOT DISTINCT FROM w.knowledge_base_id
+                  )
+                """;
         if (knowledgeBaseId == null) {
             return jdbcTemplate.queryForObject("""
                     SELECT
-                        (SELECT COUNT(*) FROM weak_point
-                         WHERE user_id = ? AND mastery < 5
-                           AND next_review_at IS NOT NULL AND next_review_at <= NOW())
-                            AS due_count,
+                        (SELECT COUNT(*) FROM weak_point w
+                         WHERE w.user_id = ? AND w.mastery < 5
+                           AND w.next_review_at IS NOT NULL AND w.next_review_at <= NOW()
+                         """ + dueQuestionExists + """
+                        ) AS due_count,
                         (SELECT COUNT(*) FROM weak_point
                          WHERE user_id = ? AND mastery < 5)
                             AS unmastered_count,
@@ -608,10 +645,11 @@ public class QuizRepository {
         }
         return jdbcTemplate.queryForObject("""
                 SELECT
-                    (SELECT COUNT(*) FROM weak_point
-                     WHERE user_id = ? AND knowledge_base_id = ?
-                       AND mastery < 5 AND next_review_at IS NOT NULL AND next_review_at <= NOW())
-                        AS due_count,
+                    (SELECT COUNT(*) FROM weak_point w
+                     WHERE w.user_id = ? AND w.knowledge_base_id = ?
+                       AND w.mastery < 5 AND w.next_review_at IS NOT NULL AND w.next_review_at <= NOW()
+                     """ + dueQuestionExists + """
+                    ) AS due_count,
                     (SELECT COUNT(*) FROM weak_point
                      WHERE user_id = ? AND knowledge_base_id = ? AND mastery < 5)
                         AS unmastered_count,

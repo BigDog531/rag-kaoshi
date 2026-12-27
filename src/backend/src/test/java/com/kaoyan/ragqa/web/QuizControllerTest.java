@@ -33,7 +33,9 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -188,6 +190,14 @@ class QuizControllerTest {
                 .andExpect(jsonPath("$.mastery").value(3))
                 .andExpect(jsonPath("$.mastered").value(false))
                 .andExpect(jsonPath("$.citations[0].chunkId").value(11));
+    }
+
+    @Test
+    void deleteQuestionReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/quiz/questions/9"))
+                .andExpect(status().isNoContent());
+
+        verify(quizService).deleteQuestion(7L, 9L);
     }
 
     @Test

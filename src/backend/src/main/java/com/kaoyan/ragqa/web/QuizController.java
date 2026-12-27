@@ -13,6 +13,7 @@ import com.kaoyan.ragqa.web.dto.QuizPracticeResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -75,6 +76,13 @@ public class QuizController {
                                      @PathVariable Long questionId,
                                      @RequestBody QuizAnswerRequest request) {
         return quizService.answer(user.id(), questionId, request);
+    }
+
+    /** 删除单题（含其作答流水）；题目不存在或越权一律 404。 */
+    @DeleteMapping("/questions/{questionId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteQuestion(@CurrentUser AuthUser user, @PathVariable Long questionId) {
+        quizService.deleteQuestion(user.id(), questionId);
     }
 
     @GetMapping("/weak-points")

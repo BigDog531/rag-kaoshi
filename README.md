@@ -162,13 +162,13 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 - [x] F18 多用户独立空间（账号登录 + 行级 `user_id` 隔离 + 每用户自己的 LLM Key 加密存储 + 管理员后台开户；规格见 `.trae/documents/multi-user-isolation/spec.md`）
 - [x] F14 格式扩展（DOCX / PPTX 解析：标题/正文/表格/PPT 备注入分块，PPTX 一页一节；图片跳过并在正文标注；216 项测试全绿，证据见 `docs/proof/f14-format-extension.md`）
 - [x] F11 成本与质量（token 记账 + 两级语义缓存 + 多模型档案/SSRF 防护 + 评测集同题对照/CSV 导出；扩展：保存档案真实探活 + 题库 CSV 导入 + LLM 自动评分；328 项测试全绿，证据见 `docs/proof/f11-cost-quality.md` 与 `docs/proof/f11-ext.md`）
-- [x] F12 学习闭环（408 单选出题带引用与干扰项约束 + 间隔重复复习 1→3→7→15→30 天 + 今日待复习 + 薄弱点 + 考点重要度参与出题；12-13 补足出题数量与「换一组」真换题；证据见 `docs/proof/f12-*.md`、`docs/proof/quiz-window-fix/`）
-- [x] F13 外部问答分析（粘贴外部 AI 回答 → 自动拆分题目/答案/我的作答 → 对照原文三档核对 → 确认后写入薄弱点；证据见 `docs/proof/f13-external-analysis.md`）
+- [x] F12 学习闭环（408 单选出题带引用与干扰项约束 + 间隔重复复习 1→3→7→15→30 天 + 今日待复习 + 薄弱点 + 考点重要度参与出题；12-13 补足出题数量与「换一组」真换题；12-27 刷题页支持逐题删除，资料过期或来源已删的题可自行移除；证据见 `docs/proof/f12-*.md`、`docs/proof/quiz-window-fix/`）
+- [x] F13 外部问答分析（粘贴外部 AI 回答 → 自动拆分题目/答案/我的作答 → 对照原文三档核对 → 确认后写入薄弱点；12-27 修复「问题首行 + 紧接解释」时解释被塞进题目栏，现按首行短问句独立作题目、短主题问句允许分析；证据见 `docs/proof/f13-external-analysis.md`）
 - [x] F15 压测与优化（独立压测栈 + mock 模型：100 并发非 AI / 30 并发 AI 错误率 0%，检索 P95 261ms、mock 问答 P95 361ms；修掉 nginx 连接复用与 SSE 线程池两个瓶颈；证据见 `docs/压测报告.md`）
 - [x] F16 部署（部分）：Nginx 三服务 Compose 与局域网响应式（390px）已完成；**公网部署 / HTTPS / PWA 已于 2026-12-25 砍掉（D71）**，见 `BACKLOG.md` Sprint 16 砍需求记录
 - [x] F17 交付物（部分）：`docs/架构.md`、`docs/接口.md`、`docs/部署说明.md`、`docs/项目总结.md`、19 页汇报 PPT（含 PDF 兜底版）、答辩彩排稿与话术卡已完成；操作视频 MP4 与云盘备份由本人照 `docs/录屏字幕.txt` 录制，待完成项见 `BACKLOG.md` Sprint 16 三态标注
 
-> 说明：上面 F5–F11 括号里的测试数是各自里程碑完成当时的数字，不是当前总数。当前口径：**后端全量 554 项（CI 排除 `real-model` 后 529 项）+ 前端 28 项**；80 题金标 recall@8 100% / recall@3 95%，22 道换数值/换问法对照题 recall@8 95.5% / recall@3 50.0%（X10 抽象问法漏检）；D-001 选择题逐项自洽已修（Prompt v2，`docs/缺陷记录.md`）。
+> 说明：上面 F5–F11 括号里的测试数是各自里程碑完成当时的数字，不是当前总数。当前口径：**后端全量 574 项（CI 排除 `real-model` 后 549 项）+ 前端 30 项**；80 题金标 recall@8 100% / recall@3 95%，22 道换数值/换问法对照题 recall@8 95.5% / recall@3 50.0%（X10 抽象问法漏检）；D-001 选择题逐项自洽已修（问答 Prompt v3，`docs/缺陷记录.md`）。
 
 ## 账号与多用户（F18）
 
@@ -201,7 +201,7 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `POST /api/knowledge-bases/{kbId}/chat` | 同步问答，返回 `answer` / `grounded` / `citations` / `sessionId` |
 | `POST /api/knowledge-bases/{kbId}/chat/stream` | SSE 流式，事件顺序 `citations` → `delta` → `done`（失败发 `error`） |
 
-请求体只有 `{question, sessionId?}`：不传 `sessionId` 新建会话，传了则必须属于该知识库（多轮历史由服务端读库，不接受客户端传）。`grounded=false` 表示知识库未覆盖，回答末尾会带免责声明且无出处。
+请求体只有 `{question, sessionId?}`：不传 `sessionId` 新建会话，传了则必须属于该知识库（多轮历史由服务端读库，不接受客户端传）。多轮追问（「围绕刚刚说的出题」「这个怎么理解」等）会先用最近一条带主题的历史问题改写检索 query，避免检索到无关章节把题目带偏；开了新话题则不拼接。`grounded=false` 表示知识库未覆盖，回答末尾会带免责声明且无出处。
 
 **生成失败也留痕**：模型调用失败时，错误文案会作为一条 `role=ASSISTANT`、`error=true` 的消息落库；
 历史接口会返回它（前端显示为红色错误气泡），但多轮上下文读取会排除它，避免把报错当上一轮回答再喂给模型。

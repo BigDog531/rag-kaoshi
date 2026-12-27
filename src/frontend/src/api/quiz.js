@@ -44,6 +44,11 @@ export async function answerQuestion(questionId, choice) {
   return data
 }
 
+/** 删除单道题目（作答流水一并删除，薄弱点统计保留）。 */
+export async function deleteQuestion(questionId) {
+  await http.delete(`/quiz/questions/${questionId}`)
+}
+
 export async function listWeakPoints(knowledgeBaseId) {
   const { data } = await http.get('/quiz/weak-points', {
     params: knowledgeBaseId ? { knowledgeBaseId } : {},

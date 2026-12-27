@@ -173,6 +173,23 @@ class AnalysisServiceIntegrationTest {
     }
 
     @Test
+    void allowsShortTopicQuestionLikeProcessWhat() {
+        when(llmGateway.chat(any(), any(), any()))
+                .thenReturn(new ChatResult(CORRECT_JSON, "deepseek-chat", false));
+        String external = "进程（Process）是操作系统对正在运行的程序的一种抽象，"
+                + "程序是静态的代码文件，进程是动态的执行实例。";
+
+        AnalysisResponse response = analysisService.analyze(USER_ID,
+                new AnalysisRequest(knowledgeBaseId, "进程是什么", external, null, null));
+
+        assertThat(response.analysisId()).isPositive();
+        String savedQuestion = jdbcTemplate.queryForObject(
+                "SELECT question_text FROM analysis_record WHERE id = ?", String.class,
+                response.analysisId());
+        assertThat(savedQuestion).isEqualTo("进程是什么");
+    }
+
+    @Test
     void confirmWritesWeakPointWithWrongSemantics() {
         when(llmGateway.chat(any(), any(), any()))
                 .thenReturn(new ChatResult(ERROR_JSON, "deepseek-chat", false));
