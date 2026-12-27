@@ -8,7 +8,7 @@
         <Box style={{ flexDirection: 'row', gap: 20, height: 416 }}>
             <Box style={{ width: 640, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: 14 }}>
                 <Image src="assets/chat_desktop.jpg" style={{ width: 612, height: 346, borderRadius: 8, objectFit: 'cover' }} />
-                <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 8 }}>真实界面：进程三态回答带编号引用，右侧会话历史与模型 / 知识库切换（docs/proof/sprint15-chat-os.jpg）</Text>
+                <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 8 }}>真实界面（2026-12-27 新 UI）：CSMA/CD 退避回答带 13 条编号引用，右侧「原文批注」边栏逐条对照原文，左侧为会话历史与模型 / 知识库切换</Text>
             </Box>
             <Box style={{ flex: 1, flexDirection: 'column', gap: 12 }}>
                 <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>从提问到有出处的回答</Text>

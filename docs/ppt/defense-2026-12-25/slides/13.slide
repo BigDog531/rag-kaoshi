@@ -28,8 +28,8 @@
             <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.6, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>系统：</span>API 设置 / 用户管理</Text>
             <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.6, marginTop: 4 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>入口：</span>登录页（不开放自助注册）</Text>
             <Box style={{ height: 1, background: '#D6DCE5', marginTop: 12, marginBottom: 10 }} />
-            <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55 }}>界面为 macOS 风格窗口壳：红黄绿控件可收起 / 还原 / 最大化，暗色主题，390px 窄屏自动抽屉导航。</Text>
-            <Text style={{ fontSize: 15, color: '#4A5568', lineHeight: 1.55, marginTop: 6 }}>截图来源：docs/proof/ppt-*.jpg（2026-12-25 真实运行环境截取）。</Text>
+            <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.55 }}>界面为「纸墨研读」暖纸主题窗口壳：红黄绿控件可收起 / 还原 / 最大化，问答页带「原文批注」边栏，浅 / 深色可切，390px 窄屏自动抽屉导航。</Text>
+            <Text style={{ fontSize: 15, color: '#4A5568', lineHeight: 1.55, marginTop: 6 }}>截图来源：docs/proof/ppt-*.jpg（2026-12-27 按定稿新界面重截）。</Text>
         </Box>
     </Box>
     <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>

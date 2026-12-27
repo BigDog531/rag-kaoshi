@@ -11,7 +11,8 @@
 - 字体：中文 方正雅意黑 GB18030L2 R（加粗自动 B）；西文 Arial；封面英文 Times New Roman
 - 字号阶梯：封面主标 72 / 页面主标 34 / 卡标题 24–26 / 正文 20–22 / 表格 16–18 / 页脚 14
 - 卡体：浅色底 #F0F5FC 或白底 + 1px #D6DCE5 描边；深色实色卡每页 ≤1；禁止渐变卡底
-- 截图素材：`assets/` 下 11 张真实界面截图（chat_desktop / quiz / analysis / kb / upload / usage / eval / settings / exam_points / admin_users / nav）
+- 截图素材：`assets/` 下 11 张真实界面截图（chat_desktop / quiz / analysis / kb / upload / usage / eval / settings / exam_points / admin_users / nav），2026-12-27 按定稿新 UI「纸墨研读」暖纸主题与问答页「原文批注」边栏重截，来源 `docs/proof/ppt-*.jpg`；图片仅掩码 Key（`sk-****a512`），无明文密钥
+- 兜底交付：同目录已导出 19 页 PDF 版，9 个字体子集已嵌入；PPTX 本体由 slidep 生成时字体嵌入为 `local-policy-pending`，换机演示优先用 PDF
 
 ## 逐页设计
 
@@ -41,8 +42,13 @@
 
 | 文件 | 用途 | 来源 | 真实内容 | 使用页 |
 |---|---|---|---|---|
-| assets/chat_desktop.jpg | L1 主视觉证据 | 真实界面截图（docs/proof/sprint15-chat-os.jpg） | 桌面端 RAG 问答、引用与进程三态回答 | P14 |
-| assets/quiz.jpg | L1 证据 | 真实界面截图（docs/proof/ppt-01-quiz.jpg） | 刷题页学习概览与今日练习 | P15 |
-| assets/analysis.jpg | L1 证据 | 真实界面截图（docs/proof/ppt-02-analysis.jpg） | 外部问答分析输入页 | P15 |
+| assets/chat_desktop.jpg | L1 主视觉证据 | 真实界面截图（2026-12-27 新 UI，docs/proof/ppt-*.jpg） | 桌面端 RAG 问答、13 条编号引用与右侧「原文批注」边栏 | P14 |
+| assets/quiz.jpg | L1 证据 | 真实界面截图（2026-12-27 新 UI） | 刷题页学习概览与今日练习 | P15 |
+| assets/analysis.jpg | L1 证据 | 真实界面截图（2026-12-27 新 UI） | 外部问答分析输入页 | P15 |
 | assets/nav.jpg / kb.jpg / upload.jpg | L2 证据 | 真实界面截图 | 导航、知识库、资料上传 | P13 |
 | assets/usage.jpg / eval.jpg / settings.jpg / exam_points.jpg / admin_users.jpg | 备用 | 真实界面截图 | 用量、评测、API 设置、考点、用户管理 | 备用 |
+
+## 修订记录
+
+- 2026-12-27：按 `PPT-修订要点与答辩话术-20261226.md` 修订第 4（五维可行性与备选理由）、7（未排期理由与测试口径）、8（Sprint 分组理由与日期对照）、10/16（测试 554 / CI 529，泛化复测数据）、13/14（新 UI 与原文批注）、15（三档结论措辞）、18（最新三态）页；导出 19 页 PDF 兜底版。配图来源统一为 2026-12-27 新界面。
+- 配套材料：同目录 `答辩彩排稿与话术卡-20261227.md`（19 页按页计时稿 + 可打印话术卡 + 12 条追问应答）。

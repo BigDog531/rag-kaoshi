@@ -1,58 +1,64 @@
 <Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
     <Box style={{ height: 74 }}>
         <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>02 软件过程与需求分析</Text>
-        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>项目计划与迭代演进：16 个 Sprint 怎么排</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>项目计划与迭代演进：为什么这样分 Sprint</Text>
     </Box>
     <Box style={{ height: 1, background: '#D6DCE5' }} />
-    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
-        <Box style={{ height: 190, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
-            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>迭代主线：每轮一个可演示版本</Text>
-            <Box style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 10px', border: '1px solid #E5E7EB' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 0–1</Text>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>最小闭环</Text>
-                    <Text style={{ fontSize: 13, color: '#4A5568', lineHeight: 1.4, marginTop: 2 }}>上传 → 解析分块 → 向量检索 → 带出处问答</Text>
+    <Box style={{ flex: 1, paddingTop: 14, paddingBottom: 8, flexDirection: 'column', gap: 14 }}>
+        <Box style={{ height: 224, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>分组主线：先验证最不确定的核心假设 → 补工程底座 → 按价值加能力 → 审计驱动资料治理 → 稳定后压测 → 收口</Text>
+            <Box style={{ flexDirection: 'row', gap: 9, marginTop: 10 }}>
+                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 9px', border: '1px solid #E5E7EB' }}>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 0–1</Text>
+                    <Text style={{ fontSize: 12, color: '#4A5568' }}>10-20 ~ 10-29</Text>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>最小闭环</Text>
+                    <Text style={{ fontSize: 12.5, color: '#4A5568', lineHeight: 1.35, marginTop: 2 }}>先验证「上传 → 分块 → 向量 → 检索」与本地 ONNX 兼容性，最大风险先投入</Text>
                 </Box>
-                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 10px', border: '1px solid #E5E7EB' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 2–3</Text>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>质量与工程</Text>
-                    <Text style={{ fontSize: 13, color: '#4A5568', lineHeight: 1.4, marginTop: 2 }}>多库、引用、Compose、CI、备份导入导出</Text>
+                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 9px', border: '1px solid #E5E7EB' }}>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 2–3</Text>
+                    <Text style={{ fontSize: 12, color: '#4A5568' }}>10-30 ~ 11-03</Text>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>质量与工程</Text>
+                    <Text style={{ fontSize: 12.5, color: '#4A5568', lineHeight: 1.35, marginTop: 2 }}>链路通了再补多库、引用、SSE、Compose、CI 与限流，避免后面补工程债</Text>
                 </Box>
-                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 10px', border: '1px solid #E5E7EB' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 4</Text>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>压测与优化</Text>
-                    <Text style={{ fontSize: 13, color: '#4A5568', lineHeight: 1.4, marginTop: 2 }}>100 / 30 并发；nginx 连接复用与线程池调优</Text>
+                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 9px', border: '1px solid #E5E7EB' }}>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 6–7</Text>
+                    <Text style={{ fontSize: 12, color: '#4A5568' }}>11-09 ~ 11-11</Text>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>数据与成本</Text>
+                    <Text style={{ fontSize: 12.5, color: '#4A5568', lineHeight: 1.35, marginTop: 2 }}>先让数据可搬家、账号可隔离，再让 token 可记账、模型可比较，作为下游地基</Text>
                 </Box>
-                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 10px', border: '1px solid #E5E7EB' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 6–11</Text>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>多用户与学习</Text>
-                    <Text style={{ fontSize: 13, color: '#4A5568', lineHeight: 1.4, marginTop: 2 }}>账号隔离、多模型评测、语义缓存、刷题闭环</Text>
+                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 9px', border: '1px solid #E5E7EB' }}>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 8–9</Text>
+                    <Text style={{ fontSize: 12, color: '#4A5568' }}>11-11 ~ 11-19</Text>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>学习闭环</Text>
+                    <Text style={{ fontSize: 12.5, color: '#4A5568', lineHeight: 1.35, marginTop: 2 }}>依赖前面的标签、薄弱点与检索，做刷题复习与外部答案核对，形成差异化</Text>
                 </Box>
-                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 10px', border: '1px solid #E5E7EB' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 12–15</Text>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>深化与补全</Text>
-                    <Text style={{ fontSize: 13, color: '#4A5568', lineHeight: 1.4, marginTop: 2 }}>外部分析、UI 改版、四科 26 章、覆盖审计</Text>
+                <Box style={{ flex: 1, background: '#FFFFFF', borderRadius: 10, padding: '8px 9px', border: '1px solid #E5E7EB' }}>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1E4FA8' }}>Sprint 11–13</Text>
+                    <Text style={{ fontSize: 12, color: '#4A5568' }}>11-22 ~ 11-23</Text>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#1A2230', marginTop: 2 }}>体验与审计</Text>
+                    <Text style={{ fontSize: 12.5, color: '#4A5568', lineHeight: 1.35, marginTop: 2 }}>功能面齐了转体验与检索质量：UI 改版、覆盖审计、补完计网 6 章</Text>
                 </Box>
-                <Box style={{ flex: 1, background: '#E8EFF8', borderRadius: 10, padding: '8px 10px', border: '1px solid #3D7BD9' }}>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#0E3F8C' }}>Sprint 16</Text>
-                    <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#0E3F8C', marginTop: 2 }}>收口交付</Text>
-                    <Text style={{ fontSize: 13, color: '#1A2230', lineHeight: 1.4, marginTop: 2 }}>砍公网 / PWA、工程文档、录屏脚本、限流修复</Text>
+                <Box style={{ flex: 1, background: '#E8EFF8', borderRadius: 10, padding: '8px 9px', border: '1px solid #3D7BD9' }}>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#0E3F8C' }}>Sprint 14–16</Text>
+                    <Text style={{ fontSize: 12, color: '#0E3F8C' }}>12-04 ~ 12-27</Text>
+                    <Text style={{ fontSize: 14, fontWeight: 'bold', color: '#0E3F8C', marginTop: 2 }}>治理与收口</Text>
+                    <Text style={{ fontSize: 12.5, color: '#1A2230', lineHeight: 1.35, marginTop: 2 }}>12-09 接口稳定后压测；12-12 补完四科；12-25 起砍公网、补交付物、修限流</Text>
                 </Box>
             </Box>
         </Box>
-        <Box style={{ flexDirection: 'row', gap: 16, height: 275 }}>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 270 }}>
             <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
-                <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>预算执行：如实复盘</Text>
-                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>初始预算 30h 覆盖 F0–F9 与压测、部署、交付；但中期评审后追加了多用户、备份、评测、刷题、外部分析、UI 改版和四科资料补齐，实际投入远超初始预算。</Text>
-                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}>答辩口径不声称「30h 做完所有功能」：面对追加需求，用「价值 × 成本 × 风险」排序，主动砍掉公网 / PWA / OCR 保住交付。</Text>
-                <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.5, marginTop: 6 }}>这是传统软件工程里需求裁剪与范围管理的真实案例。</Text>
+                <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>预算执行与为什么这样排</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.45, marginTop: 7 }}>初始 30h 覆盖 F0–F9 与压测、部署、交付；中期追加多用户、备份、评测、刷题、外部分析、UI 改版与四科资料，实际投入远超初始预算。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.45, marginTop: 5 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>为什么压测不提前：</span>接口集一直在变（F12/F13/F18 都在加接口），提前压出的数字作废；等 12-09 接口稳定后按最终接口集压，才拿到 100 / 30 并发 0 错误的真实结果。</Text>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.45, marginTop: 5 }}>面对追加需求，按「价值 × 成本 × 风险」排序并砍范围，不声称「30h 做完所有功能」。</Text>
             </Box>
             <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
                 <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>风险登记与应对</Text>
-                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.45, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>本地模型兼容：</span>JDK 23 下 onnxruntime 崩溃 → 固定 JDK 17，线程留余量。</Text>
-                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.45, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>模型延迟费用：</span>DeepSeek 4–5s 在厂商侧 → 缓存 0 token、记账、用户自配 Key。</Text>
-                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.45, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>死线与范围：</span>时间不够按砍功能顺序 → 砍公网 / PWA，最小闭环与交付物不砍。</Text>
-                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.45, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>AI 产出质量：</span>不直接算完成 → 测试、审查、真实截图、压测证据。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.42, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>本地模型兼容：</span>JDK 23 下 onnxruntime 崩溃 → 固定 JDK 17，线程留余量。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.42, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>模型延迟费用：</span>DeepSeek 4–5s 在厂商侧 → 缓存 0 token、记账、用户自配 Key。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.42, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>死线与范围：</span>时间不够按砍功能顺序 → 砍公网 / PWA，最小闭环与交付物不砍。</Text>
+                <Text style={{ fontSize: 15, color: '#1A2230', lineHeight: 1.42, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>AI 产出质量：</span>不直接算完成 → 测试、审查、真实截图、压测证据。</Text>
             </Box>
         </Box>
     </Box>

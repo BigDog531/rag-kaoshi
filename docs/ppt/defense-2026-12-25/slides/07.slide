@@ -22,7 +22,7 @@
                         [{ text: '安全', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '会话 Cookie、CSRF 双提交、越权 404、Key 加密、SSRF 防护、三档限流', cellStyle: { background: { color: '#F7F9FC' } } }],
                         ['成本', '本地 Embedding 零调用成本；首轮缓存 0 token；每次调用 token 与费用可追溯'],
                         [{ text: '可用性', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '解析状态机 + 重启恢复；生成失败也留痕；390px 手机响应式', cellStyle: { background: { color: '#F7F9FC' } } }],
-                        ['可维护', 'Flyway 17 个迁移 / 22 张表；统一错误体 + traceId；测试 529 + 28'],
+                        ['可维护', 'Flyway 17 个迁移 / 22 张表；统一错误体 + traceId；测试后端 554（CI 529）+ 前端 28'],
                         [{ text: '数据隔离', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '业务表按 user_id 归属校验，越权返回 404 不泄露存在性', cellStyle: { background: { color: '#F7F9FC' } } }],
                     ]}
                 />
@@ -37,8 +37,8 @@
             </Box>
             <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '14px 20px' }}>
                 <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1A2230' }}>砍需求记录：砍什么、为什么、何时补</Text>
-                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#D9534F' }}>已砍（D71）：</span>公网部署、HTTPS、PWA。原因：老师无硬性公网要求；沿用「仅本地演示、不买云主机」拍板；死线只剩 6 天。何时补：答辩后若临时要在线链接，再用内网穿透做临时演示。</Text>
-                <Text style={{ fontSize: 17, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>未排期：</span>文档图片 OCR 入库、拍照提问、非 408 学科、数学填空等价判分。</Text>
+                <Text style={{ fontSize: 14.5, color: '#1A2230', lineHeight: 1.42, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#D9534F' }}>已砍（D71）：</span>公网 / HTTPS / PWA。老师无硬性要求、不买云主机、死线前 6 天风险高于收益；何时补：答辩后临时需要再用内网穿透演示。</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.4, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>未排期及理由：</span>OCR 入库——「图片承载多少考点」前提未确认，纯 OCR 读不懂流程图/公式；拍照提问——需另接视觉端点与多模态档案，由用户决定启动；非 408 学科——英语三条线是独立产品，与学习证据链不共享数据模型；数学填空判分——判分不准会让薄弱点与复习失真，先做 CHOICE 验证；真题录入——无一手题源且版权未解决。</Text>
             </Box>
         </Box>
     </Box>

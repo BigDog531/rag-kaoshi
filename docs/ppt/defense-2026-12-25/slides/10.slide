@@ -13,7 +13,7 @@
                 <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55 }}>需求梳理：用户故事、优先级与砍需求草案。</Text>
                 <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>架构与接口：分层、22 张表、61 个接口。</Text>
                 <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>编码：后端 248 个 Java 源文件、前端 11 个页面。</Text>
-                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>测试：后端 529 项、前端 28 项；压测脚本与报告。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>测试：后端全量 554 项（CI 口径 529）、前端 28 项；压测脚本与报告。</Text>
                 <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>审查与文档：代码走查、安全核查、工程文档初稿。</Text>
             </Box>
             <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
