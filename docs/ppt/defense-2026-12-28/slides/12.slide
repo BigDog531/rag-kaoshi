@@ -1,0 +1,43 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>03 软件功能与验证 · 新增专页</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>核心功能 2：学习闭环——从学习记录到针对性复习</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 14, paddingBottom: 8, flexDirection: 'row', gap: 18 }}>
+        <Box style={{ width: 590, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: 12 }}>
+            <Image src="assets/learning_loop.png" style={{ width: 566, height: 393, borderRadius: 8, objectFit: 'cover' }} />
+            <Text style={{ fontSize: 13.5, color: '#4A5568', lineHeight: 1.4, marginTop: 8 }}>真实界面：学习闭环页展示 5 步流程已完成 5/5、统一学习记录 99 条、薄弱章节 2 个、到期复习 5 个与近 7 天反馈。</Text>
+        </Box>
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 10 }}>
+            <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>五步闭环（把「答错」接成「下次答对」）</Text>
+            <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '8px 14px' }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>1 统一学习记录</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.35 }}>只读 UNION 合并刷题 / 外部分析 / 问答三类流水，按 type 过滤。</Text>
+            </Box>
+            <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '8px 14px' }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>2 薄弱章节识别</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.35 }}>章节名归一化聚合；weakScore = 60% 答错率 + 40% 未掌握占比，≥50 薄弱、≥20 巩固。</Text>
+            </Box>
+            <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '8px 14px' }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>3 针对性复习任务</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.35 }}>按薄弱考点生成 PRACTICE（有题）或 REVIEW（无题）；目标题量 = 当前可练题量；同标签单进行中任务幂等。</Text>
+            </Box>
+            <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '8px 14px' }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>4 完成记录与反馈</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.35 }}>作答同事务推进任务进度，返回「完成 N 道、正确率、掌握度 X→Y」。</Text>
+            </Box>
+            <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '8px 14px' }}>
+                <Text style={{ fontSize: 15, fontWeight: 'bold', color: '#1E4FA8' }}>5 迭代优化</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.35 }}>总览给下一步建议（GENERATE_TASKS / DO_TASK），间隔重复 1→3→7→15→30 天。</Text>
+            </Box>
+            <Box style={{ height: 42, background: '#0E3F8C', borderRadius: 10, padding: '0 14px', justifyContent: 'center' }}>
+                <Text style={{ fontSize: 13.5, fontWeight: 'bold', color: '#FFFFFF' }}>证据：/learning 新页面 + V20 review_task；E2E 22/22 通过，全功能验收巩固闭环 100%（D84–D88）</Text>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>12 / 14</Text>
+    </Box>
+</Slide>

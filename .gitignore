@@ -2,6 +2,12 @@
 .env
 *.local
 
+# ===== 本机 AI 工作记忆与今晚交付整理目录（仅本地，不进公开仓库）=====
+.workbuddy-ai/
+docs/AI协作与提示词存档.md
+交付验收-*/
+今晚交付-*/
+
 # ===== Java / Maven =====
 target/
 !.mvn/wrapper/maven-wrapper.jar
@@ -64,3 +70,6 @@ docs/考研知识库问答-项目汇报-修订版.pptx
 # PPT 生成工具缓存
 docs/ppt/**/.cache/
 docs/ppt/**/.slidep/
+# PPT 预览渲染图与工具自检报告（可由 pptx 重新生成，不入库）
+docs/ppt/**/preview/
+docs/ppt/**/inspect-*.md

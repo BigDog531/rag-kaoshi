@@ -1,12 +1,13 @@
-# 考研 / 金融 多知识库 RAG 问答
+# rag知识问答库
 
 基于 RAG（检索增强生成）的多知识库问答系统：上传 PDF / Word / PPT / Markdown / TXT，按知识库检索资料，再让大模型基于资料作答并给出处；并补齐刷题复习闭环与外部答案核对。
 
-- 开源仓库：Gitee（主）<https://gitee.com/lea251/kaoyan-rag-qa> · GitHub（镜像）<https://github.com/BigDog531/rag-kaoshi>（两仓同步，tag `v1.0` / `v1.0.1`）
+- 开源仓库：Gitee（主）<https://gitee.com/lea251/kaoyan-rag-qa> · GitHub（镜像）<https://github.com/BigDog531/rag-kaoshi>（均公开、MIT 协议，tag `v0.4` / `v1.0` / `v1.0.1` / `v1.0.2`）
 - 开源协议：MIT（Copyright © 2026 lea）
 - 项目总结（含 AI 使用说明）：[docs/项目总结.md](docs/项目总结.md)
 - 工程文档：[架构说明](docs/架构.md) · [接口文档](docs/接口.md) · [部署说明](docs/部署说明.md)
-- 汇报 PPT：`docs/ppt/defense-2026-12-25/考研知识库问答-项目汇报-2026-12-25.pptx`（19 页，2026-12-27 按反馈修订并按定稿新 UI 重截配图）· [PDF 兜底版](docs/ppt/defense-2026-12-25/考研知识库问答-项目汇报-2026-12-25.pdf)（19 页，字体已嵌入）
+- 最新汇报 PPT（2026-12-30 今晚验收版）：`docs/ppt/defense-2026-12-30/考研知识库问答-课程验收汇报-2026-12-30.pptx`（含同名 PDF 兜底版；早期 12-25 19 页版与 12-28 14 页版保留在 `docs/ppt/` 对应目录）
+- 系统操作视频：[docs/video/系统操作演示-2026-12-30.mp4](docs/video/系统操作演示-2026-12-30.mp4)（3分39秒真机录屏，已随 `v1.0.2` 入库；本地完整交付目录另存于 `交付验收-2026-12-30/06-系统操作视频/`，早期字幕稿 `docs/录屏字幕.txt` 仅作历史参考）
 
 ## 技术栈
 
@@ -27,7 +28,8 @@ kaoyan-rag-qa/
 ├─ docs/             # 计划、调研与工程文档
 ├─ docker-compose.yml
 ├─ .env.example
-└─ BACKLOG.md / DECISIONS.md
+├─ BACKLOG.md（需求池与 Sprint 记录，入库）
+└─ DECISIONS.md（本地唯一决策记录，gitignore 不入公开仓）
 ```
 
 ## 本地启动（开发态）
@@ -57,7 +59,7 @@ npm run dev
 ```
 
 后端健康检查：<http://localhost:8080/ping> 返回 `pong`
-前端开发地址：<http://localhost:5173>（页面：`/chat` 问答、`/quiz` 刷题、`/analysis` 外部问答分析、`/upload` 资料上传、`/knowledge-bases` 知识库、`/exam-points` 考点、`/usage` 用量、`/eval` 评测、`/settings` API 设置、`/admin/users` 用户管理）
+前端开发地址：<http://localhost:5173>（页面：`/chat` 问答、`/quiz` 刷题、`/learning` 学习闭环、`/analysis` 外部问答分析、`/upload` 资料上传、`/knowledge-bases` 知识库、`/exam-points` 考点、`/usage` 用量、`/eval` 评测、`/settings` API 设置、`/admin/users` 用户管理）
 
 ## 一键起全套（Docker Compose）
 
@@ -100,8 +102,8 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `LLM_BASE_URL` | 大模型接口默认地址（设置页预填值；实际调用用各用户自己的配置） | `https://api.deepseek.com` |
 | `LLM_MODEL` | 默认模型名（设置页预填值） | `deepseek-chat` |
 | `LLM_TEMPERATURE` | 回答随机程度（0..2，越高越发散） | `0.3` |
-| `LLM_MAX_TOKENS` | 单次回答 token 上限 | `2048` |
-| `LLM_TIMEOUT_MS` | 单次调用/流式连接超时 | `60000` |
+| `LLM_MAX_TOKENS` | 单次回答 token 上限（外部分析与出题请求在此基础上至少取 4000，两者取较大值；用推理型模型返回空正文时可调到 8000） | `2048` |
+| `LLM_TIMEOUT_MS` | 单次调用/流式连接超时（思考型模型外部分析慢时可调到 120000） | `60000` |
 | `LLM_MAX_ATTEMPTS` | 仅 429/5xx/超时/IO 的最大尝试次数（4xx 不重试） | `3` |
 | `LLM_BACKOFF_MS` | 重试退避基数（第 n 次等待 `n * backoff`） | `1000` |
 | `LLM_CONNECTIVITY_CHECK` | 保存模型档案前是否真实调一次模型探活（失败拒绝保存） | `true` |
@@ -125,6 +127,9 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `RETRIEVAL_MAX_CONTEXT_CHUNKS` | 扩展后参与编号的块数上限 | `14` |
 | `RETRIEVAL_MULTI_QUESTION_TOP_K` | 多题连问时每题独立检索的 Top-K | `3` |
 | `RETRIEVAL_MULTI_QUESTION_MAX_PARTS` | 多题连问最多拆成几段 | `6` |
+| `RETRIEVAL_LEXICAL_FALLBACK` | 术语词面兜底：问题含 IPv4/CIDR 这类拉丁术语时，先用 ILIKE 捞含该术语的块优先占名额 | `true` |
+| `RETRIEVAL_LEXICAL_TOPK` | 词面候选最多占几个 Top-K 名额（0 = 关闭） | `4` |
+| `RETRIEVAL_LEXICAL_MAX_TERMS` | 一个问题最多抽几个术语（0 = 关闭） | `3` |
 | `AUDIT_AUTO_ENABLED` | 文档入库后是否自动跑覆盖审计（写报告 + 低于阈值 WARN） | `true` |
 | `AUDIT_DATA_DIR` | 审计金标与报告目录（相对 `src/backend`） | `../../docs/proof/retrieval-audit` |
 | `AUDIT_GOLD_FILE` | 金标文件名 | `gold-408-network.json` |
@@ -133,6 +138,7 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `CHAT_HISTORY_MAX_MESSAGES` | 多轮时注入的历史消息条数上限（0 = 不带历史） | `12` |
 | `CHAT_HISTORY_MAX_CHARS` | 多轮历史的总字数预算，超出从最旧开始丢弃 | `6000` |
 | `CHAT_STREAM_CORE_SIZE` / `CHAT_STREAM_MAX_SIZE` / `CHAT_STREAM_QUEUE_CAPACITY` | SSE 流式线程池（压测后从 2/4/20 调大） | `8` / `32` / `8` |
+| `APP_CHAT_TITLE_AUTO_ENABLED` | 首轮问答后自动生成 6–12 字会话标题（`false` 则保留首问截断的占位标题） | `true` |
 | `CACHE_ENABLED` | 是否开启两级问答缓存（精确哈希 + 向量相似） | `true` |
 | `CACHE_SIMILARITY_THRESHOLD` | 语义缓存命中阈值（0.95 经 10 组同义问法校准） | `0.95` |
 | `CACHE_RETENTION_DAYS` | 缓存行多少天未被命中后清理 | `30` |
@@ -148,7 +154,7 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 ## 当前进度
 
 - [x] F0 环境与工程骨架（已完成；Gitee 主仓与 GitHub 镜像均已公开并同步）
-- [x] F1 数据模型（含 knowledge_base_id；Flyway 已建表 + 种子数据，当前共 22 张表，见 `docs/架构.md`）
+- [x] F1 数据模型（含 knowledge_base_id；Flyway 已建表 + 种子数据，当前共 23 张表，见 `docs/架构.md`）
 - [x] F2 文档上传（PDF / Word / PPT / MD / TXT 上传到指定知识库 + 最简上传页；同库同内容按 SHA-256 自动去重）
 - [x] F3 文档解析与分块（PDF / DOCX / PPTX / MD / TXT → chunk + 异步状态 + 最小前端）
 - [x] F4 Embedding 接入（本地 `bge-small-zh-v1.5`，512 维；API 兜底可配置切换，默认不启用）
@@ -162,13 +168,13 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 - [x] F18 多用户独立空间（账号登录 + 行级 `user_id` 隔离 + 每用户自己的 LLM Key 加密存储 + 管理员后台开户；规格见 `.trae/documents/multi-user-isolation/spec.md`）
 - [x] F14 格式扩展（DOCX / PPTX 解析：标题/正文/表格/PPT 备注入分块，PPTX 一页一节；图片跳过并在正文标注；216 项测试全绿，证据见 `docs/proof/f14-format-extension.md`）
 - [x] F11 成本与质量（token 记账 + 两级语义缓存 + 多模型档案/SSRF 防护 + 评测集同题对照/CSV 导出；扩展：保存档案真实探活 + 题库 CSV 导入 + LLM 自动评分；328 项测试全绿，证据见 `docs/proof/f11-cost-quality.md` 与 `docs/proof/f11-ext.md`）
-- [x] F12 学习闭环（408 单选出题带引用与干扰项约束 + 间隔重复复习 1→3→7→15→30 天 + 今日待复习 + 薄弱点 + 考点重要度参与出题；12-13 补足出题数量与「换一组」真换题；12-27 刷题页支持逐题删除，资料过期或来源已删的题可自行移除；证据见 `docs/proof/f12-*.md`、`docs/proof/quiz-window-fix/`）
-- [x] F13 外部问答分析（粘贴外部 AI 回答 → 自动拆分题目/答案/我的作答 → 对照原文三档核对 → 确认后写入薄弱点；12-27 修复「问题首行 + 紧接解释」时解释被塞进题目栏，现按首行短问句独立作题目、短主题问句允许分析；证据见 `docs/proof/f13-external-analysis.md`）
+- [x] F12 学习闭环（408 单选出题带引用与干扰项约束 + 间隔重复复习 1→3→7→15→30 天 + 今日待复习 + 薄弱点 + 考点重要度参与出题；12-13 补足出题数量与「换一组」真换题；12-27 刷题页支持逐题删除，资料过期或来源已删的题可自行移除；12-28 刷题页支持按科目/章节/考点筛选、错题本、作答历史（正确率/平均用时）与错题重练；12-28 收口学习闭环：`/learning` 页 + `/api/learning/**` 6 个接口，串起统一学习记录 → 薄弱章节识别 → 针对性复习任务 → 完成反馈 → 下一轮迭代；证据见 `docs/proof/f12-*.md`、`docs/proof/e2e-learning-loop.log`、`docs/proof/learning-loop-page.png`）
+- [x] F13 外部问答分析（粘贴外部 AI 回答 → 自动拆分题目/答案/我的作答 → 对照原文三档核对 → 确认后写入薄弱点；12-27 修复「问题首行 + 紧接解释」时解释被塞进题目栏，现按首行短问句独立作题目、短主题问句允许分析；12-28 增加最近分析列表、详情（原始输入/分析结果/已确认薄弱点快照）与删除记录；证据见 `docs/proof/f13-external-analysis.md`）
 - [x] F15 压测与优化（独立压测栈 + mock 模型：100 并发非 AI / 30 并发 AI 错误率 0%，检索 P95 261ms、mock 问答 P95 361ms；修掉 nginx 连接复用与 SSE 线程池两个瓶颈；证据见 `docs/压测报告.md`）
 - [x] F16 部署（部分）：Nginx 三服务 Compose 与局域网响应式（390px）已完成；**公网部署 / HTTPS / PWA 已于 2026-12-25 砍掉（D71）**，见 `BACKLOG.md` Sprint 16 砍需求记录
-- [x] F17 交付物（部分）：`docs/架构.md`、`docs/接口.md`、`docs/部署说明.md`、`docs/项目总结.md`、19 页汇报 PPT（含 PDF 兜底版）、答辩彩排稿与话术卡已完成；操作视频 MP4 与云盘备份由本人照 `docs/录屏字幕.txt` 录制，待完成项见 `BACKLOG.md` Sprint 16 三态标注
+- [x] F17 交付物：`docs/架构.md`、`docs/接口.md`、`docs/部署说明.md`、`docs/项目总结.md`、汇报 PPT（最新版在 `docs/ppt/defense-2026-12-30/`，历史 12-25 / 12-28 版留存备查）、真实系统操作录屏 MP4（交付包 `06-系统操作视频/`，字幕与演示说明随附）。公网部署/PWA 已按需求裁剪砍除（D71），不计入未完成功能。
 
-> 说明：上面 F5–F11 括号里的测试数是各自里程碑完成当时的数字，不是当前总数。当前口径：**后端全量 574 项（CI 排除 `real-model` 后 549 项）+ 前端 30 项**；80 题金标 recall@8 100% / recall@3 95%，22 道换数值/换问法对照题 recall@8 95.5% / recall@3 50.0%（X10 抽象问法漏检）；D-001 选择题逐项自洽已修（问答 Prompt v3，`docs/缺陷记录.md`）。
+> 说明：上面 F5–F11 括号里的测试数是各自里程碑完成当时的数字，不是当前总数。当前口径（2026-12-30 JDK 17 + 隔离 Postgres 实测，`clean test`）：**后端 CI 口径 `-DexcludedGroups=real-model` 643 项、本地全量（含真实 ONNX 模型与金标审计）671 项，0 失败 0 错误 0 跳过；前端 Vitest 36 项（6 个测试文件）全过、`npm run build` 通过**。全量中的金标审计测试需要「四大件」语料在库（空库直接跑全量会有 2 项金标测试找不到锚点，属数据前提而非代码缺陷，详见交付包测试报告）。80 题金标 recall@8 100% / recall@3 95%，22 道换数值/换问法对照题 recall@8 95.5% / recall@3 50.0%（X10 抽象问法漏检）；D-001 选择题逐项自洽已修（问答 Prompt v10 在后续迭代继续收紧未覆盖口径，`docs/缺陷记录.md`）。
 
 ## 账号与多用户（F18）
 
@@ -215,11 +221,32 @@ Nginx 放行 202MB 请求（普通文档仍由服务层限制 20MB，整库备�
 | `POST /api/knowledge-bases` | 新建知识库（`{name, description?}`；空名 400、重名 409） |
 | `PUT /api/knowledge-bases/{kbId}` | 改名 / 改描述（同样校验空名 400、重名 409） |
 | `DELETE /api/knowledge-bases/{kbId}` | 删除知识库（文档、分块、会话历史一并删除；有文档在 PENDING/PARSING 时 409） |
-| `GET /api/knowledge-bases/{kbId}/sessions?limit=20` | 会话列表（倒序，带 `messageCount`；limit 1..50） |
+| `GET /api/knowledge-bases/{kbId}/sessions?limit=20&offset=0&q=` | 会话列表（按最近更新时间倒序，带 `messageCount` 与 `updatedAt`；支持加载更多与标题/消息模糊搜索） |
+| `PUT /api/sessions/{sessionId}` | 重命名会话（只改标题，≤100 字） |
 | `GET /api/sessions/{sessionId}/messages` | 某会话的历史消息（升序，含 `citations` 与 `error`），用于刷新后恢复上下文 |
 | `DELETE /api/sessions/{sessionId}` | 删除单个会话（消息随外键级联删除；204，不存在 404） |
 
 所有 `/api/**` 接口都需要登录态（HttpOnly Cookie），未登录返回 401；越权访问一律 404。
+
+## 学习闭环（F12 收口）
+
+页面 `/learning`：把知识问答、刷题作答、外部资料分析合成一条**统一学习记录**时间线，按章节识别**薄弱点**，
+针对未掌握考点生成**复习任务**（有题→练习任务，答对目标题数自动完成；无题→回看任务，手动标记），
+完成后留存掌握度前后快照、正确率与文字反馈，并给出下一步建议（继续学习 / 生成任务 / 去完成任务），
+掌握度未满 5 时下一轮可再次生成任务，形成闭环。
+
+| 接口 | 说明 |
+|---|---|
+| `GET /api/learning/overview` | 闭环总览：记录计数、近 7 天 vs 前 7 天正确率反馈、薄弱章节数、任务进度、下一步建议 |
+| `GET /api/learning/weak-chapters` | 薄弱章节：weakScore = 60% 章节答错率 + 40% 未掌握考点占比，带薄弱标签与重点考点数 |
+| `GET /api/learning/records` | 统一学习记录（QUIZ / ANALYSIS / CHAT 合并，按时间倒序分页，可按类型过滤） |
+| `GET /api/learning/review-tasks` | 复习任务列表（进行中在前、已完成在后，带计数） |
+| `POST /api/learning/review-tasks/generate` | 按薄弱考点生成任务（幂等：同一标签同时只允许一个进行中任务） |
+| `POST /api/learning/review-tasks/{taskId}/complete` | 手动完成回看任务（练习任务必须通过答题完成） |
+
+刷题作答 `POST /api/quiz/questions/{questionId}/answer` 响应新增 `taskProgress`：本次作答推进了哪个专项任务、
+进度多少、是否完成及反馈文案（没有关联任务时为 `null`）。练习任务的目标题量按「当前可练题量」计算
+（未作答新题 + 到期复习题），避免目标数大于练习队列导致任务永远完不成。
 
 ## 备份与恢复（F10）
 
@@ -283,7 +310,7 @@ npm ci; npm run build
 真实模型测试（`LocalEmbeddingServiceTest`、`VectorSearchServiceTest`、`VectorIndexingIntegrationTest`）
 带 `@Tag("real-model")`，CI 用 `-DexcludedGroups=real-model` 排除；交付前本地跑全量 `.\mvnw.cmd -B test`。
 
-> 双仓同步：Gitee 主仓 <https://gitee.com/lea251/kaoyan-rag-qa> 与 GitHub 镜像 <https://github.com/BigDog531/rag-kaoshi> 的 `main` 和 `v0.4`/`v1.0`/`v1.0.1` 完全一致；`.github/workflows/ci.yml` 已随仓库提交，推送后已在 GitHub Actions 触发（运行结果以 Actions 页面为准）。
+> 双仓同步：Gitee 主仓 <https://gitee.com/lea251/kaoyan-rag-qa> 与 GitHub 镜像 <https://github.com/BigDog531/rag-kaoshi> 的 `main` 和 `v0.4`/`v1.0`/`v1.0.1`/`v1.0.2` 完全一致；`.github/workflows/ci.yml` 已随仓库提交，推送后已在 GitHub Actions 触发（运行结果以 Actions 页面为准）。
 
 ## 常见问题
 

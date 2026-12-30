@@ -50,12 +50,7 @@ async function submit() {
   <main class="login-stage">
     <div class="login-window">
       <header class="titlebar">
-        <div class="traffic" aria-hidden="true">
-          <i></i>
-          <i></i>
-          <i></i>
-        </div>
-        <span class="titlebar-title">考研知识库</span>
+        <span class="titlebar-title">rag知识问答库</span>
         <div class="titlebar-right">
           <button
             class="icon-button"
@@ -71,9 +66,9 @@ async function submit() {
       <div class="login-body">
         <section class="login-card">
           <div class="login-brand">
-            <span class="brand-mark">408</span>
+            <span class="brand-mark">RAG</span>
             <div>
-              <h1>考研知识库问答</h1>
+              <h1>rag知识问答库</h1>
               <p class="brand-sub">登录后只能看到自己的知识库与设置</p>
             </div>
           </div>

@@ -21,3 +21,22 @@ export async function confirmAnalysis(analysisId, itemIndexes) {
   )
   return data
 }
+
+/** 最近分析：分页 + 可选按知识库过滤（不传 knowledgeBaseId 表示全部）。 */
+export async function listAnalysisHistory({ knowledgeBaseId, page = 1, size = 10 } = {}) {
+  const params = { page, size }
+  if (knowledgeBaseId) params.knowledgeBaseId = knowledgeBaseId
+  const { data } = await http.get('/analysis', { params })
+  return data
+}
+
+/** 单条分析详情：原始输入、分析结果、已确认薄弱点快照。 */
+export async function getAnalysisDetail(analysisId) {
+  const { data } = await http.get(`/analysis/${analysisId}`)
+  return data
+}
+
+/** 删除一条分析历史（不回收已写入的薄弱点）。 */
+export async function deleteAnalysis(analysisId) {
+  await http.delete(`/analysis/${analysisId}`)
+}

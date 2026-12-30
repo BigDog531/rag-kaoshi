@@ -134,6 +134,41 @@ class ChunkVectorRepositoryTest {
                 .isEqualTo(chunks.size());
     }
 
+    /**
+     * 说明块剔除（D115）：文档开头的 `>` 说明块与正文块同分也必须被剔除，
+     * 向量 top-K、词面兜底、邻居扩展三条路径都不能把它带回来。
+     */
+    @Test
+    void hidesPreambleMetaChunkFromAllRetrievalPaths() {
+        long kbId = createKnowledgeBase("preamble");
+        long documentId = createDocument(kbId);
+        Chunk preamble = saveChunk(documentId, kbId, 0, """
+                408 数据结构 · 图（存储结构 / BFS 与 DFS）
+                > 适用：408 考研数据结构复习资料
+                > 本资料已覆盖：图的基本概念与术语。""");
+        Chunk body = saveChunk(documentId, kbId, 1, """
+                408 数据结构 · 图（存储结构 / BFS 与 DFS） > 1. 图结构 > 1.1 基本概念与术语
+                - 图 G = (V, E)：V 是顶点集，E 是边集。""");
+        chunkVectorRepository.writeEmbeddings(
+                List.of(preamble.getId(), body.getId()),
+                List.of(axis(0), axis(0)));
+
+        List<ChunkVectorRepository.VectorMatch> hits =
+                chunkVectorRepository.search(kbId, axis(0), 5);
+        assertThat(hits).extracting(ChunkVectorRepository.VectorMatch::chunkId)
+                .containsExactly(body.getId());
+
+        List<ChunkVectorRepository.VectorMatch> termHits =
+                chunkVectorRepository.searchByTerms(kbId, axis(0), List.of("图"), 5);
+        assertThat(termHits).extracting(ChunkVectorRepository.VectorMatch::chunkId)
+                .containsExactly(body.getId());
+
+        List<ChunkVectorRepository.VectorMatch> adjacent = chunkVectorRepository.findAdjacent(
+                kbId, axis(0), List.of(new ChunkVectorRepository.NeighborRange(documentId, 0, 1)));
+        assertThat(adjacent).extracting(ChunkVectorRepository.VectorMatch::chunkId)
+                .containsExactly(body.getId());
+    }
+
     private long createKnowledgeBase(String suffix) {
         return knowledgeBaseRepository.saveAndFlush(
                 new KnowledgeBase(1L, "F5-" + suffix + "-" + UUID.randomUUID(), "F5 向量测试临时库"))

@@ -1,0 +1,13 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 10, width: 1280, background: '#1E4FA8', position: 'absolute', top: 0, left: 0 }} />
+    <Text style={{ fontSize: 64, fontWeight: 'bold', color: '#0E3F8C' }}>谢谢 · 请老师批评指正</Text>
+    <Text style={{ fontSize: 24, color: '#4A5568', marginTop: 18 }}>考研知识库问答 · 基于 RAG 的 408 备考与学习闭环系统</Text>
+    <Box style={{ height: 1, width: 760, background: '#D6DCE5', marginTop: 34, marginBottom: 30 }} />
+    <Box style={{ width: 900, background: '#F0F5FC', borderRadius: 12, padding: '20px 28px' }}>
+        <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.6 }}>证据入口</Text>
+        <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.7, marginTop: 6 }}>工程与决策：BACKLOG.md · DECISIONS.md（D01–D106）· docs/实施计划.md · docs/架构.md / 接口.md / 部署说明.md</Text>
+        <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.7, marginTop: 4 }}>验收与证明：docs/proof/（145/145 全功能验收报告、测试日志、压测、金标审计、真实界面截图）</Text>
+        <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.7, marginTop: 4 }}>源码与交付：Gitee https://gitee.com/lea251/kaoyan-rag-qa（MIT）· 本机 Docker Compose 一键运行</Text>
+    </Box>
+    <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 34 }}>汇报人：lea　｜　2026 年 12 月 28 日</Text>
+</Slide>

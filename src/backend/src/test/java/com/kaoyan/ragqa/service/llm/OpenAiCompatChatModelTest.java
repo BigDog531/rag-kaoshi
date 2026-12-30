@@ -184,15 +184,33 @@ class OpenAiCompatChatModelTest {
         server.verify();
     }
 
+    /** D99：空 choices / 空正文视为瞬态失败，最多重试 1 次；第二次仍空才报错。 */
     @Test
-    void rejectsEmptyChoices() {
+    void retriesEmptyContentOnceThenSucceeds() {
         server.expect(requestTo(BASE_URL + "/chat/completions"))
                 .andRespond(withSuccess("{\"model\":\"deepseek-chat\",\"choices\":[]}",
                         MediaType.APPLICATION_JSON));
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess(responseJson("deepseek-chat", "第二次有内容"), MediaType.APPLICATION_JSON));
+
+        ChatResult result = model.chat(ChatRequest.of("你好"), CONFIG);
+
+        assertThat(result.content()).isEqualTo("第二次有内容");
+        server.verify();
+    }
+
+    @Test
+    void rejectsEmptyChoicesAfterOneRetry() {
+        for (int i = 0; i < 2; i++) {
+            server.expect(requestTo(BASE_URL + "/chat/completions"))
+                    .andRespond(withSuccess("{\"model\":\"deepseek-chat\",\"choices\":[]}",
+                            MediaType.APPLICATION_JSON));
+        }
 
         assertThatThrownBy(() -> model.chat(ChatRequest.of("你好"), CONFIG))
                 .isInstanceOf(ChatException.class)
-                .hasMessageContaining("返回内容为空");
+                .hasMessageContaining("返回内容为空")
+                .hasMessageContaining("已重试 1 次");
         server.verify();
     }
 
@@ -218,14 +236,34 @@ class OpenAiCompatChatModelTest {
     }
 
     @Test
-    void streamWithoutContentReportsEmptyAnswer() {
-        server.expect(requestTo(BASE_URL + "/chat/completions"))
-                .andRespond(withSuccess(streamBody("{\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}"),
-                        MediaType.TEXT_EVENT_STREAM));
+    void streamWithoutContentReportsEmptyAnswerAfterOneRetry() {
+        for (int i = 0; i < 2; i++) {
+            server.expect(requestTo(BASE_URL + "/chat/completions"))
+                    .andRespond(withSuccess(streamBody("{\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}"),
+                            MediaType.TEXT_EVENT_STREAM));
+        }
 
         assertThatThrownBy(() -> model.chatStream(ChatRequest.of("你好"), CONFIG, delta -> { }))
                 .isInstanceOf(ChatException.class)
-                .hasMessageContaining("返回内容为空");
+                .hasMessageContaining("返回内容为空")
+                .hasMessageContaining("已重试 1 次");
+        server.verify();
+    }
+
+    @Test
+    void streamRetriesEmptyContentOnceBeforeAnyDelta() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess(streamBody("{\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}"),
+                        MediaType.TEXT_EVENT_STREAM));
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess(streamBody("{\"choices\":[{\"delta\":{\"content\":\"恢复\"}}]}"),
+                        MediaType.TEXT_EVENT_STREAM));
+
+        List<String> deltas = new ArrayList<>();
+        ChatResult result = model.chatStream(ChatRequest.of("你好"), CONFIG, deltas::add);
+
+        assertThat(deltas).containsExactly("恢复");
+        assertThat(result.content()).isEqualTo("恢复");
         server.verify();
     }
 
@@ -303,6 +341,87 @@ class OpenAiCompatChatModelTest {
         assertThat(result.usage().inputTokens()).isEqualTo(9);
         assertThat(result.usage().outputTokens()).isEqualTo(4);
         assertThat(result.usage().estimated()).isFalse();
+        server.verify();
+    }
+
+    /** D103：请求级 maxTokens 覆盖全局默认 1024，给分析/出题这类长 JSON 输出留够额度。 */
+    @Test
+    void requestLevelMaxTokensOverridesGlobalDefault() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andExpect(content().string(containsString("\"max_tokens\":4000")))
+                .andRespond(withSuccess(responseJson("deepseek-chat", "分析结果"),
+                        MediaType.APPLICATION_JSON));
+
+        ChatResult result = model.chat(
+                new ChatRequest("系统提示", "分析一下", null, List.of(), 4000), CONFIG);
+
+        assertThat(result.content()).isEqualTo("分析结果");
+        server.verify();
+    }
+
+    /** D103：额度被思考过程吃光（finish_reason=length）不是瞬态故障，直接报原因且不白白重试。 */
+    @Test
+    void reportsExhaustedOutputBudgetWithoutRetry() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess("""
+                        {"model":"deepseek-reasoner","choices":[{"index":0,
+                         "message":{"role":"assistant","content":"","reasoning_content":"先核对每一条说法……"},
+                         "finish_reason":"length"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> model.chat(
+                new ChatRequest("系统提示", "分析一下", null, List.of(), 4000), CONFIG))
+                .isInstanceOf(ChatException.class)
+                .hasMessageContaining("输出额度用尽")
+                .hasMessageContaining("max_tokens=4000")
+                .hasMessageContaining("思考过程已占满额度");
+        server.verify();
+    }
+
+    /** D103：只回了思考过程、没有正文（部分推理模型 finish_reason 仍为 stop）也要给出可操作的提示。 */
+    @Test
+    void reportsReasoningOnlyResponseWithoutRetry() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess("""
+                        {"model":"qwen-plus","choices":[{"index":0,
+                         "message":{"role":"assistant","content":"","reasoning_content":"让我想想"},
+                         "finish_reason":"stop"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> model.chat(ChatRequest.of("分析一下"), CONFIG))
+                .isInstanceOf(ChatException.class)
+                .hasMessageContaining("只输出了思考过程")
+                .hasMessageContaining("LLM_MAX_TOKENS");
+        server.verify();
+    }
+
+    @Test
+    void reportsContentFilterWithoutRetry() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess("""
+                        {"model":"deepseek-chat","choices":[{"index":0,
+                         "message":{"role":"assistant","content":""},"finish_reason":"content_filter"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        assertThatThrownBy(() -> model.chat(ChatRequest.of("你好"), CONFIG))
+                .isInstanceOf(ChatException.class)
+                .hasMessageContaining("安全策略拦截");
+        server.verify();
+    }
+
+    @Test
+    void streamReportsExhaustedOutputBudgetWithoutRetry() {
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(withSuccess(streamBody(
+                                "{\"choices\":[{\"delta\":{\"reasoning_content\":\"思考中\"}}]}",
+                                "{\"choices\":[{\"delta\":{},\"finish_reason\":\"length\"}]}"),
+                        MediaType.TEXT_EVENT_STREAM));
+
+        assertThatThrownBy(() -> model.chatStream(
+                new ChatRequest("系统提示", "分析一下", null, List.of(), 4000), CONFIG, delta -> { }))
+                .isInstanceOf(ChatException.class)
+                .hasMessageContaining("输出额度用尽")
+                .hasMessageContaining("max_tokens=4000");
         server.verify();
     }
 

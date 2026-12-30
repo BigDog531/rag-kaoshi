@@ -8,9 +8,11 @@ vi.mock('../../api/examPoints', () => ({
   importExamPoints: vi.fn(),
   deleteExamPoint: vi.fn(),
   deleteAllExamPoints: vi.fn(),
+  createExamPoint: vi.fn(),
+  updateExamPoint: vi.fn(),
 }))
 
-import { deleteExamPoint, listExamPoints } from '../../api/examPoints'
+import { createExamPoint, deleteExamPoint, listExamPoints, updateExamPoint } from '../../api/examPoints'
 
 const POINTS = [
   {
@@ -49,6 +51,8 @@ beforeEach(() => {
   store.loading.value = false
   listExamPoints.mockResolvedValue(POINTS)
   deleteExamPoint.mockResolvedValue()
+  createExamPoint.mockResolvedValue({ id: 9, ...POINTS[0], pointName: '新建考点' })
+  updateExamPoint.mockResolvedValue(POINTS[0])
 })
 
 afterEach(() => {
@@ -75,11 +79,58 @@ describe('考点页', () => {
     wrapper = mount(ExamPointView)
     await flush()
 
-    await wrapper.findAll('tbody tr')[0].find('button').trigger('click')
+    const deleteButton = wrapper
+      .findAll('tbody tr')[0]
+      .findAll('button')
+      .find((button) => button.text() === '删除')
+    await deleteButton.trigger('click')
     await flush()
 
     expect(deleteExamPoint).toHaveBeenCalledWith(1)
     expect(wrapper.findAll('tbody tr')).toHaveLength(2)
+  })
+
+  it('新增单条考点后重新加载列表', async () => {
+    wrapper = mount(ExamPointView)
+    await flush()
+
+    await wrapper.find('#point-chapter').setValue('第2章 进程管理 > 2.3 线程')
+    await wrapper.find('#point-name').setValue('新建考点')
+    await wrapper.find('.exam-actions .primary-button').trigger('click')
+    await flush()
+
+    expect(createExamPoint).toHaveBeenCalledWith({
+      knowledgeBaseId: 5,
+      chapterPath: '第2章 进程管理 > 2.3 线程',
+      pointName: '新建考点',
+      importance: 'KEY',
+      questionTypes: ['SINGLE_CHOICE'],
+    })
+    expect(listExamPoints.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('编辑单条考点时调用更新接口', async () => {
+    wrapper = mount(ExamPointView)
+    await flush()
+
+    const editButton = wrapper
+      .findAll('tbody tr')[1]
+      .findAll('button')
+      .find((button) => button.text() === '编辑')
+    await editButton.trigger('click')
+    expect(wrapper.find('#point-name').element.value).toBe('线程的栈')
+
+    await wrapper.find('#point-name').setValue('线程的栈（改）')
+    await wrapper.find('.exam-actions .primary-button').trigger('click')
+    await flush()
+
+    expect(updateExamPoint).toHaveBeenCalledWith(2, {
+      knowledgeBaseId: 5,
+      chapterPath: '第2章 进程管理 > 2.3 线程',
+      pointName: '线程的栈（改）',
+      importance: 'MASTER',
+      questionTypes: ['SINGLE_CHOICE'],
+    })
   })
 })
 

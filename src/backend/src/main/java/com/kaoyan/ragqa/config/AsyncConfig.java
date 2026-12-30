@@ -23,6 +23,7 @@ public class AsyncConfig {
     public static final String EVAL_EXECUTOR = "evalExecutor";
     public static final String QUIZ_EXECUTOR = "quizExecutor";
     public static final String AUDIT_EXECUTOR = "auditExecutor";
+    public static final String TITLE_EXECUTOR = "titleExecutor";
 
     @Bean(name = DOCUMENT_PARSE_EXECUTOR)
     public ThreadPoolTaskExecutor documentParseExecutor(ParseProperties properties) {
@@ -106,6 +107,23 @@ public class AsyncConfig {
         executor.setQueueCapacity(5);
         executor.setThreadNamePrefix("audit-");
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.AbortPolicy());
+        executor.setTaskDecorator(mdcPropagating());
+        executor.initialize();
+        return executor;
+    }
+
+    /**
+     * 会话标题线程池：首轮问答结束后发一次几十 token 的小请求，独立成池，
+     * 避免和解析/评测/出题抢线程；队列满直接丢弃（标题只是锦上添花，不能影响问答）。
+     */
+    @Bean(name = TITLE_EXECUTOR)
+    public ThreadPoolTaskExecutor titleExecutor() {
+        ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
+        executor.setCorePoolSize(1);
+        executor.setMaxPoolSize(2);
+        executor.setQueueCapacity(20);
+        executor.setThreadNamePrefix("session-title-");
+        executor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardPolicy());
         executor.setTaskDecorator(mdcPropagating());
         executor.initialize();
         return executor;

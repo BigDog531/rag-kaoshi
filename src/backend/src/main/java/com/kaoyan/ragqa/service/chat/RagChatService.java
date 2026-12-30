@@ -48,6 +48,7 @@ public class RagChatService {
     private final CacheProperties cacheProperties;
     private final KnowledgeBaseIndexVersionService indexVersionService;
     private final EmbeddingService embeddingService;
+    private final ChatTitleService titleService;
 
     public RagChatService(VectorSearchService vectorSearchService,
                           LlmGateway llmGateway,
@@ -58,7 +59,8 @@ public class RagChatService {
                           QaCacheService cacheService,
                           CacheProperties cacheProperties,
                           KnowledgeBaseIndexVersionService indexVersionService,
-                          EmbeddingService embeddingService) {
+                          EmbeddingService embeddingService,
+                          ChatTitleService titleService) {
         this.vectorSearchService = vectorSearchService;
         this.llmGateway = llmGateway;
         this.chatSessionService = chatSessionService;
@@ -69,6 +71,7 @@ public class RagChatService {
         this.cacheProperties = cacheProperties;
         this.indexVersionService = indexVersionService;
         this.embeddingService = embeddingService;
+        this.titleService = titleService;
     }
 
     /**
@@ -200,18 +203,29 @@ public class RagChatService {
 
     /** 同步与流式共用：清理编号 → 落 AI 消息 → 写缓存 → 组装响应（落库在返回前完成）。 */
     private RagChatResponse complete(RagChatPreparation preparation, ChatResult result) {
+        // D97/D114：检索命中 ≠ 资料真的覆盖了问题。模型自述「整题未覆盖」时降级并清空引用；
+        // 局部补充标记「（模型知识，资料未覆盖）」且【结论】已引资料时不再一票否决（见 CitationSupport）。
+        boolean grounded = preparation.grounded()
+                && !CitationSupport.declaresNotCovered(
+                        result.content(), preparation.citations().size());
+        List<CitationResponse> citations = grounded ? preparation.citations() : List.of();
+        if (preparation.grounded() && !grounded) {
+            log.info("回答自述资料未覆盖，grounded 降级为 false: sessionId={}, 检索引用数={}",
+                    preparation.sessionId(), preparation.citations().size());
+        }
         CitationSupport.CleanedAnswer cleaned = CitationSupport.cleanAnswer(
-                result.content(), preparation.grounded(), preparation.citations().size());
+                result.content(), grounded, citations.size());
         Long assistantMessageId = chatSessionService.saveAssistantMessage(
                 preparation.sessionId(), cleaned.content(),
-                CitationSupport.citationsJson(preparation.citations()));
-        storeCache(preparation, cleaned.content());
+                CitationSupport.citationsJson(citations));
+        storeCache(preparation, cleaned.content(), grounded, citations);
+        scheduleTitle(preparation, cleaned.content());
         return new RagChatResponse(
                 preparation.sessionId(),
                 assistantMessageId,
                 cleaned.content(),
-                preparation.grounded(),
-                preparation.citations(),
+                grounded,
+                citations,
                 result.model(),
                 result.streamed(),
                 false,
@@ -226,6 +240,7 @@ public class RagChatService {
                 preparation.sessionId(), cached.answer(),
                 CitationSupport.citationsJson(cached.citations()));
         cacheService.recordHit(cached.cacheId());
+        scheduleTitle(preparation, cached.answer());
         llmGateway.recordCached(
                 new LlmCallContext(preparation.userId(), preparation.knowledgeBaseId(),
                         preparation.sessionId(), callType),
@@ -243,7 +258,23 @@ public class RagChatService {
                 preparation.llmConfig().profileName());
     }
 
-    private void storeCache(RagChatPreparation preparation, String answer) {
+    /**
+     * D112：首轮回答落库后异步补一个概括标题。这里只做「投递」，不等待、不抛错，
+     * 真正的判定（是否首轮、是否被用户改过名）都在 ChatTitleService 里完成。
+     */
+    private void scheduleTitle(RagChatPreparation preparation, String answer) {
+        try {
+            titleService.generateIfFirstTurn(preparation.sessionId(), preparation.userId(),
+                    preparation.normalizedQuestion(), answer, preparation.llmConfig());
+        }
+        catch (RuntimeException e) {
+            log.debug("会话标题任务投递失败（忽略）: sessionId={}, 原因={}",
+                    preparation.sessionId(), e.getMessage());
+        }
+    }
+
+    private void storeCache(RagChatPreparation preparation, String answer,
+                            boolean grounded, List<CitationResponse> citations) {
         if (!preparation.cacheEligible()
                 || preparation.cachedAnswer() != null
                 || preparation.questionEmbedding() == null) {
@@ -256,8 +287,8 @@ public class RagChatService {
                 preparation.normalizedQuestion(),
                 preparation.questionEmbedding(),
                 answer,
-                preparation.citations(),
-                preparation.grounded());
+                citations,
+                grounded);
     }
 
     private String validateQuestion(RagChatRequest request) {
@@ -272,3 +303,4 @@ public class RagChatService {
         return question;
     }
 }
+

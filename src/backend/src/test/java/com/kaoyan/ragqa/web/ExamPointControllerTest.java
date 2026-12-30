@@ -5,6 +5,7 @@ import com.kaoyan.ragqa.service.exampoint.ExamPointService;
 import com.kaoyan.ragqa.web.auth.AuthUser;
 import com.kaoyan.ragqa.web.auth.CurrentUser;
 import com.kaoyan.ragqa.web.dto.ExamPointImportResponse;
+import com.kaoyan.ragqa.web.dto.ExamPointRequest;
 import com.kaoyan.ragqa.web.dto.ExamPointResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -94,6 +97,39 @@ class ExamPointControllerTest {
                 .andExpect(status().isNoContent());
 
         verify(examPointService).delete(7L, 9L);
+    }
+
+    @Test
+    void createReturnsCreatedPoint() throws Exception {
+        when(examPointService.create(eq(7L), any(ExamPointRequest.class)))
+                .thenReturn(new ExamPointResponse(9L, "第2章 > 2.3 线程", "线程切换", "KEY", "重点",
+                        List.of("SINGLE_CHOICE")));
+
+        mockMvc.perform(post("/api/exam-points")
+                        .contentType("application/json")
+                        .content("""
+                                {"knowledgeBaseId":5,"chapterPath":"第2章 > 2.3 线程",
+                                 "pointName":"线程切换","importance":"KEY",
+                                 "questionTypes":["SINGLE_CHOICE"]}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(9))
+                .andExpect(jsonPath("$.pointName").value("线程切换"));
+    }
+
+    @Test
+    void updateReturnsUpdatedPoint() throws Exception {
+        when(examPointService.update(eq(7L), eq(9L), any(ExamPointRequest.class)))
+                .thenReturn(new ExamPointResponse(9L, "第2章 > 2.3 线程", "线程切换（改）", "MASTER",
+                        "掌握", List.of("SINGLE_CHOICE", "CALCULATION")));
+
+        mockMvc.perform(put("/api/exam-points/9")
+                        .contentType("application/json")
+                        .content("""
+                                {"chapterPath":"第2章 > 2.3 线程","pointName":"线程切换（改）",
+                                 "importance":"MASTER","questionTypes":["SINGLE_CHOICE","CALCULATION"]}"""))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pointName").value("线程切换（改）"))
+                .andExpect(jsonPath("$.importanceLabel").value("掌握"));
     }
 
     private static HandlerMethodArgumentResolver currentUserResolver() {

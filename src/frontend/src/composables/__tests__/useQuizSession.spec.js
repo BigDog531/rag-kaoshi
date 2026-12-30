@@ -4,18 +4,43 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useQuizSession } from '../useQuizSession'
 import { useKnowledgeBaseStore } from '../../stores/knowledgeBase'
 
+const routeState = vi.hoisted(() => ({ query: {} }))
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({
+    name: 'quiz',
+    query: routeState.query,
+    get fullPath() {
+      return `/quiz?${JSON.stringify(routeState.query)}`
+    },
+  }),
+}))
+
 vi.mock('../../api/quiz', () => ({
   answerQuestion: vi.fn(),
   deleteQuestion: vi.fn(),
   generateQuestions: vi.fn(),
+  getFacets: vi.fn(),
   getGenerationJob: vi.fn(),
+  getHistory: vi.fn(),
   getOverview: vi.fn(),
   getPractice: vi.fn(),
   getRunningJob: vi.fn(),
+  getWrongQuestions: vi.fn(),
   listWeakPoints: vi.fn(),
 }))
 
-import { deleteQuestion, getOverview, getPractice, getRunningJob, listWeakPoints } from '../../api/quiz'
+import {
+  answerQuestion,
+  deleteQuestion,
+  getFacets,
+  getHistory,
+  getOverview,
+  getPractice,
+  getRunningJob,
+  getWrongQuestions,
+  listWeakPoints,
+} from '../../api/quiz'
 
 let wrapper
 let session
@@ -34,6 +59,7 @@ function practiceOf(...ids) {
 beforeEach(() => {
   localStorage.clear()
   localStorage.setItem('kaoyan-rag-quiz-scope', '5')
+  routeState.query = {}
   const store = useKnowledgeBaseStore()
   store.knowledgeBases.value = [{ id: 5, name: '四大件' }]
   store.selectedKbId.value = '5'
@@ -48,6 +74,26 @@ beforeEach(() => {
     totalQuestions: 2,
   })
   listWeakPoints.mockResolvedValue([])
+  getFacets.mockResolvedValue({
+    subjects: [
+      {
+        name: '数据结构',
+        count: 2,
+        chapters: [{ name: '线性表', count: 2, tags: [{ name: '顺序表', count: 2 }] }],
+      },
+    ],
+  })
+  getWrongQuestions.mockResolvedValue({ total: 0, items: [] })
+  getHistory.mockResolvedValue({
+    total: 0,
+    page: 1,
+    size: 20,
+    correctCount: 0,
+    accuracy: 0,
+    avgDurationMs: 0,
+    items: [],
+  })
+  answerQuestion.mockResolvedValue({ correct: true, correctOption: 'A', explanation: '', sourceQuote: '' })
   getPractice.mockResolvedValue(practiceOf(1, 2))
   getRunningJob.mockResolvedValue(null)
 })
@@ -143,5 +189,104 @@ describe('useQuizSession', () => {
     expect(deleteQuestion).not.toHaveBeenCalled()
     expect(session.practice.value.items.map((item) => item.questionId)).toEqual([1, 2])
     confirmSpy.mockRestore()
+  })
+
+  it('筛选后练习请求带上科目/章节/考点参数', async () => {
+    wrapper = mount(Harness)
+    await flushPromises()
+
+    session.filters.value.subject = '数据结构'
+    session.filters.value.chapter = '线性表'
+    session.filters.value.tag = '顺序表'
+    await session.applyFilters()
+
+    expect(getPractice).toHaveBeenLastCalledWith(5, 10, [], {
+      subject: '数据结构',
+      chapter: '线性表',
+      tag: '顺序表',
+    })
+    expect(getWrongQuestions).toHaveBeenLastCalledWith(
+      5,
+      { subject: '数据结构', chapter: '线性表', tag: '顺序表' },
+      50,
+      0,
+    )
+    expect(getHistory).toHaveBeenLastCalledWith(
+      5,
+      { subject: '数据结构', chapter: '线性表', tag: '顺序表' },
+      1,
+      20,
+    )
+  })
+
+  it('切到错题重练时只传 mode=wrong，答对后刷新错题本与历史', async () => {
+    wrapper = mount(Harness)
+    await flushPromises()
+
+    await session.setMode('wrong')
+
+    expect(getPractice).toHaveBeenLastCalledWith(5, 10, [], { mode: 'wrong' })
+    expect(session.isWrongMode.value).toBe(true)
+
+    await session.choose({ questionId: 1 }, 'B')
+
+    expect(answerQuestion).toHaveBeenCalledWith(1, 'B', expect.any(Number))
+    expect(getWrongQuestions.mock.calls.length).toBeGreaterThan(1)
+  })
+
+  it('清除筛选后回到不带筛选的调用', async () => {
+    wrapper = mount(Harness)
+    await flushPromises()
+    session.filters.value.subject = '数据结构'
+    await session.applyFilters()
+
+    await session.resetFilters()
+
+    expect(session.filters.value).toEqual({ subject: '', chapter: '', tag: '' })
+    expect(getPractice).toHaveBeenLastCalledWith(5, 10, [])
+  })
+
+  it('从学习闭环带考点参数跳转时，进入即按考点拉题', async () => {
+    routeState.query = { kbId: '5', subject: '计算机网络', tag: 'CSMA/CD' }
+    wrapper = mount(Harness)
+    await flushPromises()
+
+    expect(session.filters.value).toEqual({
+      subject: '计算机网络',
+      chapter: '',
+      tag: 'CSMA/CD',
+    })
+    expect(getPractice).toHaveBeenCalledWith(5, 10, [], {
+      subject: '计算机网络',
+      tag: 'CSMA/CD',
+    })
+  })
+
+  it('作答响应里的专项任务进度写入答案结果', async () => {
+    answerQuestion.mockResolvedValueOnce({
+      correct: true,
+      correctOption: 'A',
+      explanation: '',
+      sourceQuote: '',
+      mastery: 1,
+      mastered: false,
+      taskProgress: {
+        taskId: 7,
+        title: '巩固「CSMA/CD」· 数据链路层',
+        completedCount: 3,
+        targetCount: 3,
+        completed: true,
+        feedback: '完成 3 道「CSMA/CD」练习，答对 3 道，正确率 100%；掌握度 0→1',
+      },
+    })
+    wrapper = mount(Harness)
+    await flushPromises()
+
+    await session.choose({ questionId: 1 }, 'A')
+
+    const result = session.answers.value[1].result
+    expect(result.taskProgress.completed).toBe(true)
+    expect(result.taskProgress.completedCount).toBe(3)
+    expect(result.taskProgress.feedback).toContain('掌握度 0→1')
   })
 })

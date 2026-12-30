@@ -3,6 +3,7 @@ package com.kaoyan.ragqa.service.analysis;
 import com.kaoyan.ragqa.repository.AnalysisRepository;
 import com.kaoyan.ragqa.repository.QuizRepository;
 import com.kaoyan.ragqa.service.KnowledgeBaseAccessService;
+import com.kaoyan.ragqa.service.chat.CitationSupport;
 import com.kaoyan.ragqa.service.llm.ChatRequest;
 import com.kaoyan.ragqa.service.llm.ChatResult;
 import com.kaoyan.ragqa.service.llm.LlmCallContext;
@@ -14,10 +15,15 @@ import com.kaoyan.ragqa.service.quiz.QuizReviewScheduler;
 import com.kaoyan.ragqa.service.retrieval.VectorSearchService;
 import com.kaoyan.ragqa.web.dto.AnalysisConfirmRequest;
 import com.kaoyan.ragqa.web.dto.AnalysisConfirmResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisDetailResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisHistoryItemResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisHistoryPageResponse;
 import com.kaoyan.ragqa.web.dto.AnalysisItemResponse;
 import com.kaoyan.ragqa.web.dto.AnalysisRequest;
 import com.kaoyan.ragqa.web.dto.AnalysisResponse;
 import com.kaoyan.ragqa.web.dto.AnalysisSplitResponse;
+import com.kaoyan.ragqa.web.dto.CitationResponse;
+import com.kaoyan.ragqa.web.dto.ConfirmedWeakPointResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
 import com.kaoyan.ragqa.web.dto.SearchResultResponse;
 import org.springframework.http.HttpStatus;
@@ -25,6 +31,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Instant;
@@ -54,10 +61,22 @@ public class AnalysisService {
     static final int MAX_EXTERNAL = 8000;
     static final int MAX_USER_ANSWER = 4000;
     static final int MAX_NOTE = 500;
+    /**
+     * D103：分析要输出逐条判定的长 JSON（最多 8 条 × 原文引用 + 纠错 + 标签），
+     * 默认 2048 对推理型模型会被思考过程吃光导致正文为空；显式给到 4000（不超过常见厂商 4095 上限）。
+     */
+    static final int OUTPUT_MAX_TOKENS = 4000;
     static final int MAX_CONFIRM_INDEXES = 100;
     static final int TOP_K = AnalysisPromptBuilder.MAX_SOURCE_CHUNKS;
+    static final int DEFAULT_PAGE_SIZE = 10;
+    static final int MAX_PAGE_SIZE = 50;
+    static final int MAX_PAGE = 10_000;
     static final String STATUS_PREVIEW = "PREVIEW";
     static final String STATUS_CONFIRMED = "CONFIRMED";
+
+    private static final TypeReference<List<ConfirmedWeakPointResponse>> CONFIRMED_LIST =
+            new TypeReference<>() {
+            };
 
     private static final String NOT_COVERED_SUMMARY =
             "当前知识库未检索到与题目相关的原文，无法判断对错；可换一个知识库或补充资料后重试。";
@@ -200,8 +219,94 @@ public class AnalysisService {
                     wrongCount, now, decision.nextReviewAt()));
         }
 
-        analysisRepository.markConfirmed(analysisId);
+        // 确认那一刻的薄弱点快照存进 confirmed_items：之后刷题把 mastery 改了，
+        // 分析历史仍能还原「当时确认了什么」，不和当前 weak_point 混在一起。
+        List<ConfirmedWeakPointResponse> snapshot = updated.stream()
+                .map(point -> new ConfirmedWeakPointResponse(
+                        point.id(), point.tag(), point.chapterPath(), point.mastery(),
+                        point.wrongCount(), point.nextReviewAt()))
+                .toList();
+        try {
+            analysisRepository.markConfirmed(analysisId, JSON.writeValueAsString(snapshot));
+        }
+        catch (JacksonException ex) {
+            throw new IllegalStateException("已确认薄弱点序列化失败", ex);
+        }
         return new AnalysisConfirmResponse(analysisId, false, updated.size(), updated);
+    }
+
+    /** 最近分析：按时间倒序分页；kbId 可选，为空表示当前用户全部分析记录。 */
+    @Transactional(readOnly = true)
+    public AnalysisHistoryPageResponse listHistory(Long userId, Long knowledgeBaseId,
+                                                   Integer page, Integer size) {
+        int safePage = page == null ? 1 : page;
+        int safeSize = size == null ? DEFAULT_PAGE_SIZE : size;
+        if (safePage < 1 || safePage > MAX_PAGE) {
+            throw badRequest("page 必须在 1.." + MAX_PAGE + " 之间");
+        }
+        if (safeSize < 1 || safeSize > MAX_PAGE_SIZE) {
+            throw badRequest("size 必须在 1.." + MAX_PAGE_SIZE + " 之间");
+        }
+        if (knowledgeBaseId != null) {
+            accessService.requireOwnedKbExists(knowledgeBaseId, userId);
+        }
+        long total = analysisRepository.countByUser(userId, knowledgeBaseId);
+        List<AnalysisHistoryItemResponse> items = analysisRepository
+                .listByUser(userId, knowledgeBaseId, safeSize, (safePage - 1) * safeSize).stream()
+                .map(row -> new AnalysisHistoryItemResponse(
+                        row.id(), row.knowledgeBaseId(), row.knowledgeBaseName(),
+                        row.questionText(), row.verdict(), row.summary(), row.status(),
+                        row.itemCount(), parseConfirmedItems(row.confirmedItemsJson()).size(),
+                        row.createdAt(), row.confirmedAt()))
+                .toList();
+        return new AnalysisHistoryPageResponse(total, safePage, safeSize, items);
+    }
+
+    /** 单条分析详情：原始输入、分析结果、已确认薄弱点快照；越权统一 404。 */
+    @Transactional(readOnly = true)
+    public AnalysisDetailResponse detail(Long userId, Long analysisId) {
+        AnalysisRepository.AnalysisDetailRow detail = analysisRepository
+                .findDetailByIdForUser(analysisId, userId)
+                .orElseThrow(() -> notFound("分析记录不存在"));
+        AnalysisRepository.AnalysisRow row = detail.row();
+        List<AnalysisItemResponse> items = java.util.Arrays.stream(parseItems(row.itemsJson()))
+                .map(item -> new AnalysisItemResponse(
+                        item.index(), item.claim(), item.verdict(), item.sourceQuote(),
+                        item.correction(), item.tag(), item.chapterPath(),
+                        item.chunkId(), item.documentId(), item.fileName()))
+                .toList();
+        List<CitationResponse> citations = CitationSupport.parseCitations(row.citationsJson());
+        return new AnalysisDetailResponse(
+                row.id(), row.knowledgeBaseId(), detail.knowledgeBaseName(),
+                row.questionText(), row.externalAnswer(), row.userAnswer(), row.note(),
+                row.verdict(), row.summary(), row.userAnswerComment(), row.status(),
+                items, citations, parseConfirmedItems(row.confirmedItemsJson()),
+                row.createdAt(), row.confirmedAt());
+    }
+
+    /**
+     * 删除一条分析历史：只删这条分析记录，不回收已写入的薄弱点（薄弱点是独立资产）。
+     * 越权或不存在统一 404。
+     */
+    @Transactional
+    public void deleteHistory(Long userId, Long analysisId) {
+        int deleted = analysisRepository.deleteByIdForUser(analysisId, userId);
+        if (deleted == 0) {
+            throw notFound("分析记录不存在");
+        }
+    }
+
+    private static List<ConfirmedWeakPointResponse> parseConfirmedItems(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<ConfirmedWeakPointResponse> parsed = JSON.readValue(json, CONFIRMED_LIST);
+            return parsed == null ? List.of() : parsed;
+        }
+        catch (JacksonException ex) {
+            throw new IllegalStateException("已确认薄弱点数据损坏", ex);
+        }
     }
 
     private ParsedAnalysis analyzeWithRepair(Long userId, Long knowledgeBaseId,
@@ -211,7 +316,8 @@ public class AnalysisService {
         LlmCallContext context = new LlmCallContext(userId, knowledgeBaseId, null,
                 LlmCallType.ANALYSIS);
         ChatResult first = llmGateway.chat(context,
-                new ChatRequest(AnalysisPromptBuilder.systemPrompt(), userPrompt, null),
+                new ChatRequest(AnalysisPromptBuilder.systemPrompt(), userPrompt, null,
+                        List.of(), OUTPUT_MAX_TOKENS),
                 config);
         try {
             return parser.parse(first.content(), chunks);
@@ -220,7 +326,7 @@ public class AnalysisService {
             ChatResult retry = llmGateway.chat(context,
                     new ChatRequest(AnalysisPromptBuilder.systemPrompt(),
                             AnalysisPromptBuilder.repairPrompt(userPrompt, firstFailure.getMessage()),
-                            null),
+                            null, List.of(), OUTPUT_MAX_TOKENS),
                     config);
             try {
                 return parser.parse(retry.content(), chunks);

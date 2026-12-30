@@ -6,11 +6,15 @@ import com.kaoyan.ragqa.web.auth.AuthUser;
 import com.kaoyan.ragqa.web.auth.CurrentUser;
 import com.kaoyan.ragqa.web.dto.AnalysisConfirmRequest;
 import com.kaoyan.ragqa.web.dto.AnalysisConfirmResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisDetailResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisHistoryItemResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisHistoryPageResponse;
 import com.kaoyan.ragqa.web.dto.AnalysisItemResponse;
 import com.kaoyan.ragqa.web.dto.AnalysisRequest;
 import com.kaoyan.ragqa.web.dto.AnalysisResponse;
 import com.kaoyan.ragqa.web.dto.AnalysisSplitResponse;
 import com.kaoyan.ragqa.web.dto.CitationResponse;
+import com.kaoyan.ragqa.web.dto.ConfirmedWeakPointResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,7 +35,10 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -146,6 +153,73 @@ class AnalysisControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"itemIndexes\":[]}"))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void listReturnsRecentAnalysesWithPagingParams() throws Exception {
+        when(analysisService.listHistory(7L, 5L, 2, 10))
+                .thenReturn(new AnalysisHistoryPageResponse(21, 2, 10, List.of(
+                        new AnalysisHistoryItemResponse(
+                                31L, 5L, "408 资料库", "CSMA/CD 的适用场景是什么？",
+                                "HAS_ERROR", "外部回答写反了", "CONFIRMED", 2, 1,
+                                Instant.parse("2026-11-19T08:00:00Z"),
+                                Instant.parse("2026-11-19T08:01:00Z")))));
+
+        mockMvc.perform(get("/api/analysis")
+                        .param("knowledgeBaseId", "5")
+                        .param("page", "2")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(21))
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.items[0].analysisId").value(31))
+                .andExpect(jsonPath("$.items[0].status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.items[0].confirmedCount").value(1));
+    }
+
+    @Test
+    void detailReturnsOriginalInputResultAndConfirmedSnapshot() throws Exception {
+        when(analysisService.detail(7L, 31L)).thenReturn(new AnalysisDetailResponse(
+                31L, 5L, "408 资料库",
+                "CSMA/CD 的适用场景是什么？", "CSMA/CD 用于无线局域网。", "共享介质。", "某 AI 的回答",
+                "HAS_ERROR", "外部回答把 CSMA/CD 与 CSMA/CA 写反了。", "注意共享介质前提。",
+                "CONFIRMED",
+                List.of(new AnalysisItemResponse(
+                        0, "CSMA/CD 用于无线局域网", "ERROR", "CSMA/CD 用于半双工共享式以太网",
+                        "CSMA/CD 用于半双工共享式以太网", "差错控制", "第3章 > 3.4 差错控制",
+                        11L, 12L, "第3章 数据链路层.md")),
+                List.of(new CitationResponse(1, 11L, 12L, "第3章 数据链路层.md",
+                        "CSMA/CD 用于半双工共享式以太网", 0.93)),
+                List.of(new ConfirmedWeakPointResponse(
+                        9L, "差错控制", "第3章 > 3.4 差错控制", 0, 1,
+                        Instant.parse("2026-11-20T08:00:00Z"))),
+                Instant.parse("2026-11-19T08:00:00Z"),
+                Instant.parse("2026-11-19T08:01:00Z")));
+
+        mockMvc.perform(get("/api/analysis/31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.question").value("CSMA/CD 的适用场景是什么？"))
+                .andExpect(jsonPath("$.externalAnswer").value("CSMA/CD 用于无线局域网。"))
+                .andExpect(jsonPath("$.items[0].verdict").value("ERROR"))
+                .andExpect(jsonPath("$.confirmedItems[0].tag").value("差错控制"))
+                .andExpect(jsonPath("$.confirmedItems[0].wrongCount").value(1));
+    }
+
+    @Test
+    void detailReturnsNotFoundForUnknownAnalysis() throws Exception {
+        when(analysisService.detail(7L, 999L)).thenThrow(
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "分析记录不存在"));
+
+        mockMvc.perform(get("/api/analysis/999"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void deleteReturnsNoContent() throws Exception {
+        mockMvc.perform(delete("/api/analysis/31"))
+                .andExpect(status().isNoContent());
+
+        verify(analysisService).deleteHistory(7L, 31L);
     }
 
     /** standaloneSetup 不经过 AuthInterceptor，这里补一个固定登录用户的解析器。 */

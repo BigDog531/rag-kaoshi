@@ -1,0 +1,47 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>02 现代软件工程与 AI 使用</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>AI 赋能软件工程：AI 做了什么，人改了什么，怎么验证</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 400 }}>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8' }}>AI 参与</Text>
+                <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 4 }}>需求分析 → 设计 → 开发 → 测试 → 文档</Text>
+                <Box style={{ height: 1, background: '#E5E7EB', marginTop: 10, marginBottom: 10 }} />
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55 }}>需求梳理：用户故事、优先级与砍需求草案。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>架构与接口：分层、23 张表（V1–V20）、77 个接口。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>编码：后端 370 个 Java 源文件、前端 11 个页面与学习闭环。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>测试：后端全量 639 项（CI 614）、前端 36 项；145/145 全功能验收脚本。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>审查与文档：代码走查、安全核查、工程文档初稿。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#1E4FA8' }}>人负责</Text>
+                <Text style={{ fontSize: 16, color: '#4A5568', marginTop: 4 }}>定范围、做取舍、验真伪</Text>
+                <Box style={{ height: 1, background: '#E5E7EB', marginTop: 10, marginBottom: 10 }} />
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55 }}>拍板范围：砍公网 / PWA / OCR，保最小闭环与交付物。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>真实用户视角：408 备考场景、错题复习节奏、演示流程。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>纠错与澄清：Edge 最小化误判、未覆盖误判 grounded、口语拆分、推理模型空正文。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>拍板技术取舍：pgvector、本地模型、不引 Swagger。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>拒绝把 AI 结论直接当完成，逐轮验收。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', border: '1px solid #3D7BD9', borderRadius: 12, padding: '12px 20px' }}>
+                <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C' }}>怎么验证</Text>
+                <Text style={{ fontSize: 16, color: '#1E4FA8', marginTop: 4 }}>每轮都有可复查的证据</Text>
+                <Box style={{ height: 1, background: '#D6DCE5', marginTop: 10, marginBottom: 10 }} />
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55 }}>测试门禁：全量测试通过才算完成，失败项如实写「不适用 + 原因」。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>真实运行：Docker 重建 + 浏览器截图，控制台无报错。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>质量证据：80 题金标审计、压测报告、docs/proof 证据目录。</Text>
+                <Text style={{ fontSize: 16, color: '#1A2230', lineHeight: 1.55, marginTop: 8 }}>决策留痕：DECISIONS 每轮 7 字段，编号 D01–D106；验收报告逐轮更新。</Text>
+            </Box>
+        </Box>
+        <Box style={{ height: 65, background: '#0E3F8C', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#FFFFFF' }}>AI 是生产力，不是验收标准：产出必须过测试、审查和真实运行三道门。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>08 / 14</Text>
+    </Box>
+</Slide>

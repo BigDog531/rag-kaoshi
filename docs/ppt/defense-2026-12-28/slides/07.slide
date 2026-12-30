@@ -1,0 +1,33 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>02 现代软件工程与 AI 使用 · 7 字段决策留痕 D01–D106</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>关键设计决策：选了什么，备选差在哪</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column' }}>
+        <Table
+            style={{ width: 1160, height: 481 }}
+            defaultTextStyle={{ fontSize: 15, color: '#1A2230', textAlign: 'left' }}
+            defaultParagraphStyle={{ textAlign: 'left', lineHeight: 1.3 }}
+            defaultCellStyle={{ border: { left: { width: 1, color: '#E5E7EB' }, right: { width: 1, color: '#E5E7EB' }, top: { width: 1, color: '#E5E7EB' }, bottom: { width: 1, color: '#E5E7EB' } }, padding: '6px 10px' }}
+            cells={[
+                [
+                    { text: '决策点', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                    { text: '当前选择', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                    { text: '备选方案与差距', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                    { text: '结果 / 证据', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                ],
+                ['向量库', 'PostgreSQL + pgvector（HNSW 余弦）', '独立向量库 Milvus / Chroma：多一个运维组件，1400 块规模用不上', '与 23 张表同库事务和备份；检索 P95 261ms'],
+                [{ text: 'Embedding', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '本地 ONNX bge-small-zh-v1.5（512 维）', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '云端 Embedding API：按量计费，资料要出本机', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '零调用成本、离线可跑；API 兜底可切换', cellStyle: { background: { color: '#F7F9FC' } } }],
+                ['分块策略', '400 字 / 重叠 60 / 最小 80', '按 token 或语义切分：实现复杂，需额外模型或分词依赖', '实测 400 字最坏 402 token，距 512 上限仍有余量'],
+                [{ text: '检索增强', cellStyle: { background: { color: '#F7F9FC' } } }, { text: 'Top-K 8 + 相邻扩展 + 多题拆分 Top-3', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '只调大 Top-K：噪声多且挤占配额；重排模型：成本高、收益未验证', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '80 题金标 recall@8 100%、recall@3 95%', cellStyle: { background: { color: '#F7F9FC' } } }],
+                ['语义缓存', '精确哈希 + 向量相似 0.95，仅首轮生效', 'Redis 缓存：多一个组件；不做缓存：重复问题重复烧 token', '10 组同义问法校准；命中 0 token'],
+                [{ text: '限流信任', cellStyle: { background: { color: '#F7F9FC' } } }, { text: 'Nginx 覆盖 XFF + 后端可信代理白名单', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '只改后端取最右段：Docker 网关也在私网，仍可能采信伪造段；直接忽略 XFF：全员共用一个桶', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '1.31s 内 160 个轮换伪造头请求 → 119 个 429', cellStyle: { background: { color: '#F7F9FC' } } }],
+            ]}
+        />
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>07 / 14</Text>
+    </Box>
+</Slide>

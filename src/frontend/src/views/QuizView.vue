@@ -4,13 +4,24 @@ import { useQuizSession } from '../composables/useQuizSession'
 
 const {
   ALL_SCOPE,
+  MODE_WRONG,
   scope,
   knowledgeBases,
   loadingKbs,
+  filters,
+  subjectOptions,
+  chapterOptions,
+  tagOptions,
+  hasActiveFilter,
+  isWrongMode,
   overview,
   weakPoints,
   practice,
   answers,
+  wrongQuestions,
+  wrongLoading,
+  history,
+  historyLoading,
   loading,
   refreshingPractice,
   deletingQuestionId,
@@ -31,6 +42,11 @@ const {
   jobPercent,
   refreshPage,
   loadWeakPoints,
+  loadWrongQuestions,
+  loadHistory,
+  applyFilters,
+  resetFilters,
+  setMode,
   refreshPractice,
   generate,
   continuePolling,
@@ -39,6 +55,7 @@ const {
   optionClass,
   masteryLabel,
   formatTime,
+  formatDuration,
 } = useQuizSession()
 </script>
 
@@ -85,6 +102,74 @@ const {
 
     <p v-if="error" class="message error">{{ error }}</p>
     <p v-if="notice" class="message success">{{ notice }}</p>
+
+    <section v-if="hasScope" class="card quiz-card">
+      <div class="section-header">
+        <h3>筛选与模式</h3>
+        <button
+          v-if="hasActiveFilter"
+          class="ghost-button"
+          type="button"
+          :disabled="loading"
+          @click="resetFilters"
+        >
+          清除筛选
+        </button>
+      </div>
+      <div class="quiz-filters">
+        <div class="field">
+          <label class="field-label" for="quiz-subject">科目</label>
+          <select id="quiz-subject" v-model="filters.subject" :disabled="loading">
+            <option value="">全部科目</option>
+            <option v-for="item in subjectOptions" :key="item.name" :value="item.name">
+              {{ item.name }}（{{ item.count }}）
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="quiz-chapter">章节</label>
+          <select id="quiz-chapter" v-model="filters.chapter" :disabled="loading">
+            <option value="">全部章节</option>
+            <option v-for="item in chapterOptions" :key="item.name" :value="item.name">
+              {{ item.name }}（{{ item.count }}）
+            </option>
+          </select>
+        </div>
+        <div class="field">
+          <label class="field-label" for="quiz-tag">考点</label>
+          <select id="quiz-tag" v-model="filters.tag" :disabled="loading">
+            <option value="">全部考点</option>
+            <option v-for="item in tagOptions" :key="item.name" :value="item.name">
+              {{ item.name }}（{{ item.count }}）
+            </option>
+          </select>
+        </div>
+        <button class="ghost-button" type="button" :disabled="loading" @click="applyFilters">
+          应用筛选
+        </button>
+      </div>
+      <div class="quiz-mode-switch">
+        <button
+          class="ghost-button"
+          :class="{ active: !isWrongMode }"
+          type="button"
+          :disabled="loading || generating"
+          @click="setMode('smart')"
+        >
+          正常练习
+        </button>
+        <button
+          class="ghost-button"
+          :class="{ active: isWrongMode }"
+          type="button"
+          :disabled="loading || generating"
+          @click="setMode(MODE_WRONG)"
+        >
+          错题重练
+        </button>
+        <span class="hint">筛选只作用于当前知识库范围内的题目；错题重练只出最近一次答错的题。</span>
+      </div>
+    </section>
 
     <section v-if="generating || job" class="card quiz-card">
       <div class="section-header">
@@ -146,10 +231,15 @@ const {
     <section v-if="hasScope" class="card quiz-card">
       <div class="section-header">
         <div>
-          <h3>今日练习</h3>
+          <h3>{{ isWrongMode ? '错题重练' : '今日练习' }}</h3>
           <p class="hint">
-            到期复习优先（{{ practice.dueCount }} 个标签），不足用未作答新题补足；已答
-            {{ answeredCount }} / {{ practice.items.length }}。
+            <template v-if="isWrongMode">
+              从错题本里挑最近一次答错的题重练（{{ practice.dueCount }} 个待复习标签）；答对后自动移出错题本。
+            </template>
+            <template v-else>
+              到期复习优先（{{ practice.dueCount }} 个标签），不足用未作答新题补足；已答
+              {{ answeredCount }} / {{ practice.items.length }}。
+            </template>
           </p>
         </div>
         <button
@@ -163,7 +253,11 @@ const {
 
       <p v-if="loading" class="hint">加载中…</p>
       <p v-else-if="!practice.items.length" class="hint">
-        还没有可练习的题目。先点上方「生成题目」，或等待资料解析完成。
+        {{
+          isWrongMode
+            ? '当前筛选下没有待重练的错题。先做几道题，答错的题会进入错题本。'
+            : '还没有可练习的题目。先点上方「生成题目」，或等待资料解析完成。'
+        }}
       </p>
 
       <article
@@ -174,9 +268,10 @@ const {
         <div class="quiz-question-head">
           <span class="quiz-index">第 {{ index + 1 }} 题</span>
           <span class="badge" :class="item.review ? 'badge-chunked' : 'badge-pending'">
-            {{ item.review ? '到期复习' : '新题' }}
+            {{ item.review ? '到期复习' : isWrongMode ? '错题重练' : '新题' }}
           </span>
           <span class="badge badge-indexed">{{ item.tag }}</span>
+          <span v-if="item.subject" class="hint">{{ item.subject }} · {{ item.chapter }}</span>
           <span v-if="item.sourceDeleted" class="badge badge-failed">来源已删除</span>
           <span v-if="item.chapterPath" class="hint">{{ item.chapterPath }}</span>
           <button
@@ -252,8 +347,153 @@ const {
               掌握度归零，明天会再次安排这个考点的复习。
             </template>
           </p>
+          <div
+            v-if="answers[item.questionId].result.taskProgress"
+            class="quiz-task-progress"
+          >
+            <p class="quiz-task-progress-head">
+              <span class="badge badge-chunked">专项任务</span>
+              <strong>{{ answers[item.questionId].result.taskProgress.title }}</strong>
+              <span class="hint">
+                进度 {{ answers[item.questionId].result.taskProgress.completedCount }} /
+                {{ answers[item.questionId].result.taskProgress.targetCount }}
+              </span>
+            </p>
+            <p
+              v-if="answers[item.questionId].result.taskProgress.feedback"
+              class="message success"
+            >
+              {{ answers[item.questionId].result.taskProgress.feedback }}
+            </p>
+            <RouterLink
+              v-if="answers[item.questionId].result.taskProgress.completed"
+              to="/learning"
+              class="link-button"
+            >
+              查看学习闭环反馈
+            </RouterLink>
+          </div>
         </div>
       </article>
+    </section>
+
+    <section v-if="hasScope" class="card quiz-card">
+      <div class="section-header">
+        <div>
+          <h3>我的错题</h3>
+          <p class="hint">
+            共 {{ wrongQuestions.total }} 道；每题只看最近一次作答，最近一次答错才留在错题本，重练答对自动移出。
+          </p>
+        </div>
+        <button class="ghost-button" :disabled="wrongLoading" @click="loadWrongQuestions">
+          刷新
+        </button>
+      </div>
+      <p v-if="wrongLoading" class="hint">加载中…</p>
+      <p v-else-if="!wrongQuestions.items.length" class="hint">当前没有错题。继续保持。</p>
+      <div v-else class="quiz-wrong-list">
+        <details
+          v-for="item in wrongQuestions.items"
+          :key="item.questionId"
+          class="quiz-wrong-item"
+        >
+          <summary>
+            <span class="badge badge-failed">错 {{ item.wrongCount }} 次</span>
+            <span class="badge badge-indexed">{{ item.tag }}</span>
+            <span v-if="item.subject" class="hint">{{ item.subject }} · {{ item.chapter }}</span>
+            <span class="quiz-wrong-stem">{{ item.stem }}</span>
+          </summary>
+          <div class="quiz-wrong-body">
+            <p class="quiz-stem">{{ item.stem }}</p>
+            <ul class="quiz-wrong-options">
+              <li v-for="option in item.options" :key="option.key">
+                <strong>{{ option.key }}.</strong> {{ option.text }}
+              </li>
+            </ul>
+            <p class="message error">你上次选了 {{ item.selectedOption || '—' }}，正确答案是 {{ item.correctOption }}</p>
+            <p class="quiz-explanation">{{ item.explanation }}</p>
+            <blockquote class="quiz-quote">
+              <p class="quiz-quote-label">原文依据</p>
+              <p>{{ item.sourceQuote }}</p>
+              <p class="hint">
+                {{ item.sourceFileName }}
+                <span v-if="item.sourceDeleted">（来源已删除，以下为出题时快照）</span>
+              </p>
+            </blockquote>
+            <p class="hint">最近答错时间：{{ formatTime(item.lastWrongAt) }}</p>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <section v-if="hasScope" class="card quiz-card">
+      <div class="section-header">
+        <div>
+          <h3>作答历史</h3>
+          <p class="hint">
+            共 {{ history.total }} 条，答对 {{ history.correctCount }} 条，正确率
+            {{ (history.accuracy * 100).toFixed(1) }}%，平均用时
+            {{ formatDuration(history.avgDurationMs) }}。
+          </p>
+        </div>
+        <button class="ghost-button" :disabled="historyLoading" @click="loadHistory(history.page || 1)">
+          刷新
+        </button>
+      </div>
+      <p v-if="historyLoading" class="hint">加载中…</p>
+      <p v-else-if="!history.items.length" class="hint">还没有作答记录。做完题目后会出现在这里。</p>
+      <template v-else>
+        <div class="table-scroll">
+          <table class="user-table">
+            <thead>
+              <tr>
+                <th>题目</th>
+                <th>科目 / 章节</th>
+                <th>结果</th>
+                <th>用时</th>
+                <th>作答时间</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="item in history.items" :key="item.recordId">
+                <td>
+                  <span class="user-name">{{ item.stem }}</span>
+                  <div class="hint">{{ item.tag }}</div>
+                </td>
+                <td class="hint">{{ item.subject || '—' }} / {{ item.chapter || '—' }}</td>
+                <td>
+                  <span class="badge" :class="item.correct ? 'badge-indexed' : 'badge-failed'">
+                    {{ item.correct ? '答对' : `答错（选 ${item.selectedOption}，应选 ${item.correctOption}）` }}
+                  </span>
+                </td>
+                <td class="hint">{{ formatDuration(item.durationMs) }}</td>
+                <td class="hint">{{ formatTime(item.answeredAt) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="quiz-pager">
+          <button
+            class="ghost-button"
+            type="button"
+            :disabled="historyLoading || (history.page || 1) <= 1"
+            @click="loadHistory((history.page || 1) - 1)"
+          >
+            上一页
+          </button>
+          <span class="hint">
+            第 {{ history.page || 1 }} / {{ Math.max(1, Math.ceil(history.total / (history.size || 20))) }} 页
+          </span>
+          <button
+            class="ghost-button"
+            type="button"
+            :disabled="historyLoading || (history.page || 1) * (history.size || 20) >= history.total"
+            @click="loadHistory((history.page || 1) + 1)"
+          >
+            下一页
+          </button>
+        </div>
+      </template>
     </section>
 
     <section v-if="hasScope" class="card quiz-card">
@@ -310,6 +550,32 @@ const {
 .quiz-toolbar .field {
   flex: 1;
   min-width: 180px;
+}
+
+.quiz-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.quiz-filters .field {
+  flex: 1;
+  min-width: 150px;
+}
+
+.quiz-mode-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.quiz-mode-switch .ghost-button.active {
+  border-color: var(--accent);
+  background: var(--accent-bg);
+  color: var(--accent);
 }
 
 .quiz-stats {
@@ -460,5 +726,70 @@ const {
 .quiz-mastery {
   font-size: 13px;
   color: var(--text);
+}
+
+.quiz-task-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent-border);
+  border-radius: 10px;
+  background: var(--accent-bg);
+}
+
+.quiz-task-progress-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--text-h);
+}
+
+.quiz-wrong-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quiz-wrong-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+}
+
+.quiz-wrong-item summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.quiz-wrong-stem {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.quiz-wrong-body {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.quiz-wrong-options {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text);
+  line-height: 1.7;
+}
+
+.quiz-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
 }
 </style>

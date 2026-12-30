@@ -20,6 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -141,6 +142,33 @@ class ChatHistoryControllerTest {
                 .andExpect(jsonPath("$[0].citations", hasSize(0)));
     }
 
+    /** D101：旧库里「自述未覆盖却挂着引用」的回答，刷新回读时引用必须清空。 */
+    @Test
+    void storedUncoveredAnswerDropsLegacyCitationsOnRead() throws Exception {
+        long sessionId = createSession("旧未覆盖会话");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.USER, "量子计算 Shor 算法复杂度", "[]");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.ASSISTANT,
+                "【结论】知识库未覆盖本题的直接答案（模型知识，资料未覆盖）。\n【资料】[1] CSMA/CD 片段", CITED);
+
+        mockMvc.perform(get("/api/sessions/{sessionId}/messages", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].role").value("ASSISTANT"))
+                .andExpect(jsonPath("$[1].citations", hasSize(0)))
+                .andExpect(jsonPath("$[1].content").value(org.hamcrest.Matchers.not(
+                        org.hamcrest.Matchers.containsString("[1]"))));
+    }
+
+    /** 正常带引用的历史回答不受影响，避免一刀切把引用全清掉。 */
+    @Test
+    void storedGroundedAnswerKeepsCitationsOnRead() throws Exception {
+        long sessionId = createSession("正常引用会话");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.ASSISTANT, "先听后发[1]", CITED);
+
+        mockMvc.perform(get("/api/sessions/{sessionId}/messages", sessionId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].citations", hasSize(1)));
+    }
+
     @Test
     void rejectsUnknownSession() throws Exception {
         mockMvc.perform(get("/api/sessions/{sessionId}/messages", 999_999L))
@@ -188,6 +216,109 @@ class ChatHistoryControllerTest {
         mockMvc.perform(delete("/api/sessions/{sessionId}", 999_999L))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.message").value("资源不存在"));
+    }
+
+    @Test
+    void listIncludesUpdatedAtAndSupportsOffsetPaging() throws Exception {
+        long first = createSession("第一页会话");
+        long second = createSession("第二页会话");
+        long third = createSession("第三页会话");
+
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("limit", "2")
+                        .param("offset", "0"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(2)))
+                .andExpect(jsonPath("$[0].sessionId").value(third))
+                .andExpect(jsonPath("$[0].updatedAt").isString())
+                .andExpect(jsonPath("$[1].sessionId").value(second));
+
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("limit", "2")
+                        .param("offset", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].sessionId").value(first));
+    }
+
+    @Test
+    void searchMatchesTitleAndMessageContent() throws Exception {
+        long byTitle = createSession("网络层路由协议笔记");
+        long byMessage = createSession("随便聊聊");
+        chatMessageJdbcRepository.insert(byMessage, MessageRole.USER, "CSMA/CD 怎么冲突检测", "[]");
+        createSession("无关会话");
+
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("q", "路由"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].sessionId").value(byTitle));
+
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("q", "csma"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].sessionId").value(byMessage));
+    }
+
+    @Test
+    void searchEscapesLikeWildcards() throws Exception {
+        long percent = createSession("100%通过率");
+        createSession("100分通过率");
+
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("q", "100%"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(1)))
+                .andExpect(jsonPath("$[0].sessionId").value(percent));
+    }
+
+    @Test
+    void rejectsBadOffsetOrSearchLength() throws Exception {
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("offset", "-1"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("q", "字".repeat(101)))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void renameUpdatesTitleAndKeepsMessages() throws Exception {
+        long sessionId = createSession("旧标题");
+        chatMessageJdbcRepository.insert(sessionId, MessageRole.USER, "问题", "[]");
+
+        mockMvc.perform(put("/api/sessions/{sessionId}", sessionId)
+                        .contentType("application/json")
+                        .content("{\"title\":\"  新标题  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sessionId").value(sessionId))
+                .andExpect(jsonPath("$.title").value("新标题"))
+                .andExpect(jsonPath("$.messageCount").value(1))
+                .andExpect(jsonPath("$.updatedAt").isString());
+
+        mockMvc.perform(get("/api/knowledge-bases/{kbId}/sessions", knowledgeBaseId)
+                        .param("q", "新标题"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").value("新标题"));
+    }
+
+    @Test
+    void renameRejectsBlankTooLongAndUnknownSession() throws Exception {
+        long sessionId = createSession("旧标题");
+        mockMvc.perform(put("/api/sessions/{sessionId}", sessionId)
+                        .contentType("application/json")
+                        .content("{\"title\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("会话标题不能为空"));
+        mockMvc.perform(put("/api/sessions/{sessionId}", sessionId)
+                        .contentType("application/json")
+                        .content("{\"title\":\"" + "字".repeat(101) + "\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/sessions/{sessionId}", 999_999L)
+                        .contentType("application/json")
+                        .content("{\"title\":\"新标题\"}"))
+                .andExpect(status().isNotFound());
     }
 
     private long createSession(String title) {

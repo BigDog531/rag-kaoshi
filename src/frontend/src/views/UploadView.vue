@@ -23,6 +23,7 @@ const POLL_TIMEOUT_MS = 120_000
 // 自动入库时 CHUNKED 只是中间态，给一段时间继续等 INDEXED；
 // 关闭自动入库或超大文件超时后仍停在 CHUNKED，按终态收尾。
 const CHUNKED_GRACE_MS = 10_000
+const MAX_FILE_BYTES = 20 * 1024 * 1024
 
 const {
   knowledgeBases,
@@ -31,22 +32,26 @@ const {
   load: loadKnowledgeBases,
 } = useKnowledgeBaseStore()
 
-const selectedFile = ref(null)
+// 多文件上传队列：每个文件独立状态（等待 / 上传中 / 成功 / 失败），
+// 串行上传避免同时压满后端解析队列，单个失败不影响后面的文件，可单独重试。
+const queue = ref([])
 const uploading = ref(false)
-const progress = ref(0)
-const result = ref(null)
-const error = ref('')
+let queueSeq = 0
 
 const documents = ref([])
 const loadingDocuments = ref(false)
 const actionError = ref('')
 const pollTimedOut = ref(false)
-const activeDocumentId = ref(null)
 
-let pollTimer = null
+// documentId -> { timer, deadline, chunkedSince, documentId }
+const pollers = new Map()
+let pollerSeq = 0
 
+const pendingCount = computed(
+  () => queue.value.filter((item) => item.status === 'waiting' || item.status === 'failed').length,
+)
 const canUpload = computed(
-  () => !!selectedKbId.value && !!selectedFile.value && !uploading.value,
+  () => !!selectedKbId.value && pendingCount.value > 0 && !uploading.value,
 )
 
 onMounted(async () => {
@@ -54,20 +59,44 @@ onMounted(async () => {
   await loadDocuments()
 })
 
-onBeforeUnmount(stopPolling)
+onBeforeUnmount(stopAllPollers)
 
 watch(selectedKbId, () => {
-  stopPolling()
-  result.value = null
+  stopAllPollers()
   pollTimedOut.value = false
   loadDocuments()
 })
 
 function onFileChange(event) {
-  selectedFile.value = event.target.files[0] ?? null
-  result.value = null
-  error.value = ''
-  progress.value = 0
+  const files = Array.from(event.target.files ?? [])
+  if (!files.length) return
+  const existing = new Set(queue.value.map((item) => `${item.name}:${item.size}:${item.lastModified}`))
+  const added = []
+  for (const file of files) {
+    const key = `${file.name}:${file.size}:${file.lastModified}`
+    if (existing.has(key)) continue
+    existing.add(key)
+    const item = {
+      id: ++queueSeq,
+      file,
+      name: file.name,
+      size: file.size,
+      lastModified: file.lastModified,
+      status: file.size > MAX_FILE_BYTES ? 'failed' : 'waiting',
+      progress: 0,
+      documentId: null,
+      duplicate: false,
+      uploadStatus: '',
+      chunkCount: undefined,
+      errorMessage: '',
+      error: file.size > MAX_FILE_BYTES ? '文件超过 20MB，请压缩或拆分后再上传' : '',
+    }
+    queue.value.push(item)
+    added.push(item)
+  }
+  // 清空 input，允许再次选择同名文件（例如重试）
+  event.target.value = ''
+  return added
 }
 
 function formatSize(bytes) {
@@ -84,27 +113,93 @@ function statusClass(status) {
   return `badge-${String(status).toLowerCase()}`
 }
 
-async function upload() {
+function queueStatusLabel(item) {
+  if (item.status === 'waiting') return '待上传'
+  if (item.status === 'uploading') return item.progress < 100 ? `上传中 ${item.progress}%` : '上传完成，解析中'
+  if (item.status === 'success') return '已上传'
+  return '上传失败'
+}
+
+function queueStatusClass(item) {
+  if (item.status === 'success') return 'badge-indexed'
+  if (item.status === 'failed') return 'badge-failed'
+  if (item.status === 'uploading') return 'badge-parsing'
+  return 'badge-pending'
+}
+
+/** 批量上传：串行处理所有待上传和失败的文件；单个失败只标记该文件，不中断队列。 */
+async function uploadAll() {
   if (!canUpload.value) return
-
   uploading.value = true
-  progress.value = 0
-  result.value = null
-  error.value = ''
-
+  actionError.value = ''
+  const kbId = selectedKbId.value
   try {
-    const body = await uploadDocument(selectedKbId.value, selectedFile.value, (value) => {
-      progress.value = value
-    })
-    progress.value = 100
-    result.value = body
+    for (const item of queue.value) {
+      if (selectedKbId.value !== kbId) break
+      if (item.status !== 'waiting' && item.status !== 'failed') continue
+      await uploadOne(item, kbId)
+    }
+  } finally {
+    uploading.value = false
     await loadDocuments()
-    startPolling(body.documentId)
+  }
+}
+
+async function uploadOne(item, kbId) {
+  item.status = 'uploading'
+  item.progress = 0
+  item.error = ''
+  item.errorMessage = ''
+  item.documentId = null
+  try {
+    const body = await uploadDocument(kbId, item.file, (value) => {
+      item.progress = value
+    })
+    item.progress = 100
+    item.status = 'success'
+    item.documentId = body.documentId
+    item.duplicate = body.duplicate === true
+    item.uploadStatus = body.status
+    item.chunkCount = body.chunkCount
+    item.errorMessage = body.errorMessage || ''
+    if (selectedKbId.value === kbId) {
+      startPolling(item.documentId, (status) => {
+        item.uploadStatus = status.status
+        item.chunkCount = status.chunkCount
+        item.errorMessage = status.errorMessage || ''
+      })
+    }
   } catch (e) {
-    error.value = e.message || '上传失败'
+    item.status = 'failed'
+    item.error = e.message || '上传失败'
+  }
+}
+
+/** 失败文件单独重试：只重传这一个文件，不影响其他文件状态。 */
+async function retryOne(item) {
+  if (uploading.value || !selectedKbId.value || item.status === 'uploading') return
+  uploading.value = true
+  actionError.value = ''
+  try {
+    await uploadOne(item, selectedKbId.value)
+    await loadDocuments()
   } finally {
     uploading.value = false
   }
+}
+
+async function upload() {
+  return uploadAll()
+}
+
+function removeFromQueue(item) {
+  if (item.status === 'uploading') return
+  queue.value = queue.value.filter((row) => row.id !== item.id)
+  if (item.documentId) stopPolling(item.documentId)
+}
+
+function clearFinished() {
+  queue.value = queue.value.filter((item) => item.status === 'waiting' || item.status === 'uploading')
 }
 
 async function loadDocuments() {
@@ -123,37 +218,38 @@ async function loadDocuments() {
   }
 }
 
-/** 轮询单文档状态：1 秒一次、串行执行，进入终态或超时后停止。 */
-function startPolling(documentId) {
-  stopPolling()
-  activeDocumentId.value = documentId
-  pollTimedOut.value = false
-  const deadline = Date.now() + POLL_TIMEOUT_MS
-  let chunkedSince = null
+/**
+ * 轮询单文档状态：1 秒一次；每个被跟踪的文档独立计时，互不阻塞。
+ * 文档进入终态后刷新列表并停止该文档的轮询。
+ */
+function startPolling(documentId, onUpdate) {
+  stopPolling(documentId)
+  const token = ++pollerSeq
+  const state = {
+    token,
+    documentId,
+    deadline: Date.now() + POLL_TIMEOUT_MS,
+    chunkedSince: null,
+    onUpdate,
+  }
+  pollers.set(documentId, state)
 
   const tick = async () => {
-    if (activeDocumentId.value !== documentId) return
-    if (Date.now() > deadline) {
+    const current = pollers.get(documentId)
+    if (!current || current.token !== token) return
+    if (Date.now() > current.deadline) {
       pollTimedOut.value = true
-      activeDocumentId.value = null
+      pollers.delete(documentId)
       return
     }
-
     let terminal = false
     try {
       const status = await documentStatus(documentId)
-      result.value = {
-        ...(result.value ?? {}),
-        documentId,
-        fileName: status.fileName,
-        status: status.status,
-        chunkCount: status.chunkCount,
-        errorMessage: status.errorMessage,
-      }
+      current.onUpdate?.(status)
       terminal = TERMINAL_STATUSES.includes(status.status)
       if (status.status === 'CHUNKED') {
-        if (chunkedSince === null) chunkedSince = Date.now()
-        terminal = Date.now() - chunkedSince >= CHUNKED_GRACE_MS
+        if (current.chunkedSince === null) current.chunkedSince = Date.now()
+        terminal = Date.now() - current.chunkedSince >= CHUNKED_GRACE_MS
       }
       if (terminal) {
         await loadDocuments()
@@ -161,35 +257,30 @@ function startPolling(documentId) {
     } catch {
       // 单次网络抖动不终止轮询
     }
-
     if (terminal) {
-      activeDocumentId.value = null
+      pollers.delete(documentId)
       return
     }
-    if (activeDocumentId.value === documentId) {
-      pollTimer = setTimeout(tick, POLL_INTERVAL_MS)
+    const latest = pollers.get(documentId)
+    if (latest && latest.token === token) {
+      latest.timer = setTimeout(tick, POLL_INTERVAL_MS)
     }
   }
 
   tick()
 }
 
-function stopPolling() {
-  if (pollTimer) {
-    clearTimeout(pollTimer)
-    pollTimer = null
-  }
-  activeDocumentId.value = null
+function stopPolling(documentId) {
+  const state = pollers.get(documentId)
+  if (state?.timer) clearTimeout(state.timer)
+  pollers.delete(documentId)
 }
 
-function trackDocument(document) {
-  result.value = {
-    documentId: document.documentId,
-    fileName: document.fileName,
-    status: document.status,
-    chunkCount: document.chunkCount,
-    errorMessage: document.errorMessage,
+function stopAllPollers() {
+  for (const state of pollers.values()) {
+    if (state.timer) clearTimeout(state.timer)
   }
+  pollers.clear()
 }
 
 async function reparse(documentId) {
@@ -197,8 +288,7 @@ async function reparse(documentId) {
   pollTimedOut.value = false
   try {
     await reparseDocument(documentId)
-    const document = documents.value.find((item) => item.documentId === documentId)
-    if (document) trackDocument(document)
+    await loadDocuments()
     startPolling(documentId)
   } catch (e) {
     actionError.value = errorMessage(e, '重解析失败')
@@ -211,12 +301,7 @@ async function removeDocument(document) {
   actionError.value = ''
   try {
     await deleteDocument(document.documentId)
-    if (activeDocumentId.value === document.documentId) {
-      stopPolling()
-    }
-    if (result.value?.documentId === document.documentId) {
-      result.value = null
-    }
+    stopPolling(document.documentId)
     await loadDocuments()
   } catch (e) {
     actionError.value = errorMessage(e, '删除失败')
@@ -243,40 +328,75 @@ async function removeDocument(document) {
       </label>
 
       <label class="field file-field">
-        <span class="field-label">选择文件</span>
-        <input type="file" accept=".pdf,.docx,.pptx,.md,.txt" :disabled="uploading" @change="onFileChange" />
-        <span v-if="selectedFile" class="hint">
-          {{ selectedFile.name }}（{{ formatSize(selectedFile.size) }}）
+        <span class="field-label">选择文件（可多选）</span>
+        <input
+          type="file"
+          multiple
+          accept=".pdf,.docx,.pptx,.md,.txt"
+          :disabled="uploading"
+          @change="onFileChange"
+        />
+        <span class="hint">
+          支持 .pdf / .docx / .pptx / .md / .txt，单文件不超过 20MB；可一次选择多个文件，逐个上传互不阻塞；暂不解析图片与公式
         </span>
-        <span v-else class="hint">支持 .pdf / .docx / .pptx / .md / .txt，单文件不超过 20MB；暂不解析图片与公式</span>
       </label>
 
-      <button class="primary-button" :disabled="!canUpload" @click="upload">
-        {{ uploading ? '上传中…' : '上传' }}
-      </button>
-
-      <div v-if="uploading || progress > 0" class="progress">
-        <div class="progress-bar" :style="{ width: `${progress}%` }"></div>
-        <span class="progress-text">{{ progress }}%</span>
+      <div class="upload-actions">
+        <button class="primary-button" :disabled="!canUpload" @click="uploadAll">
+          {{ uploading ? '上传中…' : `上传（${pendingCount} 个待上传）` }}
+        </button>
+        <button
+          v-if="queue.some((item) => item.status === 'success')"
+          class="ghost-button"
+          type="button"
+          :disabled="uploading"
+          @click="clearFinished"
+        >
+          清除已完成
+        </button>
       </div>
 
-      <p v-if="error" class="message error">{{ error }}</p>
-
-      <div v-if="result" class="message success">
-        <p v-if="result.duplicate">
-          该文件已存在，复用已有文档 documentId = <strong>{{ result.documentId }}</strong>（未重复占用存储）
-        </p>
-        <p v-else>上传成功，文档编号 documentId = <strong>{{ result.documentId }}</strong></p>
-        <p class="detail">
-          文件名：{{ result.fileName }} ｜ 状态：
-          <span class="badge" :class="statusClass(result.status)">{{ statusLabel(result.status) }}</span>
-          <span v-if="result.size"> ｜ 大小：{{ formatSize(result.size) }}</span>
-        </p>
-        <p v-if="result.chunkCount !== undefined" class="detail">
-          已生成文本块：{{ result.chunkCount }} 块
-        </p>
-        <p v-if="result.errorMessage" class="result-error">{{ result.errorMessage }}</p>
-      </div>
+      <ul v-if="queue.length" class="upload-queue">
+        <li v-for="item in queue" :key="item.id" class="upload-queue-item">
+          <div class="upload-queue-main">
+            <span class="document-name">{{ item.name }}</span>
+            <span class="hint">{{ formatSize(item.size) }}</span>
+            <span class="badge" :class="queueStatusClass(item)">{{ queueStatusLabel(item) }}</span>
+            <span v-if="item.documentId" class="hint">documentId = {{ item.documentId }}</span>
+            <span v-if="item.duplicate" class="hint">同库已有同内容文档，已复用</span>
+          </div>
+          <div v-if="item.status === 'uploading'" class="progress">
+            <div class="progress-bar" :style="{ width: `${item.progress}%` }"></div>
+            <span class="progress-text">{{ item.progress }}%</span>
+          </div>
+          <p v-if="item.documentId && item.uploadStatus" class="hint">
+            解析状态：
+            <span class="badge" :class="statusClass(item.uploadStatus)">{{ statusLabel(item.uploadStatus) }}</span>
+            <span v-if="item.chunkCount !== undefined"> ｜ 文本块 {{ item.chunkCount }}</span>
+            <span v-if="item.errorMessage"> ｜ {{ item.errorMessage }}</span>
+          </p>
+          <p v-if="item.error" class="message error">{{ item.error }}</p>
+          <div v-if="item.status === 'failed' || item.status === 'success'" class="upload-queue-actions">
+            <button
+              v-if="item.status === 'failed'"
+              class="ghost-button"
+              type="button"
+              :disabled="uploading"
+              @click="retryOne(item)"
+            >
+              重试
+            </button>
+            <button
+              class="ghost-button"
+              type="button"
+              :disabled="item.status === 'uploading'"
+              @click="removeFromQueue(item)"
+            >
+              移除
+            </button>
+          </div>
+        </li>
+      </ul>
     </section>
 
     <section class="card">
@@ -317,3 +437,43 @@ async function removeDocument(document) {
     </section>
   </main>
 </template>
+
+<style scoped>
+.upload-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.upload-queue {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.upload-queue-item {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.upload-queue-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.upload-queue-actions {
+  display: flex;
+  gap: 8px;
+}
+</style>

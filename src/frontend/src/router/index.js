@@ -25,6 +25,11 @@ const routes = [
     component: () => import('../views/AnalysisView.vue'),
   },
   {
+    path: '/learning',
+    name: 'learning',
+    component: () => import('../views/LearningView.vue'),
+  },
+  {
     path: '/upload',
     name: 'upload',
     component: () => import('../views/UploadView.vue'),

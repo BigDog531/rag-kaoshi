@@ -37,6 +37,8 @@ import java.util.function.Supplier;
  * 两个刻意的设计：
  * 1. 配置随调用传入：API Key / 地址 / 模型都来自当前用户的 LlmConfig，不再读站点全局 Key。
  * 2. 重试边界：只有 429 / 5xx / 超时/IO 才重试；401 这类 4xx 重试没有意义，直接报错。
+ *    D99 起「HTTP 200 但 choices 为空 / 正文为空」也视作可重试瞬态失败，最多再试 1 次
+ *    （DeepSeek 偶发返回空内容，此前会直接抛错导致整批出题中断）。
  */
 @Service
 public class OpenAiCompatChatModel implements ChatModel {
@@ -44,6 +46,8 @@ public class OpenAiCompatChatModel implements ChatModel {
     private static final Logger log = LoggerFactory.getLogger(OpenAiCompatChatModel.class);
     private static final String CHAT_PATH = "/chat/completions";
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    /** 空内容只额外重试 1 次：既覆盖厂商偶发空响应，又不至于持续空响应时白耗时间和额度。 */
+    private static final int EMPTY_CONTENT_MAX_RETRIES = 1;
 
     private final LlmProperties properties;
     private final RestClient.Builder clientBuilder;
@@ -85,25 +89,27 @@ public class OpenAiCompatChatModel implements ChatModel {
         validateConfig(config);
         log.info("大模型请求：provider={} model={} stream=false", config.provider(), config.model());
 
-        ChatResponse response = callWithRetry("调用大模型", () -> client()
-                .post()
-                .uri(endpoint(config))
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(requestBody(request, false, config))
-                .retrieve()
-                .onStatus(HttpStatusCode::is3xxRedirection, (req, res) -> {
-                    throw new ChatException("模型接口返回重定向，已拒绝跟随（请检查 baseUrl）");
-                })
-                .body(ChatResponse.class));
+        return callWithRetry("调用大模型", () -> {
+            ChatResponse response = client()
+                    .post()
+                    .uri(endpoint(config))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(requestBody(request, false, config))
+                    .retrieve()
+                    .onStatus(HttpStatusCode::is3xxRedirection, (req, res) -> {
+                        throw new ChatException("模型接口返回重定向，已拒绝跟随（请检查 baseUrl）");
+                    })
+                    .body(ChatResponse.class);
 
-        String content = firstContent(response);
-        if (content == null || content.isBlank()) {
-            throw new ChatException("大模型返回内容为空（可能被安全策略拦截或模型未输出）");
-        }
-        String model = response.model() == null || response.model().isBlank()
-                ? config.model() : response.model();
-        return new ChatResult(content, model, false, toUsage(response.usage()));
+            String content = firstContent(response);
+            if (content == null || content.isBlank()) {
+                throw blankContentFailure(response, request, config);
+            }
+            String model = response.model() == null || response.model().isBlank()
+                    ? config.model() : response.model();
+            return new ChatResult(content, model, false, toUsage(response.usage()));
+        });
     }
 
     @Override
@@ -115,23 +121,29 @@ public class OpenAiCompatChatModel implements ChatModel {
         }
         log.info("大模型请求：provider={} model={} stream=true", config.provider(), config.model());
 
-        StreamOutcome outcome = callWithRetry("调用大模型（流式）", () -> client()
-                .post()
-                .uri(endpoint(config))
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(requestBody(request, true, config))
-                .exchange((httpRequest, response) -> {
-                    // RestClient.exchange 不会自动套用默认的 4xx/5xx 抛错逻辑，
-                    // 必须自己检查状态码；否则 401/500 会被当成“空回答”，重试也不会生效。
-                    checkStatus(response.getStatusCode(), response.getStatusText(),
-                            response.getHeaders(), response.getBody());
-                    return readStream(response.getBody(), onDelta);
-                }));
+        StreamOutcome outcome = callWithRetry("调用大模型（流式）", () -> {
+            StreamOutcome candidate = client()
+                    .post()
+                    .uri(endpoint(config))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + config.apiKey())
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(requestBody(request, true, config))
+                    .exchange((httpRequest, response) -> {
+                        // RestClient.exchange 不会自动套用默认的 4xx/5xx 抛错逻辑，
+                        // 必须自己检查状态码；否则 401/500 会被当成“空回答”，重试也不会生效。
+                        checkStatus(response.getStatusCode(), response.getStatusText(),
+                                response.getHeaders(), response.getBody());
+                        return readStream(response.getBody(), onDelta);
+                    });
+            // 正文为空说明 onDelta 一次都没被调用过，整段重试不会重复输出；
+            // 但输出额度用尽/被安全拦截/只吐了思考过程，重试也没用，直接报可读原因（D103）。
+            if (candidate.content().isBlank()) {
+                throw blankContentFailure(candidate.finishReason(),
+                        candidate.sawReasoning() ? "reasoning" : null, request, config);
+            }
+            return candidate;
+        });
 
-        if (outcome.content().isBlank()) {
-            throw new ChatException("大模型返回内容为空（可能被安全策略拦截或模型未输出）");
-        }
         return new ChatResult(outcome.content(), config.model(), true, outcome.usage());
     }
 
@@ -151,6 +163,8 @@ public class OpenAiCompatChatModel implements ChatModel {
     private StreamOutcome readStream(java.io.InputStream body, Consumer<String> onDelta) throws IOException {
         StringBuilder aggregated = new StringBuilder();
         ChatUsage usage = null;
+        String finishReason = null;
+        boolean sawReasoning = false;
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(body, StandardCharsets.UTF_8))) {
             String line;
@@ -180,7 +194,18 @@ public class OpenAiCompatChatModel implements ChatModel {
                 if (chunkUsage != null) {
                     usage = chunkUsage;
                 }
-                String delta = firstDelta(chunk);
+                StreamChoice choice = firstChoice(chunk);
+                if (choice == null) {
+                    continue;
+                }
+                if (choice.finish_reason() != null && !choice.finish_reason().isBlank()) {
+                    finishReason = choice.finish_reason();
+                }
+                if (choice.delta() != null && choice.delta().reasoning_content() != null
+                        && !choice.delta().reasoning_content().isBlank()) {
+                    sawReasoning = true;
+                }
+                String delta = choice.delta() == null ? null : choice.delta().content();
                 if (delta == null || delta.isEmpty()) {
                     continue;
                 }
@@ -188,15 +213,14 @@ public class OpenAiCompatChatModel implements ChatModel {
                 onDelta.accept(delta);
             }
         }
-        return new StreamOutcome(aggregated.toString(), usage);
+        return new StreamOutcome(aggregated.toString(), usage, finishReason, sawReasoning);
     }
 
-    private static String firstDelta(StreamChunk chunk) {
+    private static StreamChoice firstChoice(StreamChunk chunk) {
         if (chunk == null || chunk.choices() == null || chunk.choices().isEmpty()) {
             return null;
         }
-        StreamChoice choice = chunk.choices().get(0);
-        return choice == null || choice.delta() == null ? null : choice.delta().content();
+        return chunk.choices().get(0);
     }
 
     /** 把 3xx/4xx/5xx 转成可识别的异常：3xx 明确拒绝，绝不跟随。 */
@@ -226,6 +250,59 @@ public class OpenAiCompatChatModel implements ChatModel {
         return choice == null || choice.message() == null ? null : choice.message().content();
     }
 
+    /** 非流式空正文：把 finish_reason 与 reasoning_content 一起看清楚，再决定是重试还是直接报可读原因。 */
+    private RuntimeException blankContentFailure(ChatResponse response,
+                                                ChatRequest request, LlmConfig config) {
+        Choice choice = response == null || response.choices() == null || response.choices().isEmpty()
+                ? null : response.choices().get(0);
+        String finishReason = choice == null ? null : choice.finish_reason();
+        String reasoning = choice == null || choice.message() == null
+                ? null : choice.message().reasoning_content();
+        return blankContentFailure(finishReason, reasoning, request, config);
+    }
+
+    /**
+     * D103：HTTP 200 但正文为空分三种情况处理——
+     * 1) 输出额度用尽（finish_reason=length，含推理模型思考过程占满额度）：重试只会再等一轮，直接报原因与当前 max_tokens；
+     * 2) 被厂商内容安全策略拦截（finish_reason=content_filter）：重试同样没有意义，直接报原因；
+     * 3) 只有 reasoning_content、没有 content（部分推理模型不填 finish_reason）：直接提示换非推理模型或调大额度；
+     * 其余（choices 为空、模型偶发空响应）才当瞬态失败，交给 callWithRetry 再试 1 次。
+     */
+    private RuntimeException blankContentFailure(String finishReason, String reasoningText,
+                                                ChatRequest request, LlmConfig config) {
+        int maxTokens = effectiveMaxTokens(request, config);
+        boolean sawReasoning = reasoningText != null && !reasoningText.isBlank();
+        if ("content_filter".equalsIgnoreCase(finishReason)) {
+            return new ChatException("大模型返回内容为空：被厂商内容安全策略拦截（finish_reason=content_filter），"
+                    + "请调整输入内容后再试");
+        }
+        if ("length".equalsIgnoreCase(finishReason)) {
+            return new ChatException("大模型输出额度用尽，没能吐出正文（finish_reason=length，max_tokens="
+                    + maxTokens + (sawReasoning ? "，思考过程已占满额度" : "")
+                    + "）。请换用非推理模型（如 deepseek-chat），或调大 LLM_MAX_TOKENS 后重启后端再试");
+        }
+        if (sawReasoning) {
+            return new ChatException("大模型只输出了思考过程、没有给出正文（推理型模型把额度花在了思考上，"
+                    + "max_tokens=" + maxTokens + "）。请在「API 设置」换用非推理模型（如 deepseek-chat），"
+                    + "或调大 LLM_MAX_TOKENS 后重启后端再试");
+        }
+        return new EmptyContentException();
+    }
+
+    /**
+     * 单次请求的输出上限：请求级（分析/出题的长 JSON 预算）与全局配置取较大值，
+     * 这样运维把 LLM_MAX_TOKENS 调大（如 8000 给推理模型）时对分析/出题也生效；
+     * 请求没指定时用档案配置，再退回全局配置。
+     */
+    private int effectiveMaxTokens(ChatRequest request, LlmConfig config) {
+        int fallback = config != null && config.maxTokens() != null
+                ? config.maxTokens() : properties.maxTokens();
+        if (request != null && request.maxTokens() != null) {
+            return Math.max(request.maxTokens(), fallback);
+        }
+        return fallback;
+    }
+
     private Map<String, Object> requestBody(ChatRequest request, boolean stream, LlmConfig config) {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", config.model());
@@ -242,8 +319,7 @@ public class OpenAiCompatChatModel implements ChatModel {
         body.put("messages", messages);
 
         body.put("temperature", temperature(request, config));
-        body.put("max_tokens", config.maxTokens() == null
-                ? properties.maxTokens() : config.maxTokens());
+        body.put("max_tokens", effectiveMaxTokens(request, config));
         body.put("stream", stream);
         if (stream) {
             // OpenAI 兼容厂商默认流式不返回 usage，显式要求最后一帧带用量
@@ -277,9 +353,20 @@ public class OpenAiCompatChatModel implements ChatModel {
      * 一旦进入 readStream 就已经产生输出，不会走到这里。
      */
     private <T> T callWithRetry(String action, Supplier<T> call) {
+        int emptyRetries = 0;
         for (int attempt = 1; ; attempt++) {
             try {
                 return call.get();
+            }
+            catch (EmptyContentException e) {
+                if (emptyRetries >= EMPTY_CONTENT_MAX_RETRIES) {
+                    throw new ChatException("大模型返回内容为空（可能被安全策略拦截或模型未输出，已重试 "
+                            + EMPTY_CONTENT_MAX_RETRIES + " 次）");
+                }
+                emptyRetries++;
+                long delay = properties.backoffMs();
+                log.warn("{}返回内容为空，{} ms 后重试第 {} 次", action, delay, emptyRetries);
+                sleep(delay);
             }
             catch (RestClientException e) {
                 boolean retryable = isRetryable(e);
@@ -290,6 +377,13 @@ public class OpenAiCompatChatModel implements ChatModel {
                 log.warn("{}第 {} 次失败，{} ms 后重试: {}", action, attempt, delay, e.getMessage());
                 sleep(delay);
             }
+        }
+    }
+
+    /** 仅用于 callWithRetry 内部识别「HTTP 成功但没吐出正文」，不会逃逸到调用方。 */
+    private static final class EmptyContentException extends RuntimeException {
+        EmptyContentException() {
+            super(null, null, false, false);
         }
     }
 
@@ -409,8 +503,9 @@ public class OpenAiCompatChatModel implements ChatModel {
     record StreamDelta(String role, String content, String reasoning_content) {
     }
 
-    /** 流式聚合结果：内容 + 最后一帧 usage。 */
-    private record StreamOutcome(String content, ChatUsage usage) {
+    /** 流式聚合结果：内容 + 最后一帧 usage + 结束原因 + 是否出现过思考内容（D103 用于空正文归因）。 */
+    private record StreamOutcome(String content, ChatUsage usage, String finishReason,
+                                 boolean sawReasoning) {
     }
 
     /** 把协议里的 usage 转成内部结构；字段都缺失时返回 null，交给网关估算。 */

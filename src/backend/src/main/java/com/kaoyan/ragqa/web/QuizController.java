@@ -6,11 +6,14 @@ import com.kaoyan.ragqa.web.auth.AuthUser;
 import com.kaoyan.ragqa.web.auth.CurrentUser;
 import com.kaoyan.ragqa.web.dto.QuizAnswerRequest;
 import com.kaoyan.ragqa.web.dto.QuizAnswerResponse;
+import com.kaoyan.ragqa.web.dto.QuizFacetsResponse;
 import com.kaoyan.ragqa.web.dto.QuizGenerateRequest;
 import com.kaoyan.ragqa.web.dto.QuizGenerationJobResponse;
+import com.kaoyan.ragqa.web.dto.QuizHistoryResponse;
 import com.kaoyan.ragqa.web.dto.QuizOverviewResponse;
 import com.kaoyan.ragqa.web.dto.QuizPracticeResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
+import com.kaoyan.ragqa.web.dto.QuizWrongQuestionPageResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -67,8 +70,47 @@ public class QuizController {
     public QuizPracticeResponse practice(@CurrentUser AuthUser user,
                                          @RequestParam(required = false) Long knowledgeBaseId,
                                          @RequestParam(required = false) Integer limit,
-                                         @RequestParam(required = false) List<Long> exclude) {
-        return quizService.practice(user.id(), knowledgeBaseId, limit, exclude);
+                                         @RequestParam(required = false) List<Long> exclude,
+                                         @RequestParam(required = false) String subject,
+                                         @RequestParam(required = false) String chapter,
+                                         @RequestParam(required = false) String tag,
+                                         @RequestParam(required = false) String mode) {
+        return quizService.practice(
+                user.id(), knowledgeBaseId, limit, exclude, subject, chapter, tag, mode);
+    }
+
+    /** 刷题筛选树：科目 / 章节 / 考点标签。 */
+    @GetMapping("/facets")
+    public QuizFacetsResponse facets(@CurrentUser AuthUser user,
+                                     @RequestParam(required = false) Long knowledgeBaseId) {
+        return quizService.facets(user.id(), knowledgeBaseId);
+    }
+
+    /** 我的错题：最近一次作答为错的题，带正确答案与解析；分页按最近答错时间倒序。 */
+    @GetMapping("/wrong-questions")
+    public QuizWrongQuestionPageResponse wrongQuestions(
+            @CurrentUser AuthUser user,
+            @RequestParam(required = false) Long knowledgeBaseId,
+            @RequestParam(required = false) String subject,
+            @RequestParam(required = false) String chapter,
+            @RequestParam(required = false) String tag,
+            @RequestParam(required = false) Integer limit,
+            @RequestParam(required = false) Integer offset) {
+        return quizService.wrongQuestions(
+                user.id(), knowledgeBaseId, subject, chapter, tag, limit, offset);
+    }
+
+    /** 作答历史：每次作答流水 + 正确率 / 平均用时 + 分页。 */
+    @GetMapping("/history")
+    public QuizHistoryResponse history(@CurrentUser AuthUser user,
+                                       @RequestParam(required = false) Long knowledgeBaseId,
+                                       @RequestParam(required = false) String subject,
+                                       @RequestParam(required = false) String chapter,
+                                       @RequestParam(required = false) String tag,
+                                       @RequestParam(required = false) Integer page,
+                                       @RequestParam(required = false) Integer size) {
+        return quizService.history(
+                user.id(), knowledgeBaseId, subject, chapter, tag, page, size);
     }
 
     @PostMapping("/questions/{questionId}/answer")

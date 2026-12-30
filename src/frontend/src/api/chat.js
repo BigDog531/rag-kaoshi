@@ -1,13 +1,29 @@
 import http, { csrfHeaders } from './http'
 
-export async function listSessions(kbId, limit = 20) {
-  const response = await fetch(`/api/knowledge-bases/${kbId}/sessions?limit=${limit}`, {
-    credentials: 'include',
-  })
+/**
+ * 会话列表：支持 limit / offset 分页加载更多，q 对标题与消息正文做简单模糊搜索。
+ * 兼容旧调用 listSessions(kbId, 20)。
+ */
+export async function listSessions(kbId, options = {}) {
+  const opts = typeof options === 'number' ? { limit: options } : options
+  const params = new URLSearchParams()
+  params.set('limit', String(opts.limit ?? 20))
+  if (opts.offset) params.set('offset', String(opts.offset))
+  if (opts.q && opts.q.trim()) params.set('q', opts.q.trim())
+  const response = await fetch(
+    `/api/knowledge-bases/${kbId}/sessions?${params.toString()}`,
+    { credentials: 'include' },
+  )
   if (!response.ok) {
     throw await readError(response, '加载会话列表失败')
   }
   return response.json()
+}
+
+/** 重命名会话：只改标题，越权或不存在返回 404。 */
+export async function renameSession(sessionId, title) {
+  const { data } = await http.put(`/sessions/${sessionId}`, { title })
+  return data
 }
 
 export async function listMessages(sessionId) {

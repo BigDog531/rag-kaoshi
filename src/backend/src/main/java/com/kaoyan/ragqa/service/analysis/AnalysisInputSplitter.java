@@ -24,12 +24,23 @@ public final class AnalysisInputSplitter {
     public static final String STRATEGY_LEADING_QUESTION = "LEADING_QUESTION";
     public static final String STRATEGY_PARAGRAPHS = "PARAGRAPHS";
 
-    /** 行首角色标记：支持 Markdown 标题与加粗包裹，如 "## 题目："、"**答**："。 */
+    /**
+     * 行首角色标记：支持 Markdown 标题与加粗包裹，如 "## 题目："、"**答**："。
+     * 「我的作答 / 我的答案 / 我的回答 / 我的解答」除冒号外也接受口语写法「我的作答是…」（D104，如「我的作答是进程是哈哈哈哈」）。
+     */
     private static final Pattern ROLE_MARKER = Pattern.compile(
             "^\\s*(?:#{1,6}\\s*)?(?:\\*\\*)?\\s*"
-                    + "(我的作答|我的答案|外部模型|题目|问题|提问|回答|答案|助手|模型|用户|问|答|我|AI|Q)"
-                    + "\\s*(?:\\*\\*)?\\s*[:：]\\s*(.*)$",
+                    + "(?:(我的作答|我的答案|我的回答|我的解答)\\s*(?:\\*\\*)?\\s*(?:[:：]|是\\s*[:：]?)\\s*"
+                    + "|(外部模型|题目|问题|提问|回答|答案|助手|模型|用户|问|答|我|AI|Q)\\s*(?:\\*\\*)?\\s*[:：]\\s*)"
+                    + "(.*)$",
             Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 句尾口语标记：作答写在行尾，如「进程是哈哈哈，这是我的作答」（D105）。
+     * 只收第一人称作答词，且必须落在行尾；前缀作为我的作答，其余内容不动。
+     */
+    private static final Pattern TRAILING_MINE_MARKER = Pattern.compile(
+            "^(.*?)[\\s，,；;。.、—\\-]*(?:这(?:就)?是)?我的(作答|答案|回答|解答)\\s*[:：]?\\s*$");
 
     private static final Pattern SEPARATOR_LINE = Pattern.compile(
             "^\\s*(?:-{3,}|\\*{3,}|={3,})\\s*$", Pattern.MULTILINE);
@@ -73,14 +84,26 @@ public final class AnalysisInputSplitter {
             Matcher matcher = ROLE_MARKER.matcher(line);
             if (matcher.matches()) {
                 matched = true;
-                current = roleOf(matcher.group(1));
-                append(sections.computeIfAbsent(current, key -> new StringBuilder()), matcher.group(2));
-            }
-            else if (current == null) {
-                append(leading, line);
+                // 第一组是「我的作答」类口语/冒号写法，第二组是其余冒号标记
+                String marker = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
+                current = roleOf(marker);
+                append(sections.computeIfAbsent(current, key -> new StringBuilder()), matcher.group(3));
             }
             else {
-                append(sections.get(current), line);
+                Matcher trailing = TRAILING_MINE_MARKER.matcher(line);
+                if (trailing.matches() && !trailing.group(1).isBlank()) {
+                    // D105：「进程是哈哈哈，这是我的作答」——行尾自称作答，前缀归我的作答栏
+                    matched = true;
+                    current = Role.MINE;
+                    append(sections.computeIfAbsent(current, key -> new StringBuilder()),
+                            trailing.group(1).strip());
+                }
+                else if (current == null) {
+                    append(leading, line);
+                }
+                else {
+                    append(sections.get(current), line);
+                }
             }
         }
         if (!matched) {
@@ -88,11 +111,30 @@ public final class AnalysisInputSplitter {
         }
 
         String question = section(sections, Role.QUESTION);
+        String external = section(sections, Role.EXTERNAL);
         if (question.isEmpty()) {
-            question = leading.toString().strip();
+            // D98：首个角色标记前的引导段也复用「首行短问句」规则：
+            // 「进程是什么\n进程（Process）是…\n我的作答：…」拆成 题目 / 待判定 / 我的作答，
+            // 而不是把整段解释塞进题目栏；首行不像问句时保持原样（整段当题目）。
+            String leadingText = leading.toString().strip();
+            int firstLineEnd = leadingText.indexOf('\n');
+            if (firstLineEnd > 0) {
+                String firstLine = leadingText.substring(0, firstLineEnd).strip();
+                String rest = leadingText.substring(firstLineEnd + 1).strip();
+                if (!rest.isEmpty() && looksLikeLeadingQuestion(firstLine)) {
+                    question = cleanHeading(firstLine);
+                    external = external.isEmpty() ? rest : rest + "\n" + external;
+                }
+                else {
+                    question = leadingText;
+                }
+            }
+            else {
+                question = leadingText;
+            }
         }
         return new SplitResult(
-                question, section(sections, Role.EXTERNAL), section(sections, Role.MINE),
+                question, external, section(sections, Role.MINE),
                 STRATEGY_MARKERS);
     }
 
@@ -173,7 +215,8 @@ public final class AnalysisInputSplitter {
 
     private static Role roleOf(String marker) {
         return switch (marker.toUpperCase()) {
-            case "我的作答", "我的答案", "我", "用户" -> Role.MINE;
+            // 「我的回答 / 我的解答」= 「我的作答」的口语说法（D102）；不收录的话会被落到待判定栏
+            case "我的作答", "我的答案", "我的回答", "我的解答", "我", "用户" -> Role.MINE;
             case "回答", "答案", "答", "AI", "助手", "外部模型", "模型" -> Role.EXTERNAL;
             default -> Role.QUESTION;
         };

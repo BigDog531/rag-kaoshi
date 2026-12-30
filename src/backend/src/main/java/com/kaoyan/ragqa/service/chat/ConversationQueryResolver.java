@@ -4,6 +4,8 @@ import com.kaoyan.ragqa.service.llm.ChatTurn;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -27,8 +29,24 @@ public final class ConversationQueryResolver {
             "刚刚|刚才|刚说|上面|上述|前面|之前说|之前提|上一条|上一轮|上轮|上一个|此前"
                     + "|这个|那个|这些|那些|这道|这题|那题|该题|该考点|该知识点"
                     + "|(?<!其)它|它们|继续|接着|再说|再讲|再详细|详细说说|展开说说"
-                    + "|具体说说|举个例子|举例说明|换一种说法|还有呢|然后呢|什么意思|怎么理解"
+                    + "|具体说说|举个例子|举例说明|换一种说法|还有呢|还有吗|然后呢|什么意思|怎么理解"
                     + "|再来一道|再出一道|再来一题");
+
+    /** 省略式追问的长度上限：超过这个长度更像一个完整的独立问题。 */
+    private static final int MAX_ELLIPTICAL_LENGTH = 20;
+
+    /** 以「呢/吗」收尾的省略问句，例如「空间复杂度呢？」；完整问句「IPv4 首部长度是多少？」不会命中。 */
+    private static final Pattern ELLIPTICAL_ENDING = Pattern.compile("(呢|吗)[？?\\s]*$");
+
+    /** 不点主题的简短疑问句，例如「怎么算的」「如何推导」；带逗号/句号的完整问句不在此列。 */
+    private static final Pattern SHORT_WH_QUESTION = Pattern.compile(
+            "^(怎么|如何|为什么|为啥|咋)[^，。,.；;！!？?]{0,10}[？?]?$");
+
+    /** 英文/数字实体词（IPv4、TCP、408 等）：出现锚点里没有的实体时按新话题处理，不拼接上文。 */
+    private static final Pattern ASCII_TERM = Pattern.compile("[A-Za-z0-9]+(?:[./+-][A-Za-z0-9]+)*");
+
+    /** 多于一个分句的句子不算省略式追问。 */
+    private static final Pattern CLAUSE_BREAK = Pattern.compile("[，,。；;！!]");
 
     /** 只有疑问词、没有主语的极短追问，例如「为什么？」。 */
     private static final Pattern BARE_FOLLOW_UP = Pattern.compile(
@@ -59,11 +77,13 @@ public final class ConversationQueryResolver {
         if (current.isEmpty() || previousUserMessages.isEmpty()) {
             return new ContextualQuery(current, null, false);
         }
-        if (!looksLikeFollowUp(current)) {
-            return new ContextualQuery(current, null, false);
-        }
+        boolean cued = looksLikeFollowUp(current);
         String anchor = findTopicAnchor(previousUserMessages);
         if (anchor == null) {
+            return new ContextualQuery(current, null, false);
+        }
+        // 没有指代词的省略式短追问（「空间复杂度呢？」「怎么算的」）：短、单句、不带新实体才拼接上文
+        if (!cued && !isEllipticalFollowUp(current, anchor)) {
             return new ContextualQuery(current, null, false);
         }
         String residual = stripFillers(current);
@@ -71,6 +91,29 @@ public final class ConversationQueryResolver {
                 ? anchor
                 : anchor + " " + residual;
         return new ContextualQuery(retrievalQuery, truncate(anchor), true);
+    }
+
+    /**
+     * 省略主语的短追问判定：问句足够短、只有一个分句、以「呢/吗」收尾或是不点主题的简短疑问句，
+     * 且没有出现锚点以外的英文/数字实体（「TCP 三次握手呢？」这种新实体不进追问）。
+     */
+    private static boolean isEllipticalFollowUp(String question, String anchor) {
+        if (question.length() > MAX_ELLIPTICAL_LENGTH || CLAUSE_BREAK.matcher(question).find()) {
+            return false;
+        }
+        boolean elliptical = ELLIPTICAL_ENDING.matcher(question).find()
+                || SHORT_WH_QUESTION.matcher(question).find();
+        if (!elliptical) {
+            return false;
+        }
+        String anchorLower = anchor.toLowerCase(Locale.ROOT);
+        Matcher terms = ASCII_TERM.matcher(question);
+        while (terms.find()) {
+            if (!anchorLower.contains(terms.group().toLowerCase(Locale.ROOT))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean looksLikeFollowUp(String question) {

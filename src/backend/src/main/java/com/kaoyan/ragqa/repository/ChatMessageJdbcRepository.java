@@ -99,4 +99,14 @@ public class ChatMessageJdbcRepository {
                         rs.getObject("created_at", OffsetDateTime.class).toInstant()),
                 sessionId);
     }
+
+    /**
+     * 会话里的消息条数。自动标题只在「首轮问答刚结束」时生成（此时恰好 1 条提问 + 1 条回答），
+     * 用它做幂等判断，避免每轮都重复调模型。
+     */
+    public long countBySessionId(Long sessionId) {
+        Long count = jdbcTemplate.queryForObject(
+                "SELECT count(*) FROM chat_message WHERE session_id = ?", Long.class, sessionId);
+        return count == null ? 0 : count;
+    }
 }

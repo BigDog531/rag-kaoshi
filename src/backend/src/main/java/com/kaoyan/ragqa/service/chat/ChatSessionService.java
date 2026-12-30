@@ -40,7 +40,7 @@ public class ChatSessionService {
 
     @Transactional
     public Long createSession(Long knowledgeBaseId, Long userId, String question) {
-        ChatSession session = new ChatSession(userId, knowledgeBaseId, title(question));
+        ChatSession session = new ChatSession(userId, knowledgeBaseId, autoTitle(question));
         return chatSessionRepository.saveAndFlush(session).getId();
     }
 
@@ -100,7 +100,12 @@ public class ChatSessionService {
                 sessionId, MessageRole.ASSISTANT, errorMessage, "[]", true);
     }
 
-    private static String title(String question) {
+    /**
+     * 新会话的初始标题：首问截断 50 字。D112 之后它只作为「占位标题」存在，
+     * 首轮回答完成会被 ChatTitleService 换成 6–12 字的概括标题；
+     * 用户手动重命名过（标题不再等于它）时不再自动覆盖。
+     */
+    static String autoTitle(String question) {
         String trimmed = question == null ? "" : question.strip();
         return trimmed.length() <= TITLE_MAX_CHARS
                 ? trimmed : trimmed.substring(0, TITLE_MAX_CHARS);

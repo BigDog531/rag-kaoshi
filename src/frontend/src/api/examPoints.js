@@ -21,6 +21,18 @@ export async function deleteExamPoint(id) {
   await http.delete(`/exam-points/${id}`)
 }
 
+/** 单条新增考点：同一章节同名考点重复会返回 409。 */
+export async function createExamPoint(payload) {
+  const { data } = await http.post('/exam-points', payload)
+  return data
+}
+
+/** 单条编辑考点：只改章节路径、考点名、重要度与题型，不改知识库归属。 */
+export async function updateExamPoint(id, payload) {
+  const { data } = await http.put(`/exam-points/${id}`, payload)
+  return data
+}
+
 /** 清空某库全部考点，返回删除条数。 */
 export async function deleteAllExamPoints(knowledgeBaseId) {
   const { data } = await http.delete('/exam-points', { params: { knowledgeBaseId } })

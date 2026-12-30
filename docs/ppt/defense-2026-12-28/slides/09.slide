@@ -1,0 +1,36 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>02 现代软件工程与 AI 使用</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>创新点：通用 RAG 能做 X，我们多做了 Y</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Table
+            style={{ width: 1160, height: 465 }}
+            defaultTextStyle={{ fontSize: 15, color: '#1A2230', textAlign: 'left' }}
+            defaultParagraphStyle={{ textAlign: 'left', lineHeight: 1.3 }}
+            defaultCellStyle={{ border: { left: { width: 1, color: '#E5E7EB' }, right: { width: 1, color: '#E5E7EB' }, top: { width: 1, color: '#E5E7EB' }, bottom: { width: 1, color: '#E5E7EB' } }, padding: '6px 10px' }}
+            cells={[
+                [
+                    { text: '通用做法（通用 RAG / agent）', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                    { text: '我们多做的机制', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                    { text: '代码 / 证据位置', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#1E4FA8' } } },
+                ],
+                ['上传后只入库', '入库完成自动跑金标覆盖审计，recall@K 低于 0.85 写 WARN 并出报告', 'RetrievalAuditService.java、docs/proof/retrieval-audit/、D46'],
+                [{ text: '只按 Top-K 检索', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '相邻块扩展补回被分块切断的推导；多题连问按题号拆分，每题独立 Top-K 不互相挤占', cellStyle: { background: { color: '#F7F9FC' } } }, { text: 'ChunkExpansion.java、MultiQuestionSplitter.java', cellStyle: { background: { color: '#F7F9FC' } } }],
+                ['直接让模型出题', '原文引用 + 干扰项约束 + 解析校验 + 标签归一化 + 题干去重 + 数量不足自动补足', 'QuizPromptBuilder / QuizQuestionParser / QuizTagNormalizer / QuizStemSimilarity'],
+                [{ text: '问答是一次性对话', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '刷题 + 学习闭环：答错次日、答对 1→3→7→15→30 天；统一学习记录→薄弱章节→针对性复习任务→反馈迭代', cellStyle: { background: { color: '#F7F9FC' } } }, { text: 'QuizReviewScheduler.java、QuizService.java、V15 迁移', cellStyle: { background: { color: '#F7F9FC' } } }],
+                ['外部 AI 答案只能人工对', '粘贴对话自动拆成题目 / 答案 / 我的作答，对照原文三档核对，确认后写入薄弱点', 'AnalysisService.java、AnalysisInputSplitter.java、V17 迁移'],
+                [{ text: '状态易卡死、Key 明文、缓存只看字符串', cellStyle: { background: { color: '#F7F9FC' } } }, { text: '状态机 + 启动恢复 + 状态守卫；Key AES-256-GCM + 探活 + SSRF；两级语义缓存（0.95 经 10 组同义问法校准）', cellStyle: { background: { color: '#F7F9FC' } } }, { text: 'DocumentStartupRecovery、ApiKeyCipher、BaseUrlGuard、QaCacheService', cellStyle: { background: { color: '#F7F9FC' } } }],
+                ['只靠相似度判「有出处」、空正文只报「可能被拦截」', '未覆盖措辞正则后校验 + 旧消息回读同口径重放；空正文按 finish_reason 归因并给请求级输出额度', 'CitationSupport、ChatHistoryService、OpenAiCompatChatModel、D95/D96/D101/D103'],
+            ]}
+        />
+        <Box style={{ height: 45, background: '#F0F5FC', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1E4FA8' }}>共同点：每一项都能落到具体代码文件、证据目录或决策编号，不空喊「自研」。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>09 / 14</Text>
+    </Box>
+</Slide>

@@ -11,5 +11,7 @@ public enum LlmCallType {
     /** 练习模块按资料出题；单独记账，便于把“学习闭环”的成本和问答成本分开看。 */
     QUIZ_GENERATE,
     /** F13 外部问答分析：核对他人回答与资料是否一致；单独记账便于看“核对”成本。 */
-    ANALYSIS
+    ANALYSIS,
+    /** 首轮问答后自动生成会话标题（D112）：几十个 token 的小调用，单独记账便于识别这类隐性成本。 */
+    SESSION_TITLE
 }

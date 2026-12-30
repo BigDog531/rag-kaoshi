@@ -1,0 +1,67 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>03 软件功能与验证</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>系统架构：三服务、七域数据、统一链路</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 16, paddingBottom: 8, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ height: 250, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 20px' }}>
+            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1A2230' }}>运行拓扑：Docker Compose 一键起三服务，浏览器只访问 Nginx</Text>
+            <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
+                <Box style={{ width: 150, height: 92, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 10, padding: '10px 12px' }}>
+                    <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1A2230' }}>浏览器</Text>
+                    <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.4, marginTop: 4 }}>桌面 / 同 Wi-Fi 手机</Text>
+                </Box>
+                <Text style={{ fontSize: 22, color: '#1E4FA8' }}>→</Text>
+                <Box style={{ width: 230, height: 92, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 10, padding: '10px 12px' }}>
+                    <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1A2230' }}>Nginx（kaoyan-rag-web）</Text>
+                    <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.4, marginTop: 4 }}>静态托管、/api 反代、SSE 不缓冲、覆盖 XFF</Text>
+                </Box>
+                <Text style={{ fontSize: 22, color: '#1E4FA8' }}>→</Text>
+                <Box style={{ width: 320, height: 92, background: '#E8EFF8', border: '1px solid #3D7BD9', borderRadius: 10, padding: '10px 12px' }}>
+                    <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#0E3F8C' }}>Spring Boot 后端（kaoyan-rag-backend）</Text>
+                    <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.4, marginTop: 4 }}>TraceId → 限流 → CSRF → 登录态 → Service</Text>
+                </Box>
+                <Text style={{ fontSize: 22, color: '#1E4FA8' }}>→</Text>
+                <Box style={{ width: 270, height: 92, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 10, padding: '10px 12px' }}>
+                    <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1A2230' }}>PostgreSQL 17 + pgvector</Text>
+                    <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.4, marginTop: 4 }}>23 张表、HNSW 余弦索引、Flyway 19 迁移（V1–V20）</Text>
+                </Box>
+            </Box>
+            <Box style={{ flexDirection: 'row', gap: 12, marginTop: 12, paddingLeft: 440 }}>
+                <Box style={{ width: 320, background: '#FFFFFF', border: '1px dashed #3D7BD9', borderRadius: 10, padding: '8px 12px' }}>
+                    <Text style={{ fontSize: 15, color: '#1A2230' }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>本地 ONNX Embedding</span>　bge-small-zh-v1.5 · 512 维 · 纯 CPU</Text>
+                </Box>
+                <Box style={{ flex: 1, background: '#FFFFFF', border: '1px dashed #3D7BD9', borderRadius: 10, padding: '8px 12px' }}>
+                    <Text style={{ fontSize: 15, color: '#1A2230' }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>用户自配 OpenAI 兼容 API</span>　默认 DeepSeek · Key 加密存库</Text>
+                </Box>
+            </Box>
+        </Box>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 232 }}>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>分层与模块</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>web：18 个 Controller、过滤器、统一异常；config：配置绑定与线程池；service：11 个业务域；entity / repository。</Text>
+                <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.5, marginTop: 6 }}>前端 Vue 3：11 个 views、api、stores、composables；接口 77 个，见 docs/接口.md。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>数据模型：23 张表 · 7 个域</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.4, marginTop: 6 }}>账号与安全（4）：用户、会话、Key、模型档案。</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.4, marginTop: 2 }}>知识库（3）：库、文档、分块（vector 512）。</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.4, marginTop: 2 }}>问答（3）+ 用量（1）：会话/消息/缓存、token 流水。</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.4, marginTop: 2 }}>刷题学习（6）：出题、题目、作答、薄弱点、考点、复习任务。</Text>
+                <Text style={{ fontSize: 13.5, color: '#1A2230', lineHeight: 1.4, marginTop: 2 }}>外部分析（1）+ 评测（5）：核对记录、评测集/运行/结果。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>可靠性与工程化</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 8 }}>统一错误体 + traceId，响应头带 X-Trace-Id。</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>解析状态机 + 启动恢复，重启不丢任务。</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>生成失败也留痕，但不进多轮上下文。</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 4 }}>Flyway 19 个迁移（V1–V20）；Docker 三服务；CI 已配置。</Text>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>10 / 14</Text>
+    </Box>
+</Slide>

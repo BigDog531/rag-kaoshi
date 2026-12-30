@@ -110,12 +110,16 @@ public class EvalRunner {
                                 new LlmCallContext(run.userId(), dataset.knowledgeBaseId(),
                                         null, LlmCallType.EVAL),
                                 request, config);
+                        // D97/D114：与问答同一口径，只有整题自述未覆盖（或【结论】未覆盖且无有效引用）才降级
+                        boolean answerGrounded = grounded
+                                && !CitationSupport.declaresNotCovered(result.content(), citations.size());
                         CitationSupport.CleanedAnswer cleaned = CitationSupport.cleanAnswer(
-                                result.content(), grounded, citations.size());
+                                result.content(), answerGrounded, citations.size());
                         ChatUsage usage = result.usage() == null ? ChatUsage.empty() : result.usage();
                         repository.insertResult(runId, evalCase.id(), profile.profileId(),
                                 profile.profileName(), profile.model(), cleaned.content(),
-                                grounded, citationsJson, chunkIdsJson, contextHash,
+                                answerGrounded, answerGrounded ? citationsJson : "[]",
+                                chunkIdsJson, contextHash,
                                 usage.inputTokens(), usage.outputTokens(),
                                 LlmUsageRecorder.costOf(usage, config, false),
                                 elapsedMs(started), true, null);

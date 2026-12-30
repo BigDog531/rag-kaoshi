@@ -4,6 +4,7 @@ import com.kaoyan.ragqa.entity.KnowledgeBase;
 import com.kaoyan.ragqa.repository.ExamPointRepository;
 import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
 import com.kaoyan.ragqa.web.dto.ExamPointImportResponse;
+import com.kaoyan.ragqa.web.dto.ExamPointRequest;
 import com.kaoyan.ragqa.web.dto.ExamPointResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -167,6 +168,77 @@ class ExamPointServiceIntegrationTest {
 
         assertThat(rows).extracting(ExamPointRepository.ExamPointRow::pointName)
                 .containsExactly("线程调度", "线程切换");
+    }
+
+    @Test
+    void createsSinglePointAndRejectsDuplicateOrInvalidFields() {
+        ExamPointResponse created = examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, CHAPTER, "线程切换的开销", "重点", List.of("单选", "计算")));
+
+        assertThat(created.id()).isPositive();
+        assertThat(created.pointName()).isEqualTo("线程切换的开销");
+        assertThat(created.importance()).isEqualTo("KEY");
+        assertThat(created.importanceLabel()).isEqualTo("重点");
+        assertThat(created.questionTypes()).containsExactly("SINGLE_CHOICE", "CALCULATION");
+
+        // 同一章节同名考点不允许重复新增，且不会覆盖已有行
+        assertThatThrownBy(() -> examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, CHAPTER, "线程切换的开销", "了解", List.of("SINGLE_CHOICE"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class, ex -> {
+                    assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+                    assertThat(ex.getReason()).contains("已存在同名考点");
+                });
+        assertThat(examPointService.list(USER_ID, knowledgeBaseId)).singleElement()
+                .satisfies(point -> assertThat(point.importance()).isEqualTo("KEY"));
+
+        assertThatThrownBy(() -> examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, "", "考点", "KEY", List.of("SINGLE_CHOICE"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, CHAPTER, "考点", "UNKNOWN", List.of("SINGLE_CHOICE"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, CHAPTER, "考点", "KEY", List.of("ESSAY"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        // 题型不传默认单选
+        ExamPointResponse defaultTypes = examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, CHAPTER, "默认题型考点", "KEY", null));
+        assertThat(defaultTypes.questionTypes()).containsExactly("SINGLE_CHOICE");
+    }
+
+    @Test
+    void updatesSinglePointAndRejectsConflictsAndForeignUsers() {
+        ExamPointResponse first = examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, CHAPTER, "线程切换", "重点", List.of("SINGLE_CHOICE")));
+        examPointService.create(USER_ID, new ExamPointRequest(
+                knowledgeBaseId, CHAPTER, "线程的栈", "掌握", List.of("SINGLE_CHOICE")));
+
+        ExamPointResponse updated = examPointService.update(USER_ID, first.id(),
+                new ExamPointRequest(null, CHAPTER, "线程切换的开销", "了解", List.of("CALCULATION")));
+
+        assertThat(updated.id()).isEqualTo(first.id());
+        assertThat(updated.pointName()).isEqualTo("线程切换的开销");
+        assertThat(updated.importance()).isEqualTo("KNOW");
+        assertThat(updated.questionTypes()).containsExactly("CALCULATION");
+
+        // 改成与同章节已有考点同名：冲突 409，不覆盖别人
+        assertThatThrownBy(() -> examPointService.update(USER_ID, first.id(),
+                new ExamPointRequest(null, CHAPTER, "线程的栈", "KEY", List.of("SINGLE_CHOICE"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+
+        // 越权或不存在：统一 404
+        assertThatThrownBy(() -> examPointService.update(OTHER_USER_ID, first.id(),
+                new ExamPointRequest(null, CHAPTER, "别人的修改", "KEY", List.of("SINGLE_CHOICE"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        assertThatThrownBy(() -> examPointService.update(USER_ID, 999_999L,
+                new ExamPointRequest(null, CHAPTER, "不存在", "KEY", List.of("SINGLE_CHOICE"))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }
 
     private static byte[] csv(String value) {

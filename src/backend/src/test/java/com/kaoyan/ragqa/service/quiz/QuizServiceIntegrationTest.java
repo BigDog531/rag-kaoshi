@@ -5,10 +5,13 @@ import com.kaoyan.ragqa.repository.KnowledgeBaseRepository;
 import com.kaoyan.ragqa.repository.QuizRepository;
 import com.kaoyan.ragqa.web.dto.QuizAnswerRequest;
 import com.kaoyan.ragqa.web.dto.QuizAnswerResponse;
+import com.kaoyan.ragqa.web.dto.QuizFacetsResponse;
+import com.kaoyan.ragqa.web.dto.QuizHistoryResponse;
 import com.kaoyan.ragqa.web.dto.QuizOverviewResponse;
 import com.kaoyan.ragqa.web.dto.QuizPracticeItemResponse;
 import com.kaoyan.ragqa.web.dto.QuizPracticeResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
+import com.kaoyan.ragqa.web.dto.QuizWrongQuestionPageResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -397,6 +400,11 @@ class QuizServiceIntegrationTest {
 
     @Test
     void deletingLastQuestionAlsoClearsPhantomDueCount() {
+        // 共享开发库里 admin 名下可能已有真实到期的 weak_point，先推到未来，只留本题造的到期标签（同 309 行隔离口径）。
+        jdbcTemplate.update("""
+                UPDATE weak_point SET next_review_at = NOW() + INTERVAL '30 days'
+                WHERE user_id = ? AND knowledge_base_id IS NOT NULL
+                """, USER_ID);
         long questionId = insertQuestion("进程管理", "A", "CHOICE", "删除唯一题目后不应再有待复习计数。");
         quizService.answer(USER_ID, questionId, new QuizAnswerRequest("B"));
         jdbcTemplate.update("""
@@ -421,6 +429,116 @@ class QuizServiceIntegrationTest {
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         assertThat(quizRepository.findQuestion(questionId, USER_ID)).isPresent();
+    }
+
+    @Test
+    void derivesSubjectAndChapterAndFiltersPractice() {
+        long dataStructure = insertQuestionWithPath(
+                "顺序表", "顺序表插入平均移动多少元素？", "408 数据结构 · 线性表（顺序表） > 顺序表",
+                "线性表.md", "顺序表插入平均移动多少元素？");
+        insertQuestionWithPath(
+                "路由算法", "RIP 的距离向量算法如何更新路由表？", "408 计算机网络 · 网络层 > 13. 路由算法",
+                "网络层.md", "RIP 的距离向量算法如何更新路由表？");
+
+        QuizFacetsResponse facets = quizService.facets(USER_ID, knowledgeBaseId);
+        assertThat(facets.subjects()).extracting(QuizFacetsResponse.SubjectFacet::name)
+                .containsExactly("数据结构", "计算机网络");
+        assertThat(facets.subjects().get(0).chapters()).extracting(QuizFacetsResponse.ChapterFacet::name)
+                .containsExactly("线性表");
+
+        QuizPracticeResponse bySubject = quizService.practice(
+                USER_ID, knowledgeBaseId, 10, null, "数据结构", null, null, null);
+        assertThat(bySubject.items()).extracting(QuizPracticeItemResponse::questionId)
+                .containsExactly(dataStructure);
+        assertThat(bySubject.items().get(0).subject()).isEqualTo("数据结构");
+        assertThat(bySubject.items().get(0).chapter()).isEqualTo("线性表");
+
+        QuizPracticeResponse byChapterTag = quizService.practice(
+                USER_ID, knowledgeBaseId, 10, null, null, "线性表", "顺序表", null);
+        assertThat(byChapterTag.items()).extracting(QuizPracticeItemResponse::questionId)
+                .containsExactly(dataStructure);
+
+        QuizPracticeResponse otherChapter = quizService.practice(
+                USER_ID, knowledgeBaseId, 10, null, null, "网络层", null, null);
+        assertThat(otherChapter.items()).hasSize(1);
+        assertThat(otherChapter.items().get(0).tag()).isEqualTo("路由算法");
+    }
+
+    @Test
+    void wrongQuestionsFollowLatestAnswerAndLeaveAfterCorrect() {
+        long questionId = insertQuestion("进程管理", "A", "CHOICE", "进程和线程在资源分配上的区别是什么？");
+
+        quizService.answer(USER_ID, questionId, new QuizAnswerRequest("B"));
+        QuizWrongQuestionPageResponse wrong = quizService.wrongQuestions(
+                USER_ID, knowledgeBaseId, null, null, null, 20, 0);
+        assertThat(wrong.total()).isEqualTo(1);
+        assertThat(wrong.items()).singleElement().satisfies(item -> {
+            assertThat(item.questionId()).isEqualTo(questionId);
+            assertThat(item.selectedOption()).isEqualTo("B");
+            assertThat(item.correctOption()).isEqualTo("A");
+            assertThat(item.wrongCount()).isEqualTo(1);
+            assertThat(item.explanation()).isNotBlank();
+        });
+
+        QuizPracticeResponse wrongPractice = quizService.practice(
+                USER_ID, knowledgeBaseId, 10, null, null, null, null, "wrong");
+        assertThat(wrongPractice.items()).extracting(QuizPracticeItemResponse::questionId)
+                .containsExactly(questionId);
+
+        quizService.answer(USER_ID, questionId, new QuizAnswerRequest("A"));
+        assertThat(quizService.wrongQuestions(USER_ID, knowledgeBaseId, null, null, null, 20, 0).total())
+                .isZero();
+        assertThat(quizService.practice(
+                USER_ID, knowledgeBaseId, 10, null, null, null, null, "wrong").items())
+                .isEmpty();
+
+        QuizHistoryResponse history = quizService.history(USER_ID, knowledgeBaseId, null, null, null, 1, 20);
+        assertThat(history.total()).isEqualTo(2);
+        assertThat(history.correctCount()).isEqualTo(1);
+        assertThat(history.accuracy()).isEqualTo(0.5);
+        assertThat(history.items().get(0).selectedOption()).isEqualTo("A");
+        assertThat(history.items().get(1).selectedOption()).isEqualTo("B");
+    }
+
+    @Test
+    void historyAggregatesAverageDurationAndRejectsInvalidDuration() {
+        long first = insertQuestion("进程管理", "A", "CHOICE", "进程和线程在资源分配上的区别是什么？");
+        long second = insertQuestion("内存管理", "A", "CHOICE", "分页和分段在地址转换上的区别是什么？");
+
+        quizService.answer(USER_ID, first, new QuizAnswerRequest("A", 3000L));
+        quizService.answer(USER_ID, second, new QuizAnswerRequest("B", 1000L));
+
+        QuizHistoryResponse history = quizService.history(USER_ID, knowledgeBaseId, null, null, null, 1, 20);
+        assertThat(history.avgDurationMs()).isEqualTo(2000);
+        assertThat(history.items()).extracting(item -> item.durationMs())
+                .containsExactlyInAnyOrder(3000, 1000);
+
+        assertThatThrownBy(() -> quizService.answer(
+                USER_ID, first, new QuizAnswerRequest("A", -1L)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> quizService.answer(
+                USER_ID, first, new QuizAnswerRequest("A", 5 * 3600 * 1000L)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+    @Test
+    void rejectsUnknownPracticeMode() {
+        assertThatThrownBy(() -> quizService.practice(
+                USER_ID, knowledgeBaseId, 10, null, null, null, null, "smartt"))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+    private long insertQuestionWithPath(String tag, String stem, String chapterPath,
+                                        String fileName, String stemText) {
+        return quizRepository.insertQuestion(new QuizRepository.NewQuestion(
+                USER_ID, knowledgeBaseId, documentId, chunkId, fileName,
+                chapterPath + "\n" + stemText,
+                "进程是资源分配的基本单位", "CHOICE", stem, QuizTextNormalizer.stemHash(stemText),
+                OPTIONS, "A", null, "解析内容", tag, chapterPath,
+                "1", null, "test-model", null, null));
     }
 
     private long insertQuestion(String tag, String correctOption, String type, String stem) {

@@ -1,0 +1,37 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'row', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ width: 360, height: 600, background: '#0E3F8C', borderRadius: 16, padding: 40, justifyContent: 'space-between' }}>
+        <Box>
+            <Text style={{ fontSize: 54, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1.2 }}>目录</Text>
+            <Text style={{ fontSize: 18, color: '#9DB8E8', letterSpacing: 4, marginTop: 10 }}>CONTENTS</Text>
+        </Box>
+        <Box>
+            <Box style={{ width: 48, height: 4, background: '#3D7BD9', marginBottom: 20 }} />
+            <Text style={{ fontSize: 18, color: '#C7D8F4', lineHeight: 1.6 }}>3 个部分 · 14 页</Text>
+            <Text style={{ fontSize: 16, color: '#9DB8E8', lineHeight: 1.6, marginTop: 8 }}>先讲工程与 AI 使用，最后讲软件本身</Text>
+            <Text style={{ fontSize: 15, color: '#9DB8E8', lineHeight: 1.5, marginTop: 10 }}>较上版 19 页精简 5 页：合并需求与计划、AI 与创新点，新增「学习闭环」专页</Text>
+        </Box>
+    </Box>
+    <Box style={{ flex: 1, paddingLeft: 44, justifyContent: 'center', gap: 26 }}>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+            <Box style={{ width: 54, height: 54, borderRadius: 10, background: '#F0F5FC', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>01</Text></Box>
+            <Box style={{ flex: 1 }}>
+                <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>传统软件工程</Text>
+                <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 4 }}>真实痛点、五维可行性、过程模型与迭代、需求分级与砍需求</Text>
+            </Box>
+        </Box>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+            <Box style={{ width: 54, height: 54, borderRadius: 10, background: '#F0F5FC', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>02</Text></Box>
+            <Box style={{ flex: 1 }}>
+                <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>现代软件工程与 AI 怎么使用</Text>
+                <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 4 }}>关键决策与证据留痕、AI 与人分工三道门、通用 RAG 多做 Y</Text>
+            </Box>
+        </Box>
+        <Box style={{ flexDirection: 'row', alignItems: 'center', gap: 18 }}>
+            <Box style={{ width: 54, height: 54, borderRadius: 10, background: '#F0F5FC', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 22, fontWeight: 'bold', color: '#1E4FA8' }}>03</Text></Box>
+            <Box style={{ flex: 1 }}>
+                <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>软件功能与验证</Text>
+                <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 4 }}>系统架构、RAG 问答与分析、学习闭环专页、145/145 全功能验收</Text>
+            </Box>
+        </Box>
+    </Box>
+</Slide>

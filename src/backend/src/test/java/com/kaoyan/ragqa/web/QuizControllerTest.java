@@ -9,12 +9,16 @@ import com.kaoyan.ragqa.web.auth.CurrentUser;
 import com.kaoyan.ragqa.web.dto.CitationResponse;
 import com.kaoyan.ragqa.web.dto.QuizAnswerRequest;
 import com.kaoyan.ragqa.web.dto.QuizAnswerResponse;
+import com.kaoyan.ragqa.web.dto.QuizFacetsResponse;
 import com.kaoyan.ragqa.web.dto.QuizGenerateRequest;
 import com.kaoyan.ragqa.web.dto.QuizGenerationJobResponse;
+import com.kaoyan.ragqa.web.dto.QuizHistoryItemResponse;
+import com.kaoyan.ragqa.web.dto.QuizHistoryResponse;
 import com.kaoyan.ragqa.web.dto.QuizOverviewResponse;
 import com.kaoyan.ragqa.web.dto.QuizPracticeItemResponse;
 import com.kaoyan.ragqa.web.dto.QuizPracticeResponse;
 import com.kaoyan.ragqa.web.dto.QuizWeakPointResponse;
+import com.kaoyan.ragqa.web.dto.QuizWrongQuestionPageResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.MethodParameter;
@@ -124,7 +128,8 @@ class QuizControllerTest {
 
     @Test
     void practiceReturnsItemsButNeverAnswers() throws Exception {
-        when(quizService.practice(7L, 5L, 5, null)).thenReturn(new QuizPracticeResponse(1, List.of(
+        when(quizService.practice(7L, 5L, 5, null, null, null, null, null))
+                .thenReturn(new QuizPracticeResponse(1, List.of(
                 new QuizPracticeItemResponse(
                         9L, "进程和线程的核心区别是什么？",
                         List.of(new QuizOption("A", "进程是资源分配的基本单位"),
@@ -150,7 +155,7 @@ class QuizControllerTest {
 
     @Test
     void practicePassesExcludeIdsForRotation() throws Exception {
-        when(quizService.practice(7L, 5L, 5, List.of(9L, 10L)))
+        when(quizService.practice(7L, 5L, 5, List.of(9L, 10L), null, null, null, null))
                 .thenReturn(new QuizPracticeResponse(0, List.of(
                         new QuizPracticeItemResponse(
                                 11L, "分段与分页的区别是什么？",
@@ -170,6 +175,74 @@ class QuizControllerTest {
     }
 
     @Test
+    void practicePassesFilterAndWrongMode() throws Exception {
+        when(quizService.practice(7L, 5L, 5, null, "数据结构", "线性表", "顺序表", "wrong"))
+                .thenReturn(new QuizPracticeResponse(2, List.of(
+                        new QuizPracticeItemResponse(
+                                12L, "顺序表的插入平均移动多少元素？",
+                                List.of(new QuizOption("A", "n/2")),
+                                "顺序表", "408 数据结构 · 线性表 > 顺序表", "线性表.md",
+                                true, false, 1, "数据结构", "线性表"))));
+
+        mockMvc.perform(get("/api/quiz/practice")
+                        .param("knowledgeBaseId", "5")
+                        .param("limit", "5")
+                        .param("subject", "数据结构")
+                        .param("chapter", "线性表")
+                        .param("tag", "顺序表")
+                        .param("mode", "wrong"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].subject").value("数据结构"))
+                .andExpect(jsonPath("$.items[0].chapter").value("线性表"));
+    }
+
+    @Test
+    void facetsReturnSubjectTree() throws Exception {
+        when(quizService.facets(7L, 5L)).thenReturn(new QuizFacetsResponse(List.of(
+                new QuizFacetsResponse.SubjectFacet("数据结构", 2, List.of(
+                        new QuizFacetsResponse.ChapterFacet("线性表", 2, List.of(
+                                new QuizFacetsResponse.TagFacet("顺序表", 2))))))));
+
+        mockMvc.perform(get("/api/quiz/facets").param("knowledgeBaseId", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.subjects[0].name").value("数据结构"))
+                .andExpect(jsonPath("$.subjects[0].chapters[0].tags[0].name").value("顺序表"));
+    }
+
+    @Test
+    void wrongQuestionsPassPagingParams() throws Exception {
+        when(quizService.wrongQuestions(7L, 5L, "操作系统", null, null, 20, 40))
+                .thenReturn(new QuizWrongQuestionPageResponse(1, List.of()));
+
+        mockMvc.perform(get("/api/quiz/wrong-questions")
+                        .param("knowledgeBaseId", "5")
+                        .param("subject", "操作系统")
+                        .param("limit", "20")
+                        .param("offset", "40"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(1));
+    }
+
+    @Test
+    void historyReturnsStatsAndItems() throws Exception {
+        when(quizService.history(7L, 5L, null, null, null, 2, 10))
+                .thenReturn(new QuizHistoryResponse(25, 2, 10, 15, 0.6, 42000,
+                        List.of(new QuizHistoryItemResponse(
+                                100L, 9L, "题干", "操作系统", "进程管理", "第1章", "进程管理",
+                                "B", "A", false, "解析", "原文", "进程管理.md", false,
+                                5000, Instant.parse("2026-11-20T08:00:00Z")))));
+
+        mockMvc.perform(get("/api/quiz/history")
+                        .param("knowledgeBaseId", "5")
+                        .param("page", "2")
+                        .param("size", "10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(25))
+                .andExpect(jsonPath("$.accuracy").value(0.6))
+                .andExpect(jsonPath("$.items[0].durationMs").value(5000));
+    }
+
+    @Test
     void answerReturnsGradeAndCitation() throws Exception {
         when(quizService.answer(eq(7L), eq(9L), any(QuizAnswerRequest.class)))
                 .thenReturn(new QuizAnswerResponse(
@@ -179,7 +252,7 @@ class QuizControllerTest {
                         List.of(new CitationResponse(1, 11L, 12L, "进程管理.md",
                                 "进程是资源分配的基本单位", 0.0)),
                         "进程管理", "第1章 操作系统 > 1.2 进程管理",
-                        3, Instant.parse("2026-11-20T08:00:00Z"), false));
+                        3, Instant.parse("2026-11-20T08:00:00Z"), false, null));
 
         mockMvc.perform(post("/api/quiz/questions/9/answer")
                         .contentType(MediaType.APPLICATION_JSON)

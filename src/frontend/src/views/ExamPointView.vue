@@ -3,10 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue'
 import AppIcon from '../components/AppIcon.vue'
 import { errorMessage } from '../api/http'
 import {
+  createExamPoint,
   deleteAllExamPoints,
   deleteExamPoint,
   importExamPoints,
   listExamPoints,
+  updateExamPoint,
 } from '../api/examPoints'
 import { useKnowledgeBaseStore } from '../stores/knowledgeBase'
 
@@ -40,6 +42,27 @@ const importResult = ref(null)
 const actionError = ref('')
 const notice = ref('')
 
+// 单条新增 / 编辑：CSV 批量导入保留，个别漏掉的考点可以直接在这里补。
+const TYPE_OPTIONS = [
+  { value: 'SINGLE_CHOICE', label: '单选' },
+  { value: 'COMPREHENSIVE', label: '综合' },
+  { value: 'CALCULATION', label: '计算' },
+]
+const IMPORTANCE_OPTIONS = [
+  { value: 'KEY', label: '重点' },
+  { value: 'MASTER', label: '掌握' },
+  { value: 'KNOW', label: '了解' },
+]
+const editingId = ref(null)
+const saving = ref(false)
+const formError = ref('')
+const form = ref({
+  chapterPath: '',
+  pointName: '',
+  importance: 'KEY',
+  questionTypes: ['SINGLE_CHOICE'],
+})
+
 const kbId = computed(() => {
   const value = Number(selectedKbId.value)
   return Number.isFinite(value) && value > 0 ? value : null
@@ -57,6 +80,7 @@ watch(kbId, () => {
   importResult.value = null
   actionError.value = ''
   notice.value = ''
+  resetForm()
   load()
 })
 
@@ -112,9 +136,83 @@ async function removePoint(point) {
   try {
     await deleteExamPoint(point.id)
     points.value = points.value.filter((item) => item.id !== point.id)
+    if (editingId.value === point.id) resetForm()
     notice.value = `已删除考点「${point.pointName}」`
   } catch (e) {
     actionError.value = errorMessage(e, '删除考点失败')
+  }
+}
+
+function resetForm() {
+  editingId.value = null
+  formError.value = ''
+  form.value = {
+    chapterPath: '',
+    pointName: '',
+    importance: 'KEY',
+    questionTypes: ['SINGLE_CHOICE'],
+  }
+}
+
+function startEdit(point) {
+  editingId.value = point.id
+  formError.value = ''
+  notice.value = ''
+  form.value = {
+    chapterPath: point.chapterPath,
+    pointName: point.pointName,
+    importance: point.importance,
+    questionTypes: (point.questionTypes?.length ? point.questionTypes : ['SINGLE_CHOICE']).slice(),
+  }
+}
+
+function toggleType(value, checked) {
+  const current = new Set(form.value.questionTypes)
+  if (checked) current.add(value)
+  else current.delete(value)
+  form.value.questionTypes = TYPE_OPTIONS.map((item) => item.value).filter((item) => current.has(item))
+}
+
+async function submitForm() {
+  if (!kbId.value || saving.value) return
+  formError.value = ''
+  notice.value = ''
+  const chapterPath = form.value.chapterPath.trim()
+  const pointName = form.value.pointName.trim()
+  if (!chapterPath) {
+    formError.value = '请填写章节路径'
+    return
+  }
+  if (!pointName) {
+    formError.value = '请填写考点'
+    return
+  }
+  if (!form.value.questionTypes.length) {
+    formError.value = '至少选择一种题型'
+    return
+  }
+  saving.value = true
+  try {
+    const payload = {
+      knowledgeBaseId: kbId.value,
+      chapterPath,
+      pointName,
+      importance: form.value.importance,
+      questionTypes: form.value.questionTypes,
+    }
+    if (editingId.value) {
+      await updateExamPoint(editingId.value, payload)
+      notice.value = `已更新考点「${pointName}」`
+    } else {
+      await createExamPoint(payload)
+      notice.value = `已新增考点「${pointName}」`
+    }
+    resetForm()
+    await load()
+  } catch (e) {
+    formError.value = errorMessage(e, '保存考点失败')
+  } finally {
+    saving.value = false
   }
 }
 
@@ -193,6 +291,73 @@ function typeLabels(point) {
           <span class="usage-stat-label">了解</span>
           <strong class="usage-stat-value">{{ counts.KNOW }}</strong>
         </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-header">
+        <h3>{{ editingId ? `编辑考点 #${editingId}` : '新增单条考点' }}</h3>
+        <button v-if="editingId" class="ghost-button" type="button" @click="resetForm">取消编辑</button>
+      </div>
+      <p class="hint">
+        个别漏掉的考点可以直接在这里补；批量录入仍用下面的 CSV 导入。同一章节下同名考点不能重复。
+      </p>
+      <div class="field-grid">
+        <div class="field">
+          <label class="field-label" for="point-chapter">章节路径</label>
+          <input
+            id="point-chapter"
+            v-model="form.chapterPath"
+            type="text"
+            maxlength="300"
+            :disabled="saving || !kbId"
+            placeholder="例如：408 计算机网络 · 网络层 > 13. 路由算法与路由协议"
+          />
+        </div>
+        <div class="field">
+          <label class="field-label" for="point-name">考点</label>
+          <input
+            id="point-name"
+            v-model="form.pointName"
+            type="text"
+            maxlength="200"
+            :disabled="saving || !kbId"
+            placeholder="例如：RIP 的距离向量更新"
+          />
+        </div>
+        <div class="field">
+          <label class="field-label" for="point-importance">重要度</label>
+          <select id="point-importance" v-model="form.importance" :disabled="saving || !kbId">
+            <option v-for="item in IMPORTANCE_OPTIONS" :key="item.value" :value="item.value">
+              {{ item.label }}
+            </option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <span class="field-label">题型（可多选）</span>
+        <div class="point-type-options">
+          <label v-for="item in TYPE_OPTIONS" :key="item.value" class="point-type-option">
+            <input
+              type="checkbox"
+              :checked="form.questionTypes.includes(item.value)"
+              :disabled="saving || !kbId"
+              @change="toggleType(item.value, $event.target.checked)"
+            />
+            {{ item.label }}
+          </label>
+        </div>
+      </div>
+      <p v-if="formError" class="message error">{{ formError }}</p>
+      <div class="exam-actions">
+        <button
+          class="primary-button"
+          type="button"
+          :disabled="saving || !kbId"
+          @click="submitForm"
+        >
+          {{ saving ? '保存中…' : editingId ? '保存修改' : '新增考点' }}
+        </button>
       </div>
     </section>
 
@@ -281,7 +446,10 @@ function typeLabels(point) {
               <td class="hint">{{ point.chapterPath }}</td>
               <td>{{ typeLabels(point) }}</td>
               <td>
-                <button class="ghost-button" type="button" @click="removePoint(point)">删除</button>
+                <div class="point-row-actions">
+                  <button class="ghost-button" type="button" @click="startEdit(point)">编辑</button>
+                  <button class="ghost-button" type="button" @click="removePoint(point)">删除</button>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -299,5 +467,37 @@ function typeLabels(point) {
   display: flex;
   gap: 8px;
   margin: 8px 0 4px;
+}
+
+.field-grid {
+  display: grid;
+  grid-template-columns: 2fr 1.2fr 0.8fr;
+  gap: 12px;
+}
+
+.point-type-options {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 4px 0;
+}
+
+.point-type-option {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  color: var(--text-h);
+}
+
+.point-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
+@media (max-width: 900px) {
+  .field-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

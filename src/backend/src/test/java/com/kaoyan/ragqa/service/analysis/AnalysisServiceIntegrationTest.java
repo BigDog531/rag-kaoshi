@@ -11,6 +11,8 @@ import com.kaoyan.ragqa.service.llm.ResolvedLlmConfig;
 import com.kaoyan.ragqa.service.retrieval.VectorSearchService;
 import com.kaoyan.ragqa.web.dto.AnalysisConfirmRequest;
 import com.kaoyan.ragqa.web.dto.AnalysisConfirmResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisDetailResponse;
+import com.kaoyan.ragqa.web.dto.AnalysisHistoryPageResponse;
 import com.kaoyan.ragqa.web.dto.AnalysisRequest;
 import com.kaoyan.ragqa.web.dto.AnalysisResponse;
 import com.kaoyan.ragqa.web.dto.SearchResultResponse;
@@ -284,6 +286,91 @@ class AnalysisServiceIntegrationTest {
 
         assertThatThrownBy(() -> analysisService.confirm(
                 USER_ID, foreignId, new AnalysisConfirmRequest(List.of(0))))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+    }
+
+    @Test
+    void confirmStoresSnapshotThatStaysSeparateFromLiveWeakPoint() {
+        when(llmGateway.chat(any(), any(), any()))
+                .thenReturn(new ChatResult(ERROR_JSON, "deepseek-chat", false));
+        AnalysisResponse analysis = analysisService.analyze(USER_ID, request());
+        analysisService.confirm(USER_ID, analysis.analysisId(),
+                new AnalysisConfirmRequest(List.of(0)));
+
+        AnalysisHistoryPageResponse history = analysisService.listHistory(
+                USER_ID, knowledgeBaseId, 1, 10);
+        assertThat(history.total()).isEqualTo(1);
+        assertThat(history.items()).singleElement().satisfies(item -> {
+            assertThat(item.analysisId()).isEqualTo(analysis.analysisId());
+            assertThat(item.status()).isEqualTo("CONFIRMED");
+            assertThat(item.verdict()).isEqualTo("HAS_ERROR");
+            assertThat(item.itemCount()).isEqualTo(1);
+            assertThat(item.confirmedCount()).isEqualTo(1);
+            assertThat(item.knowledgeBaseName()).startsWith("F13-analysis-");
+        });
+
+        // 之后刷题把 mastery 改成 5：分析历史里的确认快照仍是当时的值
+        jdbcTemplate.update("""
+                UPDATE weak_point SET mastery = 5
+                WHERE user_id = ? AND knowledge_base_id = ? AND tag = ?
+                """, USER_ID, knowledgeBaseId, TAG);
+
+        AnalysisDetailResponse detail = analysisService.detail(USER_ID, analysis.analysisId());
+        assertThat(detail.question()).isEqualTo("CSMA/CD 的适用场景是什么？");
+        assertThat(detail.externalAnswer()).contains("无线网卡会做冲突检测");
+        assertThat(detail.userAnswer()).isEqualTo("共享介质。");
+        assertThat(detail.note()).isEqualTo("这是某个 AI 的回答");
+        assertThat(detail.items()).singleElement()
+                .satisfies(item -> assertThat(item.tag()).isEqualTo(TAG));
+        assertThat(detail.confirmedItems()).singleElement().satisfies(point -> {
+            assertThat(point.tag()).isEqualTo(TAG);
+            assertThat(point.mastery()).isZero();
+            assertThat(point.wrongCount()).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void historyDeleteRemovesRecordButKeepsWeakPointAndHidesForeignRecords() {
+        when(llmGateway.chat(any(), any(), any()))
+                .thenReturn(new ChatResult(ERROR_JSON, "deepseek-chat", false));
+        AnalysisResponse analysis = analysisService.analyze(USER_ID, request());
+        analysisService.confirm(USER_ID, analysis.analysisId(),
+                new AnalysisConfirmRequest(List.of(0)));
+
+        analysisService.deleteHistory(USER_ID, analysis.analysisId());
+
+        assertThat(analysisService.listHistory(USER_ID, knowledgeBaseId, 1, 10).total()).isZero();
+        Integer weakPoints = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM weak_point
+                WHERE user_id = ? AND knowledge_base_id = ? AND tag = ?
+                """, Integer.class, USER_ID, knowledgeBaseId, TAG);
+        assertThat(weakPoints).isEqualTo(1);
+
+        Long foreignId = analysisRepository.insert(new AnalysisRepository.NewAnalysis(
+                otherUserId, knowledgeBaseId, "别人的题目内容", "别人的待判定内容", null, null,
+                "NOT_COVERED", "这条记录属于另一个用户。", "[]", "[]",
+                null, "1", null, "test-model"));
+        assertThatThrownBy(() -> analysisService.detail(USER_ID, foreignId))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        assertThatThrownBy(() -> analysisService.deleteHistory(USER_ID, foreignId))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+        assertThat(analysisService.listHistory(USER_ID, knowledgeBaseId, 1, 10).total()).isZero();
+    }
+
+    @Test
+    void historyRejectsInvalidPagingAndForeignKnowledgeBase() {
+        assertThatThrownBy(() -> analysisService.listHistory(USER_ID, knowledgeBaseId, 0, 10))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        assertThatThrownBy(() -> analysisService.listHistory(USER_ID, knowledgeBaseId, 1, 51))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+        long foreignKbId = knowledgeBaseRepository.saveAndFlush(new KnowledgeBase(
+                otherUserId, "F13-foreign-" + UUID.randomUUID(), "别人的库")).getId();
+        assertThatThrownBy(() -> analysisService.listHistory(USER_ID, foreignKbId, 1, 10))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
     }

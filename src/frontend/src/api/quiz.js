@@ -30,17 +30,31 @@ export async function getOverview(knowledgeBaseId) {
   return data
 }
 
-/** 到期复习优先，不足补未作答新题；响应刻意不含答案。 */
-export async function getPractice(knowledgeBaseId, limit = 10, excludeQuestionIds = []) {
+/**
+ * 到期复习优先，不足补未作答新题；响应刻意不含答案。
+ * options 可带 subject / chapter / tag / mode('smart'|'wrong')，空值不传。
+ */
+export async function getPractice(
+  knowledgeBaseId,
+  limit = 10,
+  excludeQuestionIds = [],
+  options = {},
+) {
   const params = { limit }
   if (knowledgeBaseId) params.knowledgeBaseId = knowledgeBaseId
   if (excludeQuestionIds.length) params.exclude = excludeQuestionIds.join(',')
+  if (options.subject) params.subject = options.subject
+  if (options.chapter) params.chapter = options.chapter
+  if (options.tag) params.tag = options.tag
+  if (options.mode && options.mode !== 'smart') params.mode = options.mode
   const { data } = await http.get('/quiz/practice', { params })
   return data
 }
 
-export async function answerQuestion(questionId, choice) {
-  const { data } = await http.post(`/quiz/questions/${questionId}/answer`, { choice })
+export async function answerQuestion(questionId, choice, elapsedMs) {
+  const body = { choice }
+  if (Number.isFinite(elapsedMs) && elapsedMs >= 0) body.elapsedMs = Math.round(elapsedMs)
+  const { data } = await http.post(`/quiz/questions/${questionId}/answer`, body)
   return data
 }
 
@@ -53,5 +67,35 @@ export async function listWeakPoints(knowledgeBaseId) {
   const { data } = await http.get('/quiz/weak-points', {
     params: knowledgeBaseId ? { knowledgeBaseId } : {},
   })
+  return data
+}
+
+/** 科目 → 章节 → 考点标签的筛选树，只包含当前范围下有题目的项。 */
+export async function getFacets(knowledgeBaseId) {
+  const { data } = await http.get('/quiz/facets', {
+    params: knowledgeBaseId ? { knowledgeBaseId } : {},
+  })
+  return data
+}
+
+/** 错题本：每题只看最近一次作答，最近答错才在列表里；含答案与解析。 */
+export async function getWrongQuestions(knowledgeBaseId, filters = {}, limit = 20, offset = 0) {
+  const params = { limit, offset }
+  if (knowledgeBaseId) params.knowledgeBaseId = knowledgeBaseId
+  if (filters.subject) params.subject = filters.subject
+  if (filters.chapter) params.chapter = filters.chapter
+  if (filters.tag) params.tag = filters.tag
+  const { data } = await http.get('/quiz/wrong-questions', { params })
+  return data
+}
+
+/** 作答历史：分页 + 正确率与平均用时统计。 */
+export async function getHistory(knowledgeBaseId, filters = {}, page = 1, size = 20) {
+  const params = { page, size }
+  if (knowledgeBaseId) params.knowledgeBaseId = knowledgeBaseId
+  if (filters.subject) params.subject = filters.subject
+  if (filters.chapter) params.chapter = filters.chapter
+  if (filters.tag) params.tag = filters.tag
+  const { data } = await http.get('/quiz/history', { params })
   return data
 }

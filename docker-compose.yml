@@ -44,6 +44,15 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-deepseek}
       LLM_BASE_URL: ${LLM_BASE_URL:-https://api.deepseek.com}
       LLM_MODEL: ${LLM_MODEL:-deepseek-chat}
+      # D103/D104：以前这几项没透传进容器，.env 里改了 LLM_MAX_TOKENS 也不生效；
+      # 用思考型模型跑外部分析/出题时，可在 .env 设 LLM_MAX_TOKENS=8000、LLM_TIMEOUT_MS=120000
+      LLM_TEMPERATURE: ${LLM_TEMPERATURE:-0.3}
+      LLM_MAX_TOKENS: ${LLM_MAX_TOKENS:-2048}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-60000}
+      LLM_MAX_ATTEMPTS: ${LLM_MAX_ATTEMPTS:-3}
+      LLM_BACKOFF_MS: ${LLM_BACKOFF_MS:-1000}
+      # 思考型模型保存档案前的探活（最小请求）也慢，必要时调大此值再保存
+      LLM_CONNECTIVITY_TIMEOUT_MS: ${LLM_CONNECTIVITY_TIMEOUT_MS:-8000}
       # ===== F18 多用户：登录与用户 Key 加密 =====
       AUTH_ENABLED: ${AUTH_ENABLED:-true}
       AUTH_SESSION_TTL_DAYS: ${AUTH_SESSION_TTL_DAYS:-30}

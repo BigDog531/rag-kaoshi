@@ -106,5 +106,11 @@ defineProps({
     <template v-else-if="name === 'check'">
       <path d="m3.4 8.4 3 3 6.2-6.8" />
     </template>
+    <template v-else-if="name === 'loop'">
+      <path d="M12.8 6.4A5 5 0 0 0 4.3 4.9" />
+      <path d="M3.2 2.6v3.2h3.2" />
+      <path d="M3.2 9.6a5 5 0 0 0 8.5 1.5" />
+      <path d="M12.8 13.4v-3.2h-3.2" />
+    </template>
   </svg>
 </template>

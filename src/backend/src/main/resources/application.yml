@@ -119,6 +119,13 @@ app:
     multi-question-top-k: ${RETRIEVAL_MULTI_QUESTION_TOP_K:3}
     # 最多拆成几段；超过上限的部分并入最后一段
     multi-question-max-parts: ${RETRIEVAL_MULTI_QUESTION_MAX_PARTS:6}
+    # 词面兜底（D109）：问题里出现 IPv4/CIDR/TTL 这类术语时，先用 ILIKE 捞含该术语的块，
+    # 优先占 Top-K 名额；中文概念词仍交给向量。关掉即完全回到纯向量检索。
+    lexical-fallback-enabled: ${RETRIEVAL_LEXICAL_FALLBACK:true}
+    # 词面候选最多占几个名额（从 Top-K 里扣，剩余名额仍给向量命中）
+    lexical-top-k: ${RETRIEVAL_LEXICAL_TOPK:4}
+    # 一个问题最多抽几个术语；0 等于关闭
+    lexical-max-terms: ${RETRIEVAL_LEXICAL_MAX_TERMS:3}
   chat:
     # 问题长度上限；超过直接 400，避免超长文本拖慢检索与模型调用
     max-question-chars: ${CHAT_MAX_QUESTION_CHARS:2000}

@@ -83,7 +83,9 @@ class RagPromptBuilderTest {
     void groundedSystemPromptRequiresChoiceConsistency() {
         String prompt = RagPromptBuilder.systemPrompt(true);
 
-        assertThat(RagPromptBuilder.PROMPT_VERSION).isEqualTo("3");
+        assertThat(RagPromptBuilder.PROMPT_VERSION).isEqualTo("10");
+        assertThat(RagPromptBuilder.systemPrompt(true)).contains("rag知识问答库助手");
+        assertThat(RagPromptBuilder.systemPrompt(false)).contains("rag知识问答库助手");
         assertThat(prompt)
                 .contains("选择题规则")
                 .contains("逐项判定")
@@ -94,6 +96,24 @@ class RagPromptBuilderTest {
         assertThat(RagPromptBuilder.systemPrompt(false))
                 .contains("选择题先逐项判定选项")
                 .contains("保证结论与推导方向一致");
+    }
+
+    /** 2026-12-30：D111 回答太“机器腔”，加【讲解】段；锁住“受控举例（不引入资料外数字、不污染引用）”这条底线。 */
+    @Test
+    void groundedSystemPromptExplainsInPlainWordsWithGuardedExamples() {
+        String prompt = RagPromptBuilder.systemPrompt(true);
+
+        assertThat(prompt)
+                .contains("【讲解】")
+                .contains("（举例，非资料原文）")
+                .contains("不得引入资料里没有的数字")
+                .contains("这句话不标编号")
+                .contains("禁止出现“未覆盖”")
+                .contains("纯计算题可以省略本段");
+        // 讲解段不能把“复读考点”的底线冲掉：原文术语与编号要求仍在
+        assertThat(prompt)
+                .contains("术语、数字、公式、口诀、成立条件、例外情形一个都不能省")
+                .contains("[编号]");
     }
 
     @Test
@@ -134,7 +154,7 @@ class RagPromptBuilderTest {
                 .contains("多轮对话与出题规则")
                 .contains("主题必须是刚才讨论的主题")
                 .contains("不得为了使用资料而把题目改成无关章节的话题")
-                .contains("不受上面【结论】【资料】【延伸】三段格式限制");
+                .contains("不受上面【结论】【资料】【讲解】【延伸】四段格式限制");
         assertThat(RagPromptBuilder.systemPrompt(false))
                 .contains("多轮对话与出题规则")
                 .contains("围绕刚才讨论的主题出题")

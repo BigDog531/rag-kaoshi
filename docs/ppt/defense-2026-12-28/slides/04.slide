@@ -1,0 +1,55 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>01 传统软件工程</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>可行性分析：五维结论 + 备选为什么不选</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 14, paddingBottom: 8, flexDirection: 'column', gap: 14 }}>
+        <Box style={{ flexDirection: 'row', gap: 14, height: 192 }}>
+            <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 16px' }}>
+                <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>技术可行性</Text>
+                    <Box style={{ padding: '3px 10px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>成立</Text></Box>
+                </Box>
+                <Text style={{ fontSize: 13, color: '#1A2230', lineHeight: 1.35, marginTop: 6 }}>选 Java + Spring Boot + pgvector + 本地 ONNX Embedding：贴合已有栈，1400 块同库事务与备份，少一个运维组件、资料不出本机。不选 FastAPI + 独立向量库 + 云 Embedding（多组件、按量计费、DeepSeek 无该端点）；不选 fork MaxKB4j / langchat（GPL/AGPL 污染 MIT，平台化功能与 30h 无关）。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 16px' }}>
+                <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>市场可行性</Text>
+                    <Box style={{ padding: '3px 10px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>B2B 否 · 自用成立</Text></Box>
+                </Box>
+                <Text style={{ fontSize: 13, color: '#1A2230', lineHeight: 1.35, marginTop: 6 }}>选自用 + MIT 开源：唯一真实用户是备考本人，不虚构第二用户。不选 B2B2C 卖给机构（头部有自研模型，招投标 / 等保 / 备案 / 未成年人数据合规门槛高）；不选 To C SaaS（免费用户消耗 API 成本，「每用户自带 Key」撑不起开箱即用）。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 16px' }}>
+                <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>法律与合规</Text>
+                    <Box style={{ padding: '3px 10px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>有边界成立</Text></Box>
+                </Box>
+                <Text style={{ fontSize: 13, color: '#1A2230', lineHeight: 1.35, marginTop: 6 }}>选自制笔记与公开资料、不公网、Key AES-256-GCM 加密、MIT：版权可控、数据留本机、不替用户付费。不选网题 / 教材扫描件 / 机构讲义入库并公开（真题版权不明，公开会把自查升级为对外侵权）；不选无边界先做再说。</Text>
+            </Box>
+        </Box>
+        <Box style={{ flexDirection: 'row', gap: 14, height: 192 }}>
+            <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 16px' }}>
+                <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>进度可行性</Text>
+                    <Box style={{ padding: '3px 10px', background: '#FFF4E5', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#B25E00' }}>紧张</Text></Box>
+                </Box>
+                <Text style={{ fontSize: 13, color: '#1A2230', lineHeight: 1.35, marginTop: 6 }}>选敏捷迭代 + 严格限范围 + 按「价值 × 成本 × 风险」砍需求：死线 12-31 固定，中途追加备份、多用户、刷题、UI 与四科资料，每轮可演示。不选纯瀑布（需求追加返工高）；不选无限追加（30h 预算已用尽，会挤掉交付物）。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 16px' }}>
+                <Box style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1A2230' }}>操作可行性</Text>
+                    <Box style={{ padding: '3px 10px', background: '#E8EFF8', borderRadius: 999 }}><Text style={{ fontSize: 13, fontWeight: 'bold', color: '#1E4FA8' }}>成立</Text></Box>
+                </Box>
+                <Text style={{ fontSize: 13, color: '#1A2230', lineHeight: 1.35, marginTop: 6 }}>选 Web + 本机 Docker Compose 三服务：一键起、浏览器即用、同 Wi-Fi 手机可用、管理员开户不开放自助注册。不选小程序 / 原生 App（撞死线、需审核备案）；不选云服务器手动部署（不买主机与域名，数据与 Key 留本机更安全）。</Text>
+            </Box>
+        </Box>
+        <Box style={{ height: 50, background: '#F0F5FC', borderRadius: 12, padding: '0 20px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8' }}>结论：技术 / 操作成立，法律有边界成立，市场 B2B 不成立但自用 + 开源成立，进度紧张；成本极低（本地 Embedding 0 调用、演示 30 天 5 次问答 ¥0.0476）。</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>04 / 14</Text>
+    </Box>
+</Slide>

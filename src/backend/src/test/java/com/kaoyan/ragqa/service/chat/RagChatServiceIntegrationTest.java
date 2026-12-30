@@ -130,6 +130,45 @@ class RagChatServiceIntegrationTest {
         assertThat(citedJsonArrayLength(response.sessionId())).isEqualTo(0);
     }
 
+    /** D97：检索命中但模型自述「资料未覆盖」时，grounded 必须降级、引用清空、正文去编号。 */
+    @Test
+    void downgradesGroundedWhenAnswerDeclaresKnowledgeBaseNotCovered() {
+        stubHits(knowledgeBaseId, QUESTION);
+        when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult(
+                "【结论】量子计算 Shor 算法复杂度——知识库未覆盖本题的直接答案（模型知识，资料未覆盖）。\n"
+                        + "【资料】最接近的资料：[1] CSMA/CD 载波监听；[2] 碰撞后退避。",
+                "deepseek-chat", false));
+
+        RagChatResponse response = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
+
+        assertThat(response.grounded()).isFalse();
+        assertThat(response.citations()).isEmpty();
+        assertThat(response.answer()).contains("知识库未覆盖")
+                .doesNotContain("[1]").doesNotContain("[2]");
+        assertThat(citedJsonArrayLength(response.sessionId())).isZero();
+    }
+
+    /** D114：局部补充「（模型知识，资料未覆盖）」但【结论】已引用资料时，不再一票否决（保留 grounded 与引用）。 */
+    @Test
+    void keepsGroundedWhenOnlyPartialSubAnswerDeclaredNotCovered() {
+        stubHits(knowledgeBaseId, QUESTION);
+        when(llmGateway.chat(any(), any(), any())).thenReturn(new ChatResult(
+                "【结论】\n- 图 G = (V, E)：V 是顶点、E 是边 [1]。\n"
+                        + "- 它的“作用”在资料里体现为多对多逻辑结构 [1]；资料未展开讲具体应用场景（模型知识，资料未覆盖）。\n"
+                        + "【资料】[1] 图的基本概念与术语。\n【讲解】图就是点加连线（举例，非资料原文）。",
+                "deepseek-chat", false));
+
+        RagChatResponse response = ragChatService.chat(
+                ragChatService.prepare(knowledgeBaseId, new RagChatRequest(QUESTION, null), 1L));
+
+        assertThat(response.grounded()).isTrue();
+        assertThat(response.citations()).hasSize(2);
+        assertThat(response.answer()).contains("[1]")
+                .doesNotContain("【知识库未覆盖，以上为模型通用知识，仅供参考】");
+        assertThat(citedJsonArrayLength(response.sessionId())).isEqualTo(2);
+    }
+
     @Test
     void continuationInjectsRecentHistoryBeforeCurrentQuestion() {
         stubHits(knowledgeBaseId, QUESTION);

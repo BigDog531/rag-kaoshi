@@ -1,0 +1,34 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>03 软件功能与验证</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>核心功能 1：有出处、会拒答的问答与外部答案核对</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 14, paddingBottom: 8, flexDirection: 'row', gap: 18 }}>
+        <Box style={{ width: 600, background: '#F7F9FC', border: '1px solid #D6DCE5', borderRadius: 12, padding: 12 }}>
+            <Image src="assets/chat_desktop.jpg" style={{ width: 576, height: 268, borderRadius: 8, objectFit: 'cover' }} />
+            <Text style={{ fontSize: 13.5, color: '#4A5568', lineHeight: 1.4, marginTop: 8 }}>真实界面：CSMA/CD 退避回答带 13 条编号引用，右侧「原文批注」边栏逐条对照原文；左侧为会话历史与模型 / 知识库切换。</Text>
+            <Box style={{ height: 1, background: '#E5E7EB', marginTop: 10, marginBottom: 8 }} />
+            <Text style={{ fontSize: 18, fontWeight: 'bold', color: '#1A2230' }}>从提问到有出处的回答</Text>
+            <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.45, marginTop: 5 }}>01 本地 512 维向量化 → Top-K 8 → 相邻块扩展最多 14 块进 Prompt；02 回答只依据编号资料，结论可展开核对原文；03 多轮带最近 12 条历史与主题改写，首轮同问命中缓存 0 token；04 未覆盖时 grounded=false 并拒答，正则后校验 + 旧消息回读一致（D95/D96/D101）。</Text>
+        </Box>
+        <Box style={{ flex: 1, flexDirection: 'column', gap: 14 }}>
+            <Box style={{ height: 255, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                <Text style={{ fontSize: 21, fontWeight: 'bold', color: '#1E4FA8' }}>外部 AI 答案核对</Text>
+                <Text style={{ fontSize: 14, color: '#4A5568', marginTop: 2 }}>粘贴对话 → 自动拆三栏 → 逐条核对 → 确认写薄弱点</Text>
+                <Box style={{ height: 1, background: '#E5E7EB', marginTop: 8, marginBottom: 8 }} />
+                <Text style={{ fontSize: 14.5, color: '#1A2230', lineHeight: 1.5 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>拆分：</span>行首标记 / 首行短问句 / 句尾口语 + 「填入模板」按钮与非 MARKERS 黄条告警（D97–D106）。</Text>
+                <Text style={{ fontSize: 14.5, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>核对：</span>对照知识库原文给出「正确 / 有错误 / 资料未覆盖」三档结论与原文依据。</Text>
+                <Text style={{ fontSize: 14.5, color: '#1A2230', lineHeight: 1.5, marginTop: 6 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>入库：</span>勾选确认后才写入薄弱点，进入统一学习记录与次日复习。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '12px 18px' }}>
+                <Image src="assets/analysis.jpg" style={{ width: 470, height: 140, borderRadius: 8, objectFit: 'cover' }} />
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.45, marginTop: 8 }}>演示顺序：选四大件 → 新会话提问 → 展开引用与批注 → 追问 → 新会话同问命中缓存 → 问无关问题看拒答 → 粘贴外部答案核对确认。</Text>
+            </Box>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>11 / 14</Text>
+    </Box>
+</Slide>

@@ -46,6 +46,14 @@ public class QuizGenerationRunner {
     private static final int MAX_RESERVE_ROUNDS = 3;
     /** 总尝试次数上限：10 题最多 20 次，重复题会被换主题重试，而不是直接丢弃。 */
     private static final int MAX_ATTEMPT_FACTOR = 2;
+    /** D103：单题出题输出上限，给推理型模型留出思考空间（不超过常见厂商 4095 上限）。 */
+    private static final int QUIZ_OUTPUT_MAX_TOKENS = 4000;
+    /**
+     * 考点候选放大倍数与上限：考点检索不到原文会被跳过，只按缺口数量取候选时名额不会补，
+     * 整批会从「考点驱动」退化成随机片段；多取一批候选让循环能继续往下补。
+     */
+    private static final int EXAM_POINT_CANDIDATE_FACTOR = 3;
+    private static final int MAX_EXAM_POINT_CANDIDATES = 30;
 
     private final QuizRepository quizRepository;
     private final VectorSearchService vectorSearchService;
@@ -181,8 +189,10 @@ public class QuizGenerationRunner {
             LlmCallContext context, ResolvedLlmConfig config, Topic topic,
             String userPrompt, String targetOption) {
         String systemPrompt = QuizPromptBuilder.systemPrompt();
+        // D103：出题 JSON 含题干/四选项/答案/解析/标签，默认 2048 在推理型模型上易被思考过程占满而返回空正文
         ChatResult first = llmGateway.chat(
-                context, new ChatRequest(systemPrompt, userPrompt, null), config);
+                context, new ChatRequest(systemPrompt, userPrompt, null, List.of(),
+                        QUIZ_OUTPUT_MAX_TOKENS), config);
         try {
             return questionParser.parse(
                     first.content(), topic.chunks(), topic.primaryFileName(), targetOption);
@@ -190,7 +200,8 @@ public class QuizGenerationRunner {
         catch (QuizQuestionParseException firstFailure) {
             String repairPrompt = QuizPromptBuilder.repairPrompt(userPrompt, firstFailure.getMessage());
             ChatResult repaired = llmGateway.chat(
-                    context, new ChatRequest(systemPrompt, repairPrompt, null), config);
+                    context, new ChatRequest(systemPrompt, repairPrompt, null, List.of(),
+                            QUIZ_OUTPUT_MAX_TOKENS), config);
             return questionParser.parse(
                     repaired.content(), topic.chunks(), topic.primaryFileName(), targetOption);
         }
@@ -218,10 +229,17 @@ public class QuizGenerationRunner {
                 .filter(point -> point.mastery() < 5)
                 .limit(count)
                 .toList();
-        for (QuizRepository.WeakPointRow point : weakPoints) {
+        List<float[]> weakVectors = embedQueriesOrNull(
+                weakPoints.stream().map(QuizRepository.WeakPointRow::tag).toList());
+        for (int i = 0; i < weakPoints.size(); i++) {
+            QuizRepository.WeakPointRow point = weakPoints.get(i);
             List<QuizRepository.SourceChunkRow> chunks = new ArrayList<>();
             try {
-                vectorSearchService.searchCore(knowledgeBaseId, point.tag(), 3).stream()
+                List<SearchResultResponse> hits = weakVectors == null
+                        ? vectorSearchService.searchCore(knowledgeBaseId, point.tag(), 3)
+                        : vectorSearchService.searchCore(
+                                knowledgeBaseId, point.tag(), 3, weakVectors.get(i));
+                hits.stream()
                         .map(hit -> toSourceChunk(knowledgeBaseId, hit))
                         .filter(chunk -> usedChunkIds.add(chunk.chunkId()))
                         .forEach(chunks::add);
@@ -244,13 +262,21 @@ public class QuizGenerationRunner {
         }
 
         if (topics.size() < count) {
-            for (ExamPointRepository.ExamPointRow point : examPointService.listForGeneration(
-                    userId, knowledgeBaseId, count - topics.size())) {
+            int remaining = count - topics.size();
+            // 多取候选：个别考点检索不到原文被跳过后，后面的候选能补上名额，而不是直接掉到随机抽样
+            List<ExamPointRepository.ExamPointRow> candidates = examPointService.listForGeneration(
+                    userId, knowledgeBaseId,
+                    Math.min(MAX_EXAM_POINT_CANDIDATES, remaining * EXAM_POINT_CANDIDATE_FACTOR));
+            List<float[]> pointVectors = embedQueriesOrNull(candidates.stream()
+                    .map(ExamPointRepository.ExamPointRow::pointName).toList());
+            for (int i = 0; i < candidates.size(); i++) {
                 if (topics.size() >= count) {
                     break;
                 }
-                List<QuizRepository.SourceChunkRow> chunks =
-                        findChunksForExamPoint(knowledgeBaseId, point, usedChunkIds);
+                ExamPointRepository.ExamPointRow point = candidates.get(i);
+                List<QuizRepository.SourceChunkRow> chunks = findChunksForExamPoint(
+                        knowledgeBaseId, point, usedChunkIds,
+                        pointVectors == null ? null : pointVectors.get(i));
                 if (chunks.isEmpty()) {
                     log.warn("考点检索不到原文，跳过: kbId={}, point={}",
                             knowledgeBaseId, point.pointName());
@@ -307,29 +333,40 @@ public class QuizGenerationRunner {
         }
     }
 
-    /** 考点 → 原文：先按考点名做向量检索，再按整条章节路径补一次，最后退回关键词。 */
+    /**
+     * 考点 → 原文：先按考点名做向量检索，再按整条章节路径补一次，最后退回关键词。
+     * nameVector 为已批量算好的考点名向量；为 null 时回退到逐条 embed，行为与优化前一致。
+     */
     private List<QuizRepository.SourceChunkRow> findChunksForExamPoint(
-            Long knowledgeBaseId, ExamPointRepository.ExamPointRow point, Set<Long> usedChunkIds) {
+            Long knowledgeBaseId, ExamPointRepository.ExamPointRow point,
+            Set<Long> usedChunkIds, float[] nameVector) {
         List<QuizRepository.SourceChunkRow> chunks = new ArrayList<>();
-        List<String> queries = new ArrayList<>();
-        queries.add(point.pointName());
-        if (point.chapterPath() != null && !point.chapterPath().isBlank()
-                && !point.chapterPath().equals(point.pointName())) {
-            queries.add(point.chapterPath());
+        try {
+            List<SearchResultResponse> hits = nameVector == null
+                    ? vectorSearchService.searchCore(knowledgeBaseId, point.pointName(), 3)
+                    : vectorSearchService.searchCore(
+                            knowledgeBaseId, point.pointName(), 3, nameVector);
+            hits.stream()
+                    .map(hit -> toSourceChunk(knowledgeBaseId, hit))
+                    .filter(chunk -> usedChunkIds.add(chunk.chunkId()))
+                    .forEach(chunks::add);
         }
-        for (String query : queries) {
+        catch (RuntimeException ex) {
+            log.warn("按考点检索失败，尝试下一种方式: point={}, reason={}",
+                    point.pointName(), ex.getMessage());
+        }
+        if (chunks.isEmpty()
+                && point.chapterPath() != null && !point.chapterPath().isBlank()
+                && !point.chapterPath().equals(point.pointName())) {
             try {
-                vectorSearchService.searchCore(knowledgeBaseId, query, 3).stream()
+                vectorSearchService.searchCore(knowledgeBaseId, point.chapterPath(), 3).stream()
                         .map(hit -> toSourceChunk(knowledgeBaseId, hit))
                         .filter(chunk -> usedChunkIds.add(chunk.chunkId()))
                         .forEach(chunks::add);
             }
             catch (RuntimeException ex) {
-                log.warn("按考点检索失败，尝试下一种方式: point={}, reason={}",
+                log.warn("按章节路径检索失败，尝试关键词兜底: point={}, reason={}",
                         point.pointName(), ex.getMessage());
-            }
-            if (!chunks.isEmpty()) {
-                break;
             }
         }
         if (chunks.isEmpty()) {
@@ -338,6 +375,24 @@ public class QuizGenerationRunner {
                     .forEach(chunks::add);
         }
         return chunks;
+    }
+
+    /**
+     * 把一组主题词一次性向量化，供上面的批量检索复用。
+     * 返回 null（条数对不上/为空/调用失败）时调用方回退到逐条检索，不改变原有降级路径。
+     */
+    private List<float[]> embedQueriesOrNull(List<String> queries) {
+        if (queries == null || queries.isEmpty()) {
+            return null;
+        }
+        try {
+            List<float[]> vectors = vectorSearchService.embedQueries(queries);
+            return vectors != null && vectors.size() == queries.size() ? vectors : null;
+        }
+        catch (RuntimeException ex) {
+            log.warn("批量向量化主题词失败，回退逐条检索: reason={}", ex.getMessage());
+            return null;
+        }
     }
 
     private static ExamPointBrief toBrief(ExamPointRepository.ExamPointRow point) {

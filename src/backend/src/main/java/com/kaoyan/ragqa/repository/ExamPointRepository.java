@@ -97,6 +97,49 @@ public class ExamPointRepository {
                 "DELETE FROM exam_point WHERE id = ? AND user_id = ?", id, userId);
     }
 
+    /** 按 id + 归属用户查单条考点；越权或不存在返回空。 */
+    public java.util.Optional<ExamPointRow> findByIdForUser(Long id, Long userId) {
+        return jdbcTemplate.query(SELECT + " WHERE id = ? AND user_id = ?",
+                MAPPER, id, userId).stream().findFirst();
+    }
+
+    /** 同一用户、同一知识库、同一章节下是否已有同名考点（excludeId 用于编辑时排除自己）。 */
+    public boolean existsByKey(Long userId, Long knowledgeBaseId, String chapterPath,
+                               String pointName, Long excludeId) {
+        Long count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM exam_point
+                WHERE user_id = ? AND knowledge_base_id = ? AND chapter_path = ? AND point_name = ?
+                  AND (?::bigint IS NULL OR id <> ?::bigint)
+                """, Long.class, userId, knowledgeBaseId, chapterPath, pointName, excludeId, excludeId);
+        return count != null && count > 0;
+    }
+
+    /** 单条新增：唯一键冲突时不覆盖已有行，返回 null 由上层转 409。 */
+    public Long insertNew(Long userId, Long knowledgeBaseId, Snapshot snapshot) {
+        return jdbcTemplate.query("""
+                INSERT INTO exam_point(
+                    user_id, knowledge_base_id, chapter_path, point_name,
+                    importance, question_types)
+                VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (user_id, knowledge_base_id, chapter_path, point_name) DO NOTHING
+                RETURNING id
+                """, rs -> rs.next() ? rs.getLong(1) : null,
+                userId, knowledgeBaseId, snapshot.chapterPath(), snapshot.pointName(),
+                snapshot.importance(), snapshot.questionTypes());
+    }
+
+    /** 单条编辑：只改章节路径、考点名、重要度与题型；返回受影响行数。 */
+    public int update(Long userId, Long id, Snapshot snapshot) {
+        return jdbcTemplate.update("""
+                UPDATE exam_point
+                SET chapter_path = ?, point_name = ?, importance = ?, question_types = ?,
+                    updated_at = NOW()
+                WHERE id = ? AND user_id = ?
+                """,
+                snapshot.chapterPath(), snapshot.pointName(), snapshot.importance(),
+                snapshot.questionTypes(), id, userId);
+    }
+
     public int deleteAll(Long userId, Long knowledgeBaseId) {
         return jdbcTemplate.update(
                 "DELETE FROM exam_point WHERE user_id = ? AND knowledge_base_id = ?",

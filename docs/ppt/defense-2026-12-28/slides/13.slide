@@ -1,0 +1,52 @@
+<Slide style={{ width: 1280, height: 720, padding: 60, background: '#FFFFFF', flexDirection: 'column', fontFamily: 'Arial', eaFontFamily: 'Microsoft YaHei' }}>
+    <Box style={{ height: 74 }}>
+        <Text style={{ fontSize: 16, fontWeight: 'bold', color: '#1E4FA8', letterSpacing: 1 }}>03 软件功能与验证</Text>
+        <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2, marginTop: 2 }}>质量验证：145/145 全功能验收，数据与软肋都摆出来</Text>
+    </Box>
+    <Box style={{ height: 1, background: '#D6DCE5' }} />
+    <Box style={{ flex: 1, paddingTop: 14, paddingBottom: 8, flexDirection: 'column', gap: 14 }}>
+        <Box style={{ flexDirection: 'row', gap: 14, height: 108 }}>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '10px 16px' }}>
+                <Text style={{ fontSize: 15, color: '#4A5568' }}>后端自动化测试</Text>
+                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>639<span style={{ fontSize: 15, fontWeight: 'normal', color: '#4A5568' }}> 项全通过</span></Text>
+                <Text style={{ fontSize: 13.5, color: '#4A5568' }}>CI 口径 614；含真实模型组</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '10px 16px' }}>
+                <Text style={{ fontSize: 15, color: '#4A5568' }}>前端 vitest</Text>
+                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>36<span style={{ fontSize: 15, fontWeight: 'normal', color: '#4A5568' }}> 项全通过</span></Text>
+                <Text style={{ fontSize: 13.5, color: '#4A5568' }}>build 通过；无 lint / 类型检查</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '10px 16px' }}>
+                <Text style={{ fontSize: 15, color: '#4A5568' }}>真实栈全功能验收</Text>
+                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>145 / 145</Text>
+                <Text style={{ fontSize: 13.5, color: '#4A5568' }}>A 77/77 · B 57/57 · UI 11/11</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '10px 16px' }}>
+                <Text style={{ fontSize: 15, color: '#4A5568' }}>压测错误率 / 金标</Text>
+                <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#1E4FA8', lineHeight: 1.2 }}>0%<span style={{ fontSize: 15, fontWeight: 'normal', color: '#4A5568' }}> · 100%</span></Text>
+                <Text style={{ fontSize: 13.5, color: '#4A5568' }}>100/30 并发；80 题 recall@8</Text>
+            </Box>
+        </Box>
+        <Box style={{ flexDirection: 'row', gap: 16, height: 295 }}>
+            <Box style={{ width: 600, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>最新验收怎么测的（可复跑，零污染）</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 7 }}>隔离临时知识库 + 自造三科模拟资料（19 块）+ 10 条模拟考点 + 真实 DeepSeek 生成 6 道单选；走真实 HTTP（Cookie + CSRF）与无头 Chrome，跑完自动清理，17 张业务表基线计数完全恢复。</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 7 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>重点主线：</span>刷题（出题/筛选/判分/错题/历史/删题）、知识点（CSV + 单条增改删 + 重要度驱动出题）、巩固闭环（统一记录/薄弱章节/复习任务/反馈/迭代）全部通过；间隔重复 2:3d / 3:7d / 4:15d / 5:30d 实测一致。</Text>
+                <Text style={{ fontSize: 14, color: '#1A2230', lineHeight: 1.5, marginTop: 7 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>缺陷闭环：</span>上一版 2 个真实缺陷（未覆盖误判 grounded、分析 MARKERS 拆分）与 5 处文档不一致已由 D95–D106 修复，本轮复测 3 项失败全部转 PASS。</Text>
+            </Box>
+            <Box style={{ flex: 1, background: '#FFFFFF', border: '1px solid #D6DCE5', borderRadius: 12, padding: '12px 18px' }}>
+                <Text style={{ fontSize: 20, fontWeight: 'bold', color: '#1A2230' }}>如实披露的软肋与边界</Text>
+                <Text style={{ fontSize: 14, color: '#D9534F', lineHeight: 1.5, marginTop: 7 }}><span style={{ fontWeight: 'bold' }}>检索泛化：</span>80 题金标与例题近重复；22 道换数值/换问法对照题 recall@8 95.5%，但 recall@3 仅 50.0%，抽象问法（X10）漏检，不声称跨教材泛化。</Text>
+                <Text style={{ fontSize: 14, color: '#D9534F', lineHeight: 1.5, marginTop: 7 }}><span style={{ fontWeight: 'bold' }}>门禁口径：</span>CI 排除 real-model 组，本地全量 639 项才覆盖语义检索；前端无 lint / 类型检查。</Text>
+                <Text style={{ fontSize: 14, color: '#4A5568', lineHeight: 1.5, marginTop: 7 }}><span style={{ fontWeight: 'bold', color: '#1E4FA8' }}>设计边界：</span>OPEN REVIEW 占位需先完成才能生成 PRACTICE；外部模型稳定性依赖用户自配 Key；公网 / PWA 已砍（D71）。</Text>
+            </Box>
+        </Box>
+        <Box style={{ height: 48, background: '#F0F5FC', borderRadius: 12, padding: '0 24px', justifyContent: 'center' }}>
+            <Text style={{ fontSize: 16.5, fontWeight: 'bold', color: '#1E4FA8' }}>证据入口：docs/proof/acceptance-20261228/全功能验收报告.md · final-ci/full/frontend-*-20261228.log · DECISIONS.md（D01–D106）</Text>
+        </Box>
+    </Box>
+    <Box style={{ height: 20, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text style={{ fontSize: 14, color: '#4A5568' }}>考研知识库问答 · 答辩汇报</Text>
+        <Text style={{ fontSize: 14, color: '#1E4FA8' }}>13 / 14</Text>
+    </Box>
+</Slide>

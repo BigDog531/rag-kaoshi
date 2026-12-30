@@ -176,6 +176,142 @@ class AnalysisInputSplitterTest {
         assertThat(result.externalAnswer()).isEqualTo("补充说明。");
     }
 
+    /** D98：带「我的作答：」的标准粘贴格式，首行短问句作题目、后续解释归入待判定栏。 */
+    @Test
+    void splitsLeadingQuestionBeforeUserAnswerMarker() {
+        String text = """
+                进程是什么
+                进程（Process）是操作系统对正在运行的程序的一种抽象，是资源分配的基本单位。
+                我的作答：进程是静态的指令集合，程序运行时才变成进程。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("进程是什么");
+        assertThat(result.externalAnswer())
+                .startsWith("进程（Process）是操作系统对正在运行的程序的一种抽象");
+        assertThat(result.userAnswer()).isEqualTo("进程是静态的指令集合，程序运行时才变成进程。");
+    }
+
+    @Test
+    void prependsLeadingExplanationBeforeExternalSection() {
+        String text = """
+                进程是什么
+                先看定义：进程是程序的一次执行。
+                回答：进程是资源分配的基本单位。
+                我的作答：进程是静态代码。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("进程是什么");
+        assertThat(result.externalAnswer())
+                .isEqualTo("先看定义：进程是程序的一次执行。\n进程是资源分配的基本单位。");
+        assertThat(result.userAnswer()).isEqualTo("进程是静态代码。");
+    }
+
+    @Test
+    void keepsMultiLineLeadingStatementAsQuestionBeforeMarkers() {
+        String text = """
+                进程是程序的一次执行实例。
+                它包含地址空间和进程控制块。
+                我的作答：进程是静态的指令集合。
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question())
+                .isEqualTo("进程是程序的一次执行实例。\n它包含地址空间和进程控制块。");
+        assertThat(result.externalAnswer()).isEmpty();
+        assertThat(result.userAnswer()).isEqualTo("进程是静态的指令集合。");
+    }
+
+    /** D102：用户口语写「我的回答：」也要归到「我的作答」栏，不能混进待判定内容。 */
+    @Test
+    void treatsMyReplyMarkerAsUserAnswer() {
+        String text = """
+                进程是什么
+                “进程”是计算机科学里的一个核心概念：进程是操作系统对一个正在运行的程序的一种抽象。
+                可以从几个角度理解：
+                1. 程序是静态的，进程是动态的。
+                一句话总结：进程就是正在运行的程序及其上下文和资源。
+                我的回答：是进程
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("进程是什么");
+        assertThat(result.externalAnswer())
+                .contains("进程是操作系统对一个正在运行的程序的一种抽象")
+                .contains("一句话总结")
+                .doesNotContain("我的回答")
+                .doesNotContain("是进程\n");
+        assertThat(result.userAnswer()).isEqualTo("是进程");
+    }
+
+    /** D104：没写冒号的「我的作答是…」也要归到我的作答栏，不能留在待判定内容里。 */
+    @Test
+    void treatsMyAnswerWithoutColonAsUserAnswer() {
+        String text = """
+                进程是什么
+                进程（Process）是操作系统对一个正在运行的程序的一种抽象。
+                一句话总结：进程就是"正在运行的程序"及其运行所需的全部上下文和资源。
+                我的作答是进程是哈哈哈哈
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("进程是什么");
+        assertThat(result.externalAnswer())
+                .contains("一句话总结")
+                .doesNotContain("我的作答")
+                .doesNotContain("哈哈哈哈");
+        assertThat(result.userAnswer()).isEqualTo("进程是哈哈哈哈");
+    }
+
+    /** 「我的回答是：…」这种「是 + 冒号」混着来的写法也兼容。 */
+    @Test
+    void treatsMyReplyWithShiColonAsUserAnswer() {
+        String text = """
+                进程是什么
+                进程是资源分配的基本单位。
+                我的回答是：是进程
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("进程是什么");
+        assertThat(result.externalAnswer()).isEqualTo("进程是资源分配的基本单位。");
+        assertThat(result.userAnswer()).isEqualTo("是进程");
+    }
+
+    /** D105：作答写在句尾「…，这是我的作答」也要拆到我的作答栏。 */
+    @Test
+    void treatsTrailingThisIsMyAnswerAsUserAnswer() {
+        String text = """
+                进程是什么
+                进程是操作系统对一个正在运行的程序的一种抽象。
+                一句话总结：进程就是"正在运行的程序"及其运行所需的全部上下文和资源。
+                进程是哈哈哈哈哈哈，这是我的作答
+                """;
+
+        AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split(text);
+
+        assertThat(result.strategy()).isEqualTo(AnalysisInputSplitter.STRATEGY_MARKERS);
+        assertThat(result.question()).isEqualTo("进程是什么");
+        assertThat(result.externalAnswer())
+                .contains("一句话总结")
+                .doesNotContain("这是我的作答")
+                .doesNotContain("哈哈哈哈哈哈");
+        assertThat(result.userAnswer()).isEqualTo("进程是哈哈哈哈哈哈");
+    }
+
     @Test
     void handlesEmptyInput() {
         AnalysisInputSplitter.SplitResult result = AnalysisInputSplitter.split("   ");

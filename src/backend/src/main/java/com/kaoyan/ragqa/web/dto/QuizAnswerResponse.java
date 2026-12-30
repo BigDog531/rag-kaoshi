@@ -17,5 +17,6 @@ public record QuizAnswerResponse(
         String chapterPath,
         int mastery,
         Instant nextReviewAt,
-        boolean mastered) {
+        boolean mastered,
+        QuizTaskProgressResponse taskProgress) {
 }
